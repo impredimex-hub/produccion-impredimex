@@ -1,0 +1,912 @@
+# SPECS.md — Producción (produccion-impredimex)
+
+## Especificaciones funcionales del sistema
+
+Este documento es la **fuente de verdad** del comportamiento de la aplicación.
+Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
+implementar el código.
+
+**Versión objetivo:** 1.0
+**Fecha:** 7 de diciembre de 2026
+**Metodología:** Spec-Driven Development (SDD)
+**Estado del documento:** aprobado el 7 de diciembre de 2026. Las specs
+están en `propuesta` hasta que se implementen.
+
+---
+
+## Contexto
+
+### Para qué existe
+
+En 2026 el 55% de los pedidos de flexo y roto salió fuera de tiempo por causa
+de planta. El *Diagnóstico de retrasos 2026* (1 de diciembre) lo explica con
+los datos del Excel «Base de datos impresión captura», y deja varias causas
+**por validar** porque el dato no existe:
+
+- El Excel guarda **cuántos minutos** se perdieron en cada concepto, pero no
+  **por qué**. «Falla mecánica: 90» no dice qué falló ni si hubo orden de
+  trabajo; «Falta de MP: 120» no dice qué material ni qué pedido.
+- En 2026, **1,382 renglones tienen tiempo en «Otro» y solo 62 traen
+  comentario**: unas 790 horas sin causa. Solo 191 de 5,266 renglones (3.6%)
+  tienen algún comentario.
+- No se registra el **turno que no se trabajó** ni su causa. ROTO 6 cubrió 58%
+  de sus turnos y el Excel no dice por qué faltó el resto.
+- Nadie escribe **por qué no se cumplió el indicador** del turno, que es lo
+  que se necesita para decidir acciones.
+
+Esta aplicación reemplaza la captura del Excel y agrega lo que falta. Es la
+acción 14 del plan («Mejorar la captura: registrar el turno no trabajado y su
+causa, quitar "Otro" sin comentario y evitar doble captura»).
+
+### Qué hace, en una línea
+
+El supervisor captura en el teléfono o la computadora el reporte de cada
+máquina en su turno —lo mismo que hoy pasa al Excel—, y la app le exige la
+causa de cada paro, de cada metro de merma, de cada turno no trabajado y de
+cada indicador que no se cumplió.
+
+### Lugar en la suite
+
+Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón
+con las demás:
+
+| Proyecto | Qué aporta |
+|---|---|
+| `impredimex-suite` | Autenticación (`<nómina>@impredimex.local`) y padrón `colaboradores` |
+| `impredimex-produccion` | Realtime Database con los datos de esta app (proyecto nuevo) |
+
+Los datos **no** van a la suite ni a otra app: el plan gratuito da cuota por
+proyecto, y esta app va a crecer unos 7,000 renglones por año.
+
+- Identificador en `apps` y `roles`: **`produccion`**
+- Repositorio: `impredimex-hub/produccion-impredimex`
+- Dirección: `https://impredimex-hub.github.io/produccion-impredimex/`
+
+### Forma
+
+Un solo `index.html` sin compilación, igual que Mantenimiento y Control de
+Procesos: se corrige desde GitHub web y se publica en uno o dos minutos. Un
+`sw.js` con caché por versión (`produccion-vX.Y.Z`).
+
+---
+
+## Convenciones del documento
+
+Cada spec sigue esta estructura:
+
+- **Actor** — Quién ejecuta el flujo
+- **Precondiciones** — Qué debe cumplirse antes de iniciar
+- **Flujo principal** — Pasos exactos del comportamiento esperado
+- **Postcondiciones** — Estado del sistema al terminar correctamente
+- **Reglas de negocio** — Condiciones especiales y restricciones
+- **Flujos alternativos** — Casos de error o rutas opcionales
+
+Y lleva un **Estado**: `propuesta`, `implementado (vX.Y.Z)` o `pendiente`.
+
+---
+
+## Reglas transversales del proyecto
+
+Valen para toda la aplicación. Quien vaya a tocar el código —persona o
+asistente— debe leerlas antes que ninguna otra sección.
+
+### R1 — Los catálogos son dato, no código
+
+Áreas, máquinas, objetivos, horarios, conceptos de paro y de merma, causas de
+no cumplimiento y causas de turno no trabajado **viven en la base** y los edita
+el administrador desde la app. Ninguna lista de máquinas ni de conceptos se
+escribe en el código, salvo la **semilla** con que arranca la base vacía
+(Anexo C).
+
+Es lo que permite sumar Refilado, Pegado, Revisado y Corte en 2027 sin
+publicar una versión nueva, y convertir lo que hoy cae en «Otro» en conceptos
+propios (SPEC-013).
+
+### R2 — El dato capturado no se ajusta
+
+Lo que el supervisor graba es el registro original. **Ninguna corrección lo
+reemplaza sin dejar rastro**: cada cambio guarda quién, cuándo, el valor
+anterior y el motivo (SPEC-012). Los indicadores se calculan de lo capturado;
+no se capturan ni se sobrescriben a mano.
+
+Si un reporte para la dirección necesita otro criterio, se hace sobre el Excel
+exportado; la base conserva lo que pasó.
+
+### R3 — Ausencia equivale a «no»
+
+Sin papel escrito en `roles.produccion` se entra como `CONSULTA`. Ningún
+privilegio se concede por omisión.
+
+### R4 — Las fechas `AAAA-MM-DD` se parten a mano
+
+Nunca `new Date('2026-03-01')`: lo interpreta como UTC y en México se corre un
+día. La fecha de un turno es la del día en que **empieza** (el tercer turno
+que entra el lunes a las 21:30 es del lunes).
+
+### R5 — Nunca se descarga el historial completo al abrir
+
+La app abre escuchando solo lo que necesita (el día y el turno en curso). El
+historial se lee por mes y bajo demanda, y el tablero usa resúmenes
+(SPEC-018). Mantenimiento aprendió esto con una base de 460 KB que descargaba
+353 MB por semana.
+
+### R6 — Lo que el Excel calcula, la app lo calcula igual
+
+Las fórmulas de los indicadores son las del Excel 2026 (Anexo B). Si se
+decide cambiar una, se cambia aquí primero y se marca la versión desde la que
+aplica, para que el histórico importado y lo nuevo sigan siendo comparables.
+
+---
+
+# SPEC-001 — Acceso a la aplicación
+
+**Estado:** propuesta
+
+### Actor
+Cualquier persona del padrón con `produccion` en `apps`.
+
+### Precondiciones
+- Cuenta en Authentication de `impredimex-suite`.
+- Ficha `colaboradores/<nómina>` con `estatus: ACTIVO` y `produccion` en
+  `apps`.
+
+### Flujo principal
+1. Si ya hay sesión de la suite (portal u otra app), entra directo.
+2. Si no, escribe nómina y clave; la app arma `<nómina>@impredimex.local`.
+3. Lee su ficha: estatus, `apps` y `roles.produccion`.
+4. Pide al worker su credencial de `impredimex-produccion` con su nómina y
+   papel (SPEC-017) y entra con ella.
+5. Muestra la pantalla de su papel.
+
+### Postcondiciones
+Sesión de la suite abierta, credencial de la base puesta, papel conocido.
+
+### Reglas de negocio
+- Sin `produccion` en `apps`: «Tu cuenta no tiene acceso a Producción».
+- Dado de baja: no entra.
+- El papel se toma al iniciar sesión; un cambio en RRHH surte efecto en el
+  siguiente ingreso.
+- Cerrar sesión cierra la de toda la suite y borra la copia local de los datos
+  de este equipo.
+
+### Flujos alternativos
+- El worker no responde: «No se pudo abrir la base de Producción» con el
+  motivo. No hay modo sin credencial.
+
+---
+
+# SPEC-002 — Papeles
+
+**Estado:** propuesta
+
+### Papeles
+
+| Valor en `roles.produccion` | Quién | Para qué |
+|---|---|---|
+| `ADMIN` | Gerencia de operaciones, jefatura de producción | Todo, más catálogos, objetivos, importación y correcciones fuera de plazo |
+| `SUPERVISOR` | Supervisores de turno | Capturar y corregir sus reportes, registrar turnos no trabajados, explicar el no cumplimiento, proponer acciones |
+| `CONSULTA` | Dirección, Ingeniería de Procesos, Calidad, Mantenimiento | Ver reportes, tablero y exportar |
+
+### Matriz de permisos
+
+| Qué | CONSULTA | SUPERVISOR | ADMIN |
+|---|:-:|:-:|:-:|
+| Ver reportes, pendientes y tablero | ✓ | ✓ | ✓ |
+| Exportar a Excel | ✓ | ✓ | ✓ |
+| Capturar reporte de turno | | ✓ | ✓ |
+| Registrar turno no trabajado | | ✓ | ✓ |
+| Explicar no cumplimiento | | ✓ | ✓ |
+| Crear y cerrar acciones | | ✓ | ✓ |
+| Corregir su reporte dentro del plazo (SPEC-012) | | ✓ | ✓ |
+| Corregir cualquier reporte fuera de plazo, con motivo | | | ✓ |
+| Anular un reporte, con motivo | | | ✓ |
+| Catálogos, objetivos, horarios y programación de turnos | | | ✓ |
+| Revisar «Otro» y crear conceptos (SPEC-013) | | | ✓ |
+| Importar el histórico | | | ✓ |
+
+### Reglas de negocio
+- El papel se asigna en **RRHH → Directorio → llave → Producción**. Hay que
+  agregar la app al catálogo `APPS_SUITE` de RRHH (`utils/accesosSuite.ts`)
+  con estos tres valores, en mayúsculas, y `porOmision: 'CONSULTA'`.
+- Un supervisor captura cualquier máquina y área: hoy los supervisores cubren
+  flexo y roto por turno. Si después hace falta limitar por área, se agrega un
+  campo `areasProduccion` en el padrón (patrón R1 de RRHH), no una lista en el
+  código.
+
+---
+
+# SPEC-003 — Áreas, máquinas y objetivos
+
+**Estado:** propuesta
+
+### Alcance
+El catálogo de dónde se produce y contra qué se mide.
+
+### Áreas
+Cada área define qué se captura en ella:
+
+| Campo | Qué es |
+|---|---|
+| `nombre` | FLEXO, ROTO, LAMINADO, DEPURADO, REFILADO, PEGADO, REVISADO, CORTE |
+| `grupo` | IMPRESIÓN, CONVERSIÓN o ACONDICIONADO, para agrupar en el tablero |
+| `unidad` | `metros` (impresión, laminado, depurado) o la que defina el área de acondicionado: `metros`, `piezas` o `bobinas` |
+| `campoProduccion` | Cómo se llama la cantidad: «Metros impresos», «Metros laminados», «Metros depurados»… |
+| `camposExtra` | Capturas propias del área. Depurado: «Metros recibidos» además de «Metros depurados». Impresión y laminado: metros surtidos, adicionales y de devolución de sustrato 1 y 2 |
+| `indicadores` | Cuáles aplican: velocidad, disponibilidad, productividad, merma, tiempo de cambio |
+| `activa` | Si aparece en la captura |
+
+Refilado, Pegado, Revisado y Corte se crean desde el principio como
+**inactivas**. Se activan cuando el área tenga definidos su unidad, sus
+máquinas, sus conceptos y sus objetivos; no requiere publicar código.
+
+### Máquinas
+`clave` (FL1, RT7, LAM…), `area`, `nombre`, `activa`, `esquema` de turnos
+(SPEC-004) y objetivos:
+
+| Objetivo | Uso |
+|---|---|
+| `velocidadMin` (m/min) | Objetivo de velocidad |
+| `disponibilidad` por turno (T1, T2, T3) | Objetivo de disponibilidad |
+| `mermaAceptada` por tipo de etiqueta (E, M, A) | Objetivo de merma |
+| `mermaArranque` (m) | Metros de arranque que se descuentan por OP |
+| `tiempoCambio` (min) | Objetivo de cambio (90 flexo, 120 roto) |
+| `metrosTurno` | Referencia del tablero |
+
+La semilla trae los de la tabla del Excel 2026 (Anexo C).
+
+### Reglas de negocio
+- **Los objetivos tienen vigencia.** Cambiar un objetivo crea una versión con
+  fecha de inicio; los reportes anteriores conservan el que tenían. Cada
+  reporte guarda copia de los objetivos con que se calculó.
+- Una máquina no se borra: se marca inactiva. Sus reportes la guardan por
+  clave.
+- Las claves de máquina son las mismas que usan Mantenimiento y Control de
+  Procesos. Mismo nombre, misma máquina.
+
+---
+
+# SPEC-004 — Turnos y horarios
+
+**Estado:** propuesta
+
+### Turnos
+| Turno | Horario de 8 h | Minutos |
+|---|---|---|
+| 1 | 06:00 – 14:00 | 480 |
+| 2 | 14:00 – 21:30 | 450 |
+| 3 | 21:30 – 06:00 | 510 |
+
+Además, esquema de **12 horas** (06:00 – 18:00 y 18:00 – 06:00), que usa flexo
+de lunes a jueves.
+
+### Reglas de negocio
+- El **esquema** de cada máquina (3×8, 2×12, o mixto por día de la semana) es
+  dato (R1). De él sale qué turnos se esperaban cada día (SPEC-010).
+- La app propone turno y fecha por la hora del teléfono, como Control de
+  Procesos. El supervisor los puede cambiar, porque captura después.
+- La fecha es la del día en que empieza el turno (R4).
+- Los minutos de cada tramo salen de su hora de inicio y fin, y cruzan la
+  medianoche igual que la fórmula del Excel.
+
+---
+
+# SPEC-005 — Conceptos de paro y de merma
+
+**Estado:** propuesta
+
+### Alcance
+Los conceptos con que se reparte el tiempo perdido y la merma, y **qué detalle
+pide cada uno**. Este es el cambio de fondo respecto al Excel.
+
+### Campos de un concepto
+| Campo | Qué es |
+|---|---|
+| `nombre` | «Falla mecánica», «Tonalidad»… |
+| `tipo` | `paro` (minutos) o `merma` (metros, o la unidad del área) |
+| `areas` | Dónde aplica. Montaje de grabados y Curling solo flexo; Velo solo roto; el resto en ambas, según el uso de 2026 |
+| `categoria` | A qué causa de fondo pertenece (SPEC-009): Mantenimiento, Suministro de MP, Calidad de MP, Tintas, Ausentismo, Liberación del cliente, Calidad, Cambios y ajustes, Programa, Servicios, Operación normal |
+| `cuentaComoMuerto` | Si resta disponibilidad. Comedor sí (como hoy) |
+| `cuentaEnCambio` | Si suma al tiempo de cambio (Anexo B) |
+| `pide` | Qué detalle exige al capturarlo (tabla abajo) |
+| `minimoDetalle` | A partir de cuántos minutos (o metros) se exige el detalle. 0 = siempre |
+| `activo` | Si aparece en la captura |
+
+### Detalle que pide cada concepto (semilla)
+
+| Concepto | Detalle obligatorio |
+|---|---|
+| Falla mecánica (paro y merma) | Qué falló (componente o sistema, de una lista por máquina que se va llenando) y folio de OT de Mantenimiento si la hubo |
+| Falta de MP / insumos | Qué material (sustrato 1, 2, 3, tinta, adhesivo, cinta, core…) y si el pedido estaba programado sin MP confirmada |
+| Material reventado, Curling, Empalmes del proveedor | Material y proveedor o lote, si se conoce → categoría Calidad de MP |
+| Falla de tintas, Falta de tinta, Entonación arriba de su mínimo | Color o tinta y qué pasó (no entona, se bloquea, viscosidad, faltó preparar) |
+| Liberación del cliente | Si estaba agendada (sí / no) y cuánto esperó la llegada del cliente. El cliente sale de la etiqueta |
+| Autorización calidad | Si fue espera de auditor o rechazo |
+| Falta de operador | Nómina de quien faltó (del padrón) y motivo: falta, permiso, apoyo en otra máquina, vacante |
+| Falla de grabados / cilindros | Grabado o cilindro y qué pasó |
+| Falta de programa, Falta de documentación | Qué faltó |
+| Falla de energía eléctrica | Duración y si afectó a otras máquinas |
+| **Otro** (paro y merma) | **Texto de al menos 15 caracteres.** Sin texto no se graba |
+
+El administrador cambia esta tabla desde la app (R1).
+
+### Reglas de negocio
+- **«Otro» siempre pide descripción.** Es la regla que ataca las 790 horas sin
+  causa de 2026.
+- Los conceptos que no tienen detalle obligatorio (Cambio de trabajo, Cambio
+  de bobina, Comedor, Cambio de cinta, Arranque…) se capturan como hoy: solo
+  minutos o metros.
+- Un concepto con historia no se borra; se desactiva.
+
+---
+
+# SPEC-006 — Reporte de turno
+
+**Estado:** propuesta
+
+### Actor
+`SUPERVISOR` o `ADMIN`.
+
+### Precondiciones
+- La máquina existe y está activa.
+- El supervisor tiene el reporte en papel del operador.
+
+### Estructura
+Un **reporte de turno** es una máquina, una fecha y un turno. Adentro lleva uno
+o más **tramos**: uno por cada orden de producción que corrió en el turno. Un
+tramo equivale a un renglón del Excel de hoy.
+
+| Nivel | Campos |
+|---|---|
+| Reporte de turno | Área, máquina, fecha, turno, supervisor (quien captura, de la sesión), estado (`borrador`, `cerrado`), explicación de no cumplimiento (SPEC-009) |
+| Tramo | Operador (nómina; el nombre sale del padrón), hora de inicio y fin, OP, etiqueta (el nombre, cliente y tipo E/M/A salen del catálogo), cantidad producida, paros, merma, campos extra del área, comentarios, marca de **prueba** |
+
+### Flujo principal
+1. El supervisor elige área y máquina. La app propone fecha y turno.
+2. Si ya existe un reporte de esa máquina, fecha y turno, lo abre; no se
+   duplica.
+3. Captura el primer tramo: operador, horas, OP, etiqueta y cantidad.
+4. Captura los paros: elige concepto y minutos. Si el concepto pide detalle
+   (SPEC-005), lo pide en ese momento.
+5. Captura la merma igual.
+6. La app muestra al instante los indicadores del tramo contra su objetivo
+   (SPEC-008) y avisa si los minutos no cuadran (paros mayores que el tramo).
+7. Agrega otro tramo si hubo otra OP.
+8. Cierra el turno. Si algún indicador quedó debajo del objetivo, la app pide
+   la explicación (SPEC-009) antes de cerrar.
+
+### Postcondiciones
+Reporte cerrado con sus tramos, sus indicadores calculados y la copia de los
+objetivos usados. Resumen del día actualizado (SPEC-018).
+
+### Reglas de negocio
+- **Borrador.** Lo capturado se guarda mientras se escribe, también en el
+  teléfono si se cae la red, y se envía cuando vuelve. Un borrador se ve en
+  Pendientes (SPEC-010).
+- **Validaciones** que hoy el Excel marca después como «error de captura»:
+  - Paros mayores que los minutos del tramo.
+  - Tramos que se enciman en la misma máquina.
+  - Producción en cero sin paros que lo expliquen.
+  - Etiqueta que no está en el catálogo (avisa, no impide).
+  - Velocidad fuera de lo posible (más del doble del objetivo), probable error
+    de dedo.
+- **Prueba**: el tramo marcado como prueba (hoy «PRUEBA = X» en comentarios)
+  se excluye del tiempo de cambio y de los indicadores, como hoy.
+- **El supervisor es quien captura**, tomado de la sesión. No se escribe.
+- **El catálogo de etiquetas es propio** (`catalogos/etiquetas`), cargado por
+  el administrador de la hoja «BASE DE DATOS» del Excel: número, nombre,
+  cliente, tipo (E, M, A), desarrollo, eje y repeticiones. Decisión del 7 de
+  diciembre de 2026: así la app no depende de la base de Control de Procesos,
+  que todavía entra con sesión anónima. Si las dos bases se unifican después,
+  se cambia el origen sin tocar los reportes, que guardan copia de lo que
+  usaron.
+
+### Flujos alternativos
+- La etiqueta no está en el catálogo: se graba con número y nombre escrito, y
+  el tipo de etiqueta se pide a mano para calcular el objetivo de merma.
+
+---
+
+# SPEC-007 — Captura rápida en teléfono
+
+**Estado:** propuesta
+
+### Por qué
+La captura es de 20 a 25 reportes al día. Si toma más que el Excel, se deja de
+hacer.
+
+### Reglas de presentación
+- Los conceptos de paro y de merma se muestran como **lista de los usados en
+  esa área**, ordenada por frecuencia en la máquina; los raros quedan en
+  «Más conceptos». En 2026, ocho conceptos de paro cubren el 80% del tiempo.
+- Campos numéricos con teclado numérico.
+- Un tramo cabe en una pantalla de teléfono sin perder el resumen de
+  indicadores, que queda fijo abajo.
+- «Copiar del turno anterior» llena operador, OP y etiqueta si la misma OP
+  sigue corriendo.
+
+---
+
+# SPEC-008 — Indicadores
+
+**Estado:** propuesta
+
+### Alcance
+Los mismos cinco indicadores del Excel, por tramo y por turno, con las mismas
+fórmulas (R6, Anexo B):
+
+| Indicador | En una frase |
+|---|---|
+| Velocidad | Cantidad entre minutos efectivos (turno menos paros) |
+| Disponibilidad | Minutos efectivos entre minutos del tramo |
+| Productividad | Cantidad entre lo esperado (velocidad objetivo × minutos × disponibilidad objetivo) |
+| Merma | Merma de la OP menos el arranque permitido, entre lo producido en la OP |
+| Cumplimiento | Promedio de los cuatro anteriores contra su objetivo |
+
+Más **tiempo de cambio** contra el objetivo de la máquina.
+
+### Reglas de negocio
+- **Merma por OP.** La fórmula del Excel suma todos los renglones de la OP en
+  esa máquina, aunque sean de otros turnos o días, y descuenta una sola vez el
+  arranque permitido. La app lleva un acumulado por OP (Anexo A, `ops`) que se
+  actualiza al grabar cada tramo, para no leer el historial.
+- **El indicador del turno** suma los tramos: cantidad total, minutos totales,
+  paros totales; no promedia porcentajes.
+- El tramo de prueba no cuenta.
+- Si el área no usa un indicador (SPEC-003), no se muestra ni se exige
+  explicarlo.
+
+---
+
+# SPEC-009 — Por qué no se cumplió
+
+**Estado:** propuesta
+
+### Por qué
+Es la razón de ser de la app: que cada turno debajo del objetivo diga por qué,
+en el momento, cuando todavía se sabe.
+
+### Actor
+El supervisor, al cerrar el turno.
+
+### Flujo principal
+1. Al cerrar, la app compara cada indicador del turno con su objetivo.
+2. Si todos se cumplen, cierra.
+3. Si alguno no, muestra cuáles y **propone las causas** con los paros y la
+   merma del turno, agrupados por categoría: por ejemplo, «Mantenimiento: 95
+   min (Falla mecánica — rodillo de impresión, OT 000412)».
+4. El supervisor confirma la **causa principal** y, si aplica, causas
+   secundarias, de esta lista:
+
+   - Productividad / velocidad del operador
+   - Ausentismo (falta de personal)
+   - Mantenimiento
+   - Calidad de materia prima
+   - Suministro de materia prima
+   - Tintas
+   - Liberación del cliente
+   - Calidad (autorización, rechazo)
+   - Cambios y ajustes
+   - Programa / planeación
+   - Grabados y cilindros
+   - Servicios (energía, aire, agua)
+   - Otra (describir)
+
+5. Escribe una explicación breve (al menos 20 caracteres).
+6. Opcional: propone una acción (SPEC-011).
+
+### Reglas de negocio
+- **No se cierra un turno debajo del objetivo sin causa principal y
+  explicación.** Queda en borrador y aparece en Pendientes.
+- La lista de causas es dato (R1).
+- La causa principal propuesta es la categoría con más tiempo perdido; el
+  supervisor la puede cambiar. Si la cambia, se guardan las dos: la que
+  sugirieron los paros y la que eligió.
+- La velocidad baja sin paros que la expliquen se propone como
+  «Productividad / velocidad», que el diagnóstico dejó por validar (cansancio,
+  condición de máquina, tintas): la explicación es la que lo valida.
+
+---
+
+# SPEC-010 — Pendientes y turnos no trabajados
+
+**Estado:** propuesta
+
+### Por qué
+Hoy un turno que no se trabajó simplemente no aparece. El diagnóstico tuvo que
+deducir que ROTO 6 cubrió 58% de sus turnos. Meta del plan: 100% de turnos
+programados con registro.
+
+### Flujo principal
+1. La pantalla **Pendientes** muestra una cuadrícula del día y del anterior:
+   máquinas por turno esperado según su esquema (SPEC-004).
+2. Cada casilla dice: capturado, en borrador, cerrado debajo del objetivo, no
+   trabajado (con causa) o **sin registro**.
+3. Desde una casilla sin registro el supervisor captura el reporte o marca
+   **no trabajado** con su causa:
+   - Falta de personal (y a quién le faltó cubrir)
+   - Sin programa / sin pedidos
+   - Sin materia prima
+   - Mantenimiento (preventivo o correctivo, con OT si la hay)
+   - Paro programado o día festivo
+   - Otra (describir)
+
+### Reglas de negocio
+- Un turno no trabajado por falta de personal o sin MP **cuenta en contra**
+  en el tablero; uno sin programa o festivo, no.
+- Los turnos esperados salen del esquema de la máquina. El administrador puede
+  marcar excepciones por día (por ejemplo, ROTO 5 que se enciende solo cuando
+  la cola pasa de 15 días).
+- **Plazo de captura:** un turno sin registro al terminar el siguiente turno
+  se marca en rojo. No bloquea nada; se ve en el tablero como «turnos sin
+  registro».
+
+---
+
+# SPEC-011 — Acciones
+
+**Estado:** propuesta
+
+### Alcance
+Lo que se va a hacer con una causa que se repite.
+
+### Campos
+Qué se hará, causa (categoría y, si aplica, concepto y máquina), responsable
+(persona del padrón o área), fecha compromiso, estado (`abierta`, `cerrada`),
+quién la cerró, cuándo y con qué resultado. Puede ligarse a uno o varios
+reportes.
+
+### Reglas de negocio
+- La crea un supervisor o un administrador, desde la explicación de un turno
+  o desde el tablero.
+- La cierra quien la creó o un administrador, con comentario.
+- Las acciones vencidas se marcan en el tablero.
+- El plan de acción del diagnóstico (14 acciones) puede cargarse aquí como
+  acciones iniciales.
+
+---
+
+# SPEC-012 — Correcciones y trazabilidad
+
+**Estado:** propuesta
+
+### Reglas de negocio
+- **Plazo del supervisor:** corrige su propio reporte hasta el final del día
+  siguiente a la fecha del turno.
+- **Después del plazo**, solo un administrador, y con motivo.
+- **Cada corrección** guarda en el reporte: quién, cuándo, campo, valor
+  anterior, valor nuevo y motivo. El historial se ve en el reporte.
+- **Anular** (solo administrador, con motivo): el reporte se marca anulado y
+  deja de contar; no se borra.
+- Los registros importados del Excel (SPEC-016) se corrigen igual y conservan
+  el valor original del archivo.
+
+---
+
+# SPEC-013 — Revisión de «Otro» y conceptos nuevos
+
+**Estado:** propuesta
+
+### Por qué
+Las causas nuevas que hay que considerar salen de lo que hoy cae en «Otro».
+
+### Flujo principal
+1. El administrador abre **Revisión de «Otro»**, por mes.
+2. Ve las descripciones agrupadas por palabras parecidas, con minutos o
+   metros y número de veces.
+3. Para un grupo elige: dejarlo en «Otro», **reclasificarlo** a un concepto
+   existente, o **crear un concepto nuevo** con su categoría y su detalle.
+4. Al reclasificar, cada registro guarda el concepto nuevo y conserva que
+   originalmente se capturó como «Otro» con su texto (R2).
+
+### Reglas de negocio
+- Meta del plan: «Otro» < 1% del tiempo. El tablero muestra el porcentaje.
+- Lo importado del Excel también se puede revisar, pero sus 191 comentarios
+  dan poco; la revisión rinde sobre lo que se capture en la app.
+
+---
+
+# SPEC-014 — Tablero
+
+**Estado:** propuesta
+
+### Alcance
+Lo que se revisa cada semana, por máquina, área y periodo (semana, mes, año,
+o rango):
+
+- Indicadores contra objetivo: velocidad, disponibilidad, productividad,
+  merma, cumplimiento, tiempo de cambio.
+- **Pareto de tiempo perdido** por concepto y por categoría.
+- **Pareto de causas de no cumplimiento** (SPEC-009).
+- Turnos esperados, trabajados, no trabajados (por causa) y **sin registro**.
+- % de tiempo en «Otro».
+- Acciones abiertas y vencidas.
+- Comparación contra el mismo periodo del año anterior (con el histórico
+  importado).
+
+### Reglas de negocio
+- Se calcula con los resúmenes (SPEC-018), no leyendo cada reporte.
+- Cada número lleva al detalle de los reportes que lo forman.
+- Lo ven los tres papeles.
+
+---
+
+# SPEC-015 — Exportación a Excel
+
+**Estado:** propuesta
+
+### Por qué
+Los tableros y el análisis que hoy salen del Excel deben seguir funcionando
+sin doble captura.
+
+### Reglas de negocio
+- **Formato «Base de datos»:** una hoja por área (REPORTE IMPRESIÓN, REPORTE
+  LAMINADORA, REPORTE DEPURADORA y las de acondicionado), **con las mismas
+  columnas y en el mismo orden que el Excel 2026**, un renglón por tramo. Los
+  conceptos se ponen en su columna; los conceptos nuevos (SPEC-013) van en
+  columnas agregadas al final, antes de los calculados.
+- Columnas nuevas al final: detalle de cada paro y merma, causa principal y
+  explicación del turno, origen (app o Excel), anulado.
+- Hojas adicionales: turnos no trabajados, explicaciones de no cumplimiento,
+  acciones.
+- Se exporta por rango de fechas, área y máquina.
+
+---
+
+# SPEC-016 — Importación del histórico
+
+**Estado:** propuesta
+
+### Actor
+`ADMIN`.
+
+### Flujo principal
+1. Sube el Excel de un año (2024, 2025, 2026…).
+2. La app lee las hojas REPORTE IMPRESIÓN, REPORTE LAMINADORA y REPORTE
+   DEPURADORA, **por nombre de columna, no por posición**.
+3. Muestra el resumen: renglones por hoja y por mes, renglones con error,
+   renglones que ya existen.
+4. El administrador confirma y se graba por mes.
+
+### Reglas de negocio
+- **Las columnas cambian de un año a otro.** El archivo 2025 trae cuatro
+  columnas de errores al principio y no tiene las de sustrato; el 2026 sí.
+  Por eso se lee por encabezado.
+- **No se duplica.** La llave de un renglón es fecha + máquina + turno + OP +
+  hora de inicio + número de empleado. La hoja de laminadora del archivo 2026
+  trae también renglones de 2025: los que ya existen se saltan.
+- Se importan los **datos capturados**, no los calculados: la app recalcula
+  los indicadores (R6) y guarda aparte los del Excel para comparar. Si
+  difieren, se listan.
+- Fechas mal escritas (en 2026 hay una «01/10//2026» y una de 1900) se
+  reportan y no se importan hasta corregirse.
+- Lo importado lleva `origen: excel` y el nombre del archivo.
+- Un año importado cuenta en el tablero y en la comparación anual, pero no
+  genera pendientes ni pide explicaciones.
+
+### Volumen
+| Año | Impresión | Laminado | Depurado |
+|---|---|---|---|
+| 2025 | 4,670 | 94 | 69 |
+| 2026 (al 1 dic) | 5,266 | 134 | 0 |
+
+Unos 540 bytes por renglón: alrededor de 4 MB por año.
+
+---
+
+# SPEC-017 — Reglas de acceso a los datos
+
+**Estado:** propuesta
+
+### Esquema
+El mismo de Mantenimiento (su SPEC-061):
+
+```
+Sesión de la suite (idToken)
+   ↓  POST /credencial {idToken, app: 'produccion'}
+Worker mantoapp-push
+   · verifica la sesión con las llaves públicas de Google
+   · lee colaboradores/<nómina>: ACTIVO y con `produccion` en apps
+   · firma una credencial de impredimex-produccion con nómina y papel
+   ↓
+signInWithCustomToken en impredimex-produccion
+   ↓
+Reglas: auth.token.app == 'produccion', .nomina, .rol
+```
+
+### Reglas de la base (resumen)
+- Sin credencial no se lee nada. **No hay sesión anónima**, desde la v1.
+- `CONSULTA` lee todo `prod/`, no escribe.
+- `SUPERVISOR` escribe reportes, tramos, turnos no trabajados, explicaciones
+  y acciones; corrige solo dentro del plazo (SPEC-012) los reportes que él
+  capturó.
+- `ADMIN` escribe todo, incluidos catálogos e importación.
+- Los resúmenes y acumulados por OP solo se escriben junto con su reporte
+  (escritura en un solo paso).
+
+### Cambios fuera de esta app
+1. **Worker:** aceptar `app: 'produccion'`, con un secreto nuevo
+   `SA_PRODUCCION` (cuenta de servicio de `impredimex-produccion`).
+2. **RRHH:** agregar Producción a `APPS_SUITE`.
+3. **Portal:** agregar Producción al catálogo (respaldo y colección `apps`).
+
+---
+
+# SPEC-018 — Consumo de datos
+
+**Estado:** propuesta
+
+### Reglas de negocio
+- Los reportes se guardan **por mes** (`prod/reportes/<AAAA-MM>/…`).
+- Al abrir, la app escucha solo el día en curso y el anterior.
+- Cada reporte cerrado actualiza **en la misma escritura**:
+  - `prod/resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>`: totales del turno
+    (cantidad, minutos, paros por concepto, merma por concepto, indicadores,
+    causa principal). Es lo que lee el tablero.
+  - `prod/ops/<OP>_<máquina>`: acumulado de la OP para la merma (SPEC-008).
+- Un año de resúmenes pesa una fracción de los reportes; un año de reportes,
+  unos 4 MB. El tablero de un año descarga los resúmenes, no los reportes.
+- Catálogos: se descargan una vez por sesión, salvo el de etiquetas, que se
+  busca por número.
+- Respaldo: el mismo mecanismo de Mantenimiento (script diario a Drive y botón
+  para el administrador), ver «Trabajo pendiente de definir».
+
+---
+
+# SPEC-019 — Encabezado, instalación y aspecto
+
+**Estado:** propuesta
+
+- Encabezado estándar de la suite (SPEC-035 de RRHH): «IMPREDIMEX /
+  PRODUCCIÓN», nombre y puesto desde 760 px, panel de nómina con Ir al portal
+  y Cerrar sesión. 56 px de alto en el teléfono.
+- Colores de la suite: azul `#003580`, `#002060`, `#1A4D9A`, `#E8EEF8`; rojo
+  `#C8102E`; fondo `#F4F7FC`.
+- Instalable como aplicación (manifest, íconos, service worker con caché por
+  versión).
+- Pantalla de marca mientras se confirma la sesión compartida, como Control de
+  Procesos.
+
+---
+
+# Anexo A — Modelo de datos
+
+Raíz `prod/` en `impredimex-produccion`.
+
+| Ruta | Qué guarda |
+|---|---|
+| `catalogos/areas/<id>` | SPEC-003 |
+| `catalogos/maquinas/<clave>` | Área, esquema, `objetivos/<desde AAAA-MM-DD>` |
+| `catalogos/conceptos/<id>` | SPEC-005 |
+| `catalogos/causasNoCumplimiento/<id>` | SPEC-009 |
+| `catalogos/causasNoTrabajado/<id>` | SPEC-010 |
+| `catalogos/componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando |
+| `catalogos/etiquetas/<etiq>` | Número, nombre, cliente, tipo, desarrollo, eje, repeticiones; quién y cuándo la cargó |
+| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, secundarias, explicacion, acciones}`, `historial`, `anulado`, `origen`, `archivo` |
+| Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `indicadores`, `excel` (valores del archivo, si se importó) |
+| `noTrabajados/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Causa, detalle, quién y cuándo |
+| `resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>` | SPEC-018 |
+| `ops/<OP>_<máquina>` | Cantidad total, merma total, arranque usado |
+| `acciones/<id>` | SPEC-011 |
+| `importaciones/<id>` | Archivo, año, quién, cuándo, renglones importados, saltados y con error |
+| `respaldo` | Fecha del último respaldo |
+
+---
+
+# Anexo B — Fórmulas del Excel 2026
+
+Tomadas de la hoja REPORTE IMPRESIÓN. `M` = minutos del tramo, `L` = metros,
+`P` = suma de paros que cuentan como tiempo muerto.
+
+| Indicador | Fórmula |
+|---|---|
+| Minutos del tramo | fin − inicio; si fin < inicio, se suma un día |
+| Velocidad | `L / (M − P)`; 0 si toda la producción fue merma; vacía si `P ≥ M` |
+| Disponibilidad | `(M − P) / M`, mínimo 0 |
+| Objetivo de productividad | velocidad objetivo × `M` × disponibilidad objetivo del turno |
+| Productividad | `L / objetivo de productividad` |
+| Merma | `(merma total − arranque descontado) / metros totales de la OP` |
+| Arranque descontado | Merma de Arranque + Tonalidad de la OP en esa máquina, hasta el tope de `mermaArranque`; lo que ya se descontó en renglones anteriores de la OP se resta del tope |
+| Objetivo de merma | 4.8% si la etiqueta es Manga (M); 5.2% si no |
+| Tiempo de cambio | Si hubo cambio de trabajo, o autorización de calidad con entonación o con arranque: cambio de trabajo + entonación + autorización calidad + montaje de grabados |
+| Cumplimiento | Promedio de: disponibilidad/objetivo (tope 1), productividad, merma (1 si objetivo/resultado > 1 o sin merma), velocidad/objetivo |
+| Metros buenos | metros − merma total |
+| Piezas | metros buenos × repeticiones de eje / (desarrollo / 100) |
+
+**Diferencias detectadas para decidir** (ver pendientes):
+- En REPORTE LAMINADORA, «Resultado Disponibilidad» busca el **objetivo** en
+  lugar de calcular el resultado: el resultado siempre es igual al objetivo.
+- «Tiempo de cambio» en laminado usa Falta de operador en lugar de Entonación.
+- El arranque que se descuenta de la merma incluye la merma por **Tonalidad**,
+  no solo la de Arranque.
+- Productividad y velocidad no tienen tope en el cumplimiento; disponibilidad
+  sí.
+- «Tiempo total de turno» usa 480/450/510 por número de turno, también en los
+  turnos de 12 horas.
+
+---
+
+# Anexo C — Semilla
+
+### Máquinas y objetivos (Excel 2026)
+
+| Máquina | Área | Vel. mín. | Disp. T1 | Disp. T2 | Disp. T3 | Merma E / M / A | Arranque (m) | Cambio (min) |
+|---|---|---|---|---|---|---|---|---|
+| FL1 | FLEXO | 95 | 54.8% | 58.5% | 51.6% | 5.2 / 4.8 / 5.2% | 160 | 90 |
+| FL2 | FLEXO | 120 | 60.8% | 64.8% | 57.2% | 5.2 / 4.8 / 5.2% | 125 | 90 |
+| FL3 | FLEXO | 120 | 60.8% | 64.8% | 57.2% | 5.2 / 4.8 / 5.2% | 105 | 90 |
+| FL4 | FLEXO | 100 | 52.1% | 55.6% | 49.0% | 5.2 / 4.8 / 5.2% | 125 | 90 |
+| RT5 | ROTO | 100 | 62.5% | 66.7% | 58.8% | 5.2 / 4.8 / 5.2% | 525 | 120 |
+| RT6 | ROTO | 125 | 58.3% | 62.2% | 54.9% | 5.2 / 4.8 / 5.2% | 525 | 120 |
+| RT7 | ROTO | 110 | 56.8% | 60.6% | 53.5% | 5.2 / 4.8 / 5.2% | 525 | 120 |
+| LAM | LAMINADO | 280 | 50.0% | 53.3% | 47.1% | 4.8% | — | — |
+| DEP | DEPURADO | por definir | | | | | | |
+
+### Conceptos de impresión
+**Paro (minutos):** Cambio de trabajo, Cambio de bobina, Falta de
+documentación, Falta de MP insumos, Autorización calidad, Falla mecánica,
+Junta/Capacitación, Entonación, Falla de tintas, Reajustes, Falta de programa,
+Falla de grabados / cilindros, Falta de operador, Comedor, Liberación del
+cliente, Limpieza general, Montaje de grabados (flexo), Limpieza de rodillos,
+Otro, Falla de energía eléctrica.
+
+**Merma (metros):** Arranque, Manchas, Nubes, Registro movido, Rayas, Repinte,
+Velo (roto), Empalmes del proveedor, Limpieza de rodillos / cilindros, Cambio de
+cinta / rollo, Tonalidad, Falta de tinta, Material reventado, Falla mecánica,
+Falta de presión por gomas, Curling (flexo), Cambio de rasquetas, Otro.
+
+### Conceptos de laminado
+**Paro:** Cambio de trabajo, Cambio de bobina, Falta de documentación, Falta de
+MP insumos, Autorización calidad, Falla mecánica, Junta/Capacitación, Falta de
+operador, Comida, Reajustes, Limpieza, Empalmes, Falla de energía eléctrica.
+
+**Merma:** Arranque, Cambio de bobina, Curling, Aporte adhesivo, Rayas, Falta
+de presión, Empalmes, Material reventado, Reajuste, Falla mecánica.
+
+### Conceptos de depurado
+**Paro:** Cambio de trabajo, Cambio de bobina, Falta de documentación, Falta de
+MP insumos, Empalmes depuración, Autorización calidad, Falla mecánica,
+Junta/Capacitación, Reajustes, Falta de programa, Falla de energía eléctrica,
+Falta de operador, Comedor.
+
+**Merma:** Arranque, Manchas, Nubes, Registro movido, Rayas, Repinte, Mal
+suajado, Velo, Empalmes, Cambio de cinta / rollo, Tonalidad, Falta de tinta,
+Material reventado, Falla mecánica, Falta de presión por gomas, Curling, Mal
+laminado.
+
+### Refilado, Pegado, Revisado, Corte
+Sin semilla: se definen con cada área antes de activarlas.
+
+---
+
+# Fases
+
+| Fase | Qué entra | Para cuándo |
+|---|---|---|
+| 1.0 | SPEC-001 a 012, 015, 016, 017, 018, 019 con Flexo, Roto, Laminado y Depurado. Importación 2024–2026 | Arranque en enero 2027 |
+| 1.1 | Tablero (SPEC-014), revisión de «Otro» (SPEC-013) | Febrero 2027 |
+| 1.2 | Refilado, Pegado, Revisado y Corte activados con sus catálogos | Conforme cada área los defina |
+| 1.3 | Ligas: OT de Mantenimiento desde la falla mecánica, auditores de calidad por turno desde Control de Procesos, personal programado desde el rol de turnos de RRHH | Por definir |
+
+---
+
+# Trabajo pendiente de definir
+
+- **Fórmulas con diferencias** (Anexo B): si laminado debe calcular su
+  disponibilidad real, si el tiempo de cambio de laminado lleva Entonación o
+  Falta de operador, y si productividad y velocidad llevan tope en el
+  cumplimiento. Mientras no se decida, se calcula igual que el Excel.
+- **Depurado:** objetivos (velocidad, disponibilidad, merma) y si se mide en
+  metros depurados o recibidos.
+- **Refilado, Pegado, Revisado y Corte:** máquinas, unidad, conceptos y
+  objetivos de cada una.
+- **Esquema de turnos por máquina** para saber qué turnos se esperaban cada
+  día (SPEC-010).
+- **Componentes por máquina** para «qué falló» (se puede arrancar vacío y que
+  se llene con la captura).
+- **Plazo de corrección** del supervisor (propuesto: hasta el final del día
+  siguiente).
+- **Archivo 2024:** confirmar que tiene las mismas hojas.
+- **Respaldo diario:** en qué cuenta de Google se instala.
+- **Cuenta dueña del proyecto `impredimex-produccion`:** propuesto
+  `impredimexys@gmail.com`, la de la suite, para no sumar otro servicio a una
+  cuenta personal antes del traspaso a TI.
