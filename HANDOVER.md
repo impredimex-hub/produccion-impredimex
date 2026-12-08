@@ -152,7 +152,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (48 casos por papel) | `node pruebas/reglas.test.js` |
 | `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (92 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
-| `pruebas/importar.test.js` | Etiquetas, importación de 2025 y 2026 y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
+| `pruebas/importar.test.js` | Importación de 2025 y 2026 (con LAM → LAM1) y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
 
 Requieren Node 18+, Playwright con Chromium y `xlsx-js-style` instalados. Los
 Excel reales no se suben al repositorio (traen nombres de personas).
