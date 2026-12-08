@@ -73,12 +73,34 @@ html.con-sesion::after{
     appId:             "1:272151508788:web:df68c90faa8cc1996cd761"
   };
 
+  // ── SPEC-003: catálogo de máquinas de Mantenimiento (solo lectura, con
+  //    credencial del worker: app 'produccion', base 'manto')
+  const MANTO_CONFIG = {
+    apiKey:            "AIzaSyB6ZjPeh9bwY5d2M-ZpxIbEW3ZsLzhAz0M",
+    authDomain:        "impredimex-mantoapp.firebaseapp.com",
+    databaseURL:       "https://impredimex-mantoapp-default-rtdb.firebaseio.com",
+    projectId:         "impredimex-mantoapp",
+    storageBucket:     "impredimex-mantoapp.firebasestorage.app",
+    messagingSenderId: "294064610592",
+    appId:             "1:294064610592:web:6a352dbf44ec6749898b45"
+  };
+
+  // ── SPEC-006: galería de etiquetas de Control de Procesos (solo lectura,
+  //    con la sesión anónima que usa Calidad hoy)
+  const CALIDAD_CONFIG = {
+    apiKey:            "AIzaSyC6w8iVL0C7P15rVlDRPkpwxpn2zScPPpc",       // la misma configuración que usa Control de Procesos
+    databaseURL:       "https://impredimex-procesos-default-rtdb.firebaseio.com",
+    projectId:         "impredimex-procesos",
+    messagingSenderId: "693445020756",
+    appId:             "1:693445020756:web:893b5efdd893a4c1cf31c1"
+  };
+
   // ── SPEC-017: ventanilla de credenciales (worker de Cloudflare)
   const SERVICIO = 'https://mantoapp-push.victormorenogarcia05.workers.dev/';
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
 </script>
 
 <style>
@@ -769,7 +791,8 @@ const SEMILLA = (function(){
     REFILADO: {nombre:'Refilado',     grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:5, hoja:'REPORTE REFILADO'},
     PEGADO:   {nombre:'Pegado',       grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:6, hoja:'REPORTE PEGADO'},
     REVISADO: {nombre:'Revisado',     grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:7, hoja:'REPORTE REVISADO'},
-    CORTE:    {nombre:'Corte',        grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:8, hoja:'REPORTE CORTE'}
+    CORTE:    {nombre:'Corte',        grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:8, hoja:'REPORTE CORTE'},
+    DIGITAL:  {nombre:'Digital',      grupo:'DIGITAL',       unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:9, hoja:'REPORTE DIGITAL'}
   };
 
   // Turnos esperados por día de la semana (0 = domingo). Se ajustan por
@@ -783,17 +806,29 @@ const SEMILLA = (function(){
   const obj = (vel, arr, cambio, mE, mM, mA, mts) => ({'2024-01-01': {
     velocidadMin:vel, disp:{1:mts/(vel*MIN_TURNO[1]), 2:mts/(vel*MIN_TURNO[2]), 3:mts/(vel*MIN_TURNO[3])},
     merma:{E:mE, M:mM, A:mA}, mermaArranque:arr, tiempoCambio:cambio, metrosTurno:mts }});
+  // SPEC-003: las máquinas son las del catálogo de Mantenimiento. Aquí solo
+  // va lo propio de Producción, por clave de Mantenimiento: objetivos y
+  // turnos esperados. Una máquina sin entrada se captura sin objetivos.
   const maquinas = {
-    FL1: {area:'FLEXO', nombre:'Flexo 1', activa:true, orden:1, esquema:ESQ_3x8, objetivos:obj(95, 160,  90, .052, .048, .052, 25000)},
-    FL2: {area:'FLEXO', nombre:'Flexo 2', activa:true, orden:2, esquema:ESQ_3x8, objetivos:obj(120, 125,  90, .052, .048, .052, 35000)},
-    FL3: {area:'FLEXO', nombre:'Flexo 3', activa:true, orden:3, esquema:ESQ_3x8, objetivos:obj(120, 105,  90, .052, .048, .052, 35000)},
-    FL4: {area:'FLEXO', nombre:'Flexo 4', activa:true, orden:4, esquema:ESQ_3x8, objetivos:obj(100, 125,  90, .052, .048, .052, 25000)},
-    RT5: {area:'ROTO',  nombre:'Roto 5',  activa:true, orden:5, esquema:SIN_ESQ, objetivos:obj(100, 525, 120, .052, .048, .052, 30000)},
-    RT6: {area:'ROTO',  nombre:'Roto 6',  activa:true, orden:6, esquema:ESQ_3x8, objetivos:obj(125, 525, 120, .052, .048, .052, 35000)},
-    RT7: {area:'ROTO',  nombre:'Roto 7',  activa:true, orden:7, esquema:ESQ_3x8, objetivos:obj(110, 525, 120, .052, .048, .052, 30000)},
-    LAM: {area:'LAMINADO', nombre:'Laminadora', activa:true, orden:8, esquema:SIN_ESQ, objetivos:obj(280, 0, null, .048, .048, .048, 67200)},
-    DEP: {area:'DEPURADO', nombre:'Depuradora', activa:true, orden:9, esquema:SIN_ESQ, objetivos:{}}
+    FL1:  {esquema:ESQ_3x8, objetivos:obj( 95, 160,  90, .052, .048, .052, 25000)},
+    FL2:  {esquema:ESQ_3x8, objetivos:obj(120, 125,  90, .052, .048, .052, 35000)},
+    FL3:  {esquema:ESQ_3x8, objetivos:obj(120, 105,  90, .052, .048, .052, 35000)},
+    FL4:  {esquema:ESQ_3x8, objetivos:obj(100, 125,  90, .052, .048, .052, 25000)},
+    RT5:  {esquema:SIN_ESQ, objetivos:obj(100, 525, 120, .052, .048, .052, 30000)},
+    RT6:  {esquema:ESQ_3x8, objetivos:obj(125, 525, 120, .052, .048, .052, 35000)},
+    RT7:  {esquema:ESQ_3x8, objetivos:obj(110, 525, 120, .052, .048, .052, 30000)},
+    LAM1: {esquema:SIN_ESQ, objetivos:obj(280,   0, null, .048, .048, .048, 67200)}
   };
+
+  // Familia del catálogo de Mantenimiento → área de Producción. La clave es
+  // la familia sin acentos ni mayúsculas. Las que no están (Infraestructura,
+  // zonas…) no se capturan.
+  const familias = {
+    'flexografia':'FLEXO', 'rotograbado':'ROTO', 'laminado':'LAMINADO', 'depuracion':'DEPURADO',
+    'refilado':'REFILADO', 'pegado':'PEGADO', 'revision':'REVISADO', 'corte':'CORTE', 'digital':'DIGITAL'
+  };
+  // Máquinas que el Excel escribe distinto que Mantenimiento (SPEC-016)
+  const alias = { LAM:'LAM1', DEP:'DEP1' };
 
   // Categorías: a qué causa de fondo pertenece cada concepto, y la lista con
   // que el supervisor explica el no cumplimiento (SPEC-005, SPEC-009).
@@ -901,7 +936,7 @@ const SEMILLA = (function(){
    'm_cambio_rasquetas','m_empalmes_proveedor','m_otro'
   ].forEach((id, i) => { conceptos[id].orden = i + 1; });
 
-  return { areas, maquinas, causas, noTrabajado, conceptos, hojas:{IMP, LAM, DEP} };
+  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, hojas:{IMP, LAM, DEP} };
 })();
 
 /* Campos de detalle que puede pedir un concepto (SPEC-005). Qué concepto pide
@@ -936,8 +971,10 @@ if(typeof module !== 'undefined') module.exports = { SEMILLA, DETALLES };
    Cada función cita la spec que implementa (SPECS.md). */
 
 let db = null, suiteAuth = null, suiteDb = null;
+let mantoAuth = null, mantoDb = null, calidadAuth = null, calidadDb = null;
 let sesion = null;                 // {nomina, nombre, rol, puesto}
-let CAT = {areas:{}, maquinas:{}, conceptos:{}, causas:{}, noTrabajado:{}};
+let CAT = {areas:{}, maquinas:{}, conceptos:{}, causas:{}, noTrabajado:{}, familias:{}, alias:{}, propias:{}};
+let MANTO = {lista: [], en: null, deCopia: false, error: null};   // catálogo de máquinas de Mantenimiento
 let catalogosVacios = false;
 let paginaActual = null;
 
@@ -1007,6 +1044,10 @@ function initApps(){
   const s = firebase.initializeApp(SUITE_CONFIG, 'suite');
   suiteAuth = s.auth(); suiteDb = s.firestore();
   suiteAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e => console.warn(e));
+  const m = firebase.initializeApp(MANTO_CONFIG, 'manto');
+  mantoAuth = m.auth(); mantoDb = m.database();
+  const c = firebase.initializeApp(CALIDAD_CONFIG, 'calidad');
+  calidadAuth = c.auth(); calidadDb = c.database();
 }
 
 function mensajeDeError(c){
@@ -1118,6 +1159,32 @@ function asegurarCredencial(){
   })().finally(() => { credencialEnCurso = null; });
   return credencialEnCurso;
 }
+/**
+ * SPEC-003: credencial de impredimex-mantoapp para leer el catálogo de
+ * máquinas. Dice app 'produccion'; las reglas de Mantenimiento solo le dejan
+ * leer manto_db/maquinas. Si falla, la app sigue con la copia guardada.
+ */
+let credencialMantoEnCurso = null;
+function asegurarCredencialManto(){
+  if(credencialMantoEnCurso) return credencialMantoEnCurso;
+  credencialMantoEnCurso = (async () => {
+    const u = mantoAuth.currentUser;
+    if(u && u.uid === 'n' + sesion.nomina){
+      try{ const c = (await u.getIdTokenResult()).claims || {};
+        if(c.app === APP_ID && Date.now() - Number(c.emitida) * 1000 < RENOVAR_MS) return; }catch(e){}
+    }
+    const idToken = await suiteAuth.currentUser.getIdToken();
+    const r = await fetch(SERVICIO + 'credencial', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({idToken, app: APP_ID, base: 'manto'})
+    });
+    const d = await r.json().catch(() => ({}));
+    if(!r.ok || !d.token) throw new Error(d.error || ('El servicio de credenciales respondió ' + r.status));
+    await mantoAuth.signInWithCustomToken(d.token);
+  })().finally(() => { credencialMantoEnCurso = null; });
+  return credencialMantoEnCurso;
+}
+
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState !== 'visible' || !sesion) return;
   asegurarCredencial().catch(e => {
@@ -1147,24 +1214,67 @@ async function salir(){
   arranqueListo(false);
   try{ Object.keys(localStorage).filter(k => k.startsWith('prod:')).forEach(k => localStorage.removeItem(k)); }catch(e){}
   try{ await firebase.auth().signOut(); }catch(e){}
+  try{ await mantoAuth.signOut(); }catch(e){}
+  try{ await calidadAuth.signOut(); }catch(e){}
   try{ await suiteAuth.signOut(); }catch(e){}
   location.reload();
 }
 
 /* ═══════════════ CATÁLOGOS EN MEMORIA (R1) ═══════════════ */
-async function cargarCatalogos(){
-  const s = await R('catalogos').once('value');
+const normFamilia = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * SPEC-003: las máquinas salen del catálogo de Mantenimiento. Su familia
+ * decide el área (catalogos/familias) y su clave es la misma en toda la
+ * suite. Producción guarda por clave solo lo suyo: objetivos, turnos
+ * esperados y si se captura aquí (catalogos/maquinas). Si Mantenimiento no
+ * responde, se usa la última lista que se guardó en este equipo.
+ */
+async function leerMaquinasManto(){
+  try{
+    await asegurarCredencialManto();
+    const s = await mantoDb.ref('manto_db/maquinas').once('value');
+    const v = s.val() || {};
+    const lista = (Array.isArray(v) ? v : Object.values(v)).filter(m => m && m.clave)
+      .map(m => ({clave: String(m.clave).trim().toUpperCase(), nombre: m.nombre || '', descripcion: m.descripcion || '',
+                  familia: m.familia || '', activo: m.activo !== false}));
+    MANTO = {lista, en: Date.now(), deCopia: false, error: null};
+    try{ localStorage.setItem('prod:maquinasManto', JSON.stringify({lista, en: MANTO.en})); }catch(e){}
+  }catch(e){
+    console.warn('Catálogo de Mantenimiento:', e);
+    let copia = null; try{ copia = JSON.parse(localStorage.getItem('prod:maquinasManto') || 'null'); }catch(_){}
+    MANTO = copia ? {lista: copia.lista || [], en: copia.en, deCopia: true, error: e.message || String(e)}
+                  : {lista: [], en: null, deCopia: false, error: e.message || String(e)};
+  }
+}
+function armarMaquinas(){
+  const out = {};
+  MANTO.lista.forEach((m, i) => {
+    const area = CAT.familias[normFamilia(m.familia)];
+    if(!area || !CAT.areas[area]) return;
+    const p = CAT.propias[m.clave] || {};
+    out[m.clave] = { area, nombre: m.descripcion || m.nombre || m.clave, familia: m.familia, enManto: m.activo,
+      captura: p.captura !== false, activa: m.activo && p.captura !== false,
+      objetivos: p.objetivos || {}, esquema: p.esquema || {}, orden: i + 1 };
+  });
+  CAT.maquinas = out;
+}
+async function cargarCatalogos(releerManto = true){
+  const [s] = await Promise.all([R('catalogos').once('value'), releerManto || !MANTO.en ? leerMaquinasManto() : null]);
   const v = s.val() || {};
-  CAT = { areas: v.areas || {}, maquinas: v.maquinas || {}, conceptos: v.conceptos || {},
-          causas: v.causas || {}, noTrabajado: v.noTrabajado || {} };
-  catalogosVacios = !Object.keys(CAT.maquinas).length;
-  const av = $('aviso-base');
-  if(catalogosVacios){
-    av.innerHTML = sesion.rol === 'ADMIN'
+  CAT = { areas: v.areas || {}, conceptos: v.conceptos || {}, causas: v.causas || {}, noTrabajado: v.noTrabajado || {},
+          familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {} };
+  armarMaquinas();
+  catalogosVacios = !Object.keys(CAT.conceptos).length;
+  const av = $('aviso-base'), avisos = [];
+  if(catalogosVacios) avisos.push(sesion.rol === 'ADMIN'
       ? 'La base está vacía. Entra a <b>Catálogos</b> y carga los catálogos iniciales para empezar.'
-      : 'La base todavía no tiene catálogos. Pide al administrador que los cargue.';
-    av.classList.remove('hide');
-  } else av.classList.add('hide');
+      : 'La base todavía no tiene catálogos. Pide al administrador que los cargue.');
+  if(MANTO.error) avisos.push(MANTO.deCopia
+      ? `No se pudo leer el catálogo de máquinas de Mantenimiento; se usa la copia de este equipo del ${esc(new Date(MANTO.en).toLocaleString('es-MX'))}.`
+      : `No se pudo leer el catálogo de máquinas de Mantenimiento (${esc(MANTO.error)}). Sin él no hay máquinas que capturar.`);
+  av.innerHTML = avisos.join('<br>');
+  av.classList.toggle('hide', !avisos.length);
 }
 const porOrden = (a, b) => (a[1].orden || 99) - (b[1].orden || 99) || String(a[1].nombre || a[0]).localeCompare(b[1].nombre || b[0]);
 function areasActivas(){ return Object.entries(CAT.areas).filter(([, a]) => a.activa).sort(porOrden); }
@@ -1225,19 +1335,45 @@ function personaDe(nomina){
     .catch(() => null);
   return PERSONAS[nomina];
 }
-// SPEC-006: catálogo propio de etiquetas, cargado de la hoja BASE DE DATOS.
-// Como en el Excel, si no se encuentra el número completo se busca por sus
-// primeros cinco caracteres («30117 30118» → 30117).
+/**
+ * SPEC-006: las etiquetas salen de la galería de Control de Procesos
+ * (impredimex-procesos, cal/etiquetas/<Etiq>), con la misma clave que usa
+ * Calidad: mayúsculas, y los números de menos de cinco cifras con ceros a la
+ * izquierda. Como en el Excel, si no se encuentra el número completo se busca
+ * por sus primeros cinco caracteres («30117 30118» → 30117).
+ * Devuelve {n, c, t, d, e, r, s} (nombre, cliente, tipo, desarrollo, eje,
+ * repeticiones, estatus), null si no existe, o {error} si no se pudo consultar.
+ */
+function claveEtiq(v){
+  let s = (typeof v === 'number') ? String(Math.round(v)) : String(v == null ? '' : v).trim().toUpperCase();
+  if(/^\d+$/.test(s) && s.length < 5) s = s.padStart(5, '0');
+  return /[.#$\/\[\]]/.test(s) ? '' : s;
+}
+let sesionCalidad = null;
+function abrirSesionCalidad(){
+  if(calidadAuth.currentUser) return Promise.resolve();
+  if(!sesionCalidad) sesionCalidad = calidadAuth.signInAnonymously().finally(() => { sesionCalidad = null; });
+  return sesionCalidad;
+}
 const ETIQUETAS = {};
 function etiquetaDe(numero){
-  const k = limpiaClave(numero);
+  const k = claveEtiq(numero);
   if(!k) return Promise.resolve(null);
-  if(!ETIQUETAS[k]) ETIQUETAS[k] = R('etiquetas/' + k).once('value').then(s => {
-    if(s.exists()) return Object.assign({clave:k}, s.val());
-    const k5 = limpiaClave(String(numero).trim().slice(0, 5));
-    if(k5 && k5 !== k) return R('etiquetas/' + k5).once('value').then(s2 => s2.exists() ? Object.assign({clave:k5}, s2.val()) : null);
-    return null;
-  }).catch(() => null);
+  const leer = async clave => {
+    const s = await calidadDb.ref('cal/etiquetas/' + clave).once('value');
+    const e = s.val(); if(!e) return null;
+    const n = x => { const v = Number(x); return isFinite(v) && x !== '' && x != null ? v : undefined; };
+    const o = {clave, n: e.Nombre_etiq || '', c: e.Cliente || '', t: String(e.Tipo || '').trim().toUpperCase(), s: e.Estatus || ''};
+    if(n(e.Med_des) !== undefined) o.d = n(e.Med_des);
+    if(n(e.Med_eje) !== undefined) o.e = n(e.Med_eje);
+    if(n(e.Repeticiones) !== undefined) o.r = n(e.Repeticiones);
+    return o;
+  };
+  if(!ETIQUETAS[k]) ETIQUETAS[k] = abrirSesionCalidad().then(async () => {
+    const e = await leer(k); if(e) return e;
+    const k5 = claveEtiq(String(numero).trim().slice(0, 5));
+    return k5 && k5 !== k ? leer(k5) : null;
+  }).catch(err => { console.warn('Galería de Calidad:', err); delete ETIQUETAS[k]; return {error: err.message || String(err)}; });
   return ETIQUETAS[k];
 }
 
@@ -1445,7 +1581,8 @@ function htmlTramo(tid, t, i, area){
 function htmlEtiqueta(t){
   if(!t.etiqueta) return '';
   if(t.etiquetaNombre) return `<div class="etq-info"><b>${esc(t.etiquetaNombre)}</b>${t.cliente ? ' · ' + esc(t.cliente) : ''}${t.tipoEtiqueta ? ' · tipo ' + esc(t.tipoEtiqueta) : ''}</div>`;
-  if(t.etiquetaNoEncontrada) return '<div class="etq-info no">No está en el catálogo de etiquetas. Elige el tipo a mano para calcular el objetivo de merma.</div>';
+  if(t.etiquetaNoEncontrada) return '<div class="etq-info no">No está en la galería de etiquetas de Control de Procesos. Elige el tipo a mano para calcular el objetivo de merma, y avisa a Calidad para darla de alta.</div>';
+  if(t.etiquetaSinConsulta) return '<div class="etq-info no">No se pudo consultar la galería de etiquetas de Control de Procesos. Elige el tipo a mano; el reporte se guarda igual.</div>';
   return '';
 }
 function htmlBloque(tid, t, tipo, area){
@@ -1585,11 +1722,12 @@ async function buscarOperador(tid){
 }
 async function buscarEtiqueta(tid){
   const t = REP.data.tramos[tid];
-  ['etiquetaNombre','cliente','etiquetaNoEncontrada','desarrollo','repeticiones'].forEach(k => delete t[k]);
+  ['etiquetaNombre','cliente','etiquetaNoEncontrada','etiquetaSinConsulta','desarrollo','repeticiones'].forEach(k => delete t[k]);
   if(t.etiqueta){
     const e = await etiquetaDe(t.etiqueta);
     if(!REP.data.tramos[tid]) return;
-    if(e){
+    if(e && e.error) t.etiquetaSinConsulta = true;
+    else if(e){
       t.etiquetaNombre = e.n || ''; t.cliente = e.c || '';
       if(e.t) t.tipoEtiqueta = String(e.t).trim().toUpperCase();
       if(e.d) t.desarrollo = e.d; if(e.r) t.repeticiones = e.r;
@@ -1682,7 +1820,7 @@ function validarReporte(d, calc, paraCerrar){
     const c = calc && calc.porTramo[tid];
     if(c && c.vel && c.objVel && c.vel > 2 * c.objVel) add(tid, `Velocidad de ${n0(c.vel)} por minuto: más del doble del objetivo. ¿Error de captura?`, true);
     if(t.cantidad === 0 && !P) add(tid, 'Producción en cero sin paros que lo expliquen.', true);
-    if(t.etiquetaNoEncontrada) add(tid, 'La etiqueta no está en el catálogo.', true);
+    if(t.etiquetaNoEncontrada) add(tid, 'La etiqueta no está en la galería de Calidad.', true);
   });
   rangos.sort((a, b) => a[1] - b[1]);
   for(let i = 1; i < rangos.length; i++) if(rangos[i][1] < rangos[i - 1][2]) add(rangos[i][0], 'Este tramo se encima con el anterior en la misma máquina.');
@@ -1718,6 +1856,7 @@ function limpiarParaGuardar(d){
       if(t[tipo] && !Object.keys(t[tipo]).length) delete t[tipo];
     });
     if(t.extra && !Object.keys(t.extra).length) delete t.extra;
+    delete t.etiquetaSinConsulta;
     Object.keys(t).forEach(k => { if(t[k] === '' || t[k] == null) delete t[k]; });
   });
   return x;
@@ -2271,8 +2410,10 @@ function pintarCatalogos(sub){
   if(catalogosVacios){
     $('cat-subnav').innerHTML = '';
     $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Base vacía</div>
-      <p class="mini">Carga los catálogos iniciales: 8 áreas (Refilado, Pegado, Revisado y Corte apagadas), las 9 máquinas con los objetivos del Excel 2026,
-      46 conceptos de paro y merma con su detalle, 15 causas y 6 causas de turno no trabajado (Anexo C de SPECS.md). Después todo se edita aquí.</p>
+      <p class="mini">Carga los catálogos iniciales (Anexo C de SPECS.md): 9 áreas (Refilado, Pegado, Revisado, Corte y Digital apagadas) y qué familia de
+      Mantenimiento va en cada una, los objetivos del Excel para FL1 a FL4, RT5 a RT7 y LAM1, 46 conceptos de paro y merma con su detalle, 15 causas y 6 causas
+      de turno no trabajado. Las máquinas salen del catálogo de Mantenimiento. Después todo se edita aquí.</p>
+      ${MANTO.error ? `<div class="aviso aviso-amber">${MANTO.deCopia ? 'Mantenimiento no respondió; se usa la copia de este equipo.' : 'No se pudo leer el catálogo de máquinas de Mantenimiento: ' + esc(MANTO.error)}</div>` : `<div class="mini">Mantenimiento tiene ${MANTO.lista.length} equipos con clave.</div>`}
       <button class="btn" onclick="cargarSemilla()">Cargar catálogos iniciales</button></div>`;
     return;
   }
@@ -2281,46 +2422,89 @@ function pintarCatalogos(sub){
     etiquetas: catEtiquetas, importar: catImportar})[catSub]();
 }
 async function cargarSemilla(){
-  if(!(await confirmar('Cargar catálogos iniciales', 'Se escriben en la base las áreas, máquinas, objetivos, conceptos y causas del Anexo C.', 'Cargar'))) return;
+  if(!(await confirmar('Cargar catálogos iniciales', 'Se escriben en la base las áreas, qué familia de Mantenimiento va en cada área, los objetivos y turnos esperados de cada máquina, los conceptos y las causas (Anexo C). Las máquinas no se cargan: salen del catálogo de Mantenimiento.', 'Cargar'))) return;
   try{
     await R('catalogos').set(JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
-      causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, cargados: {en: Date.now(), porNomina: sesion.nomina}})));
+      causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias,
+      cargados: {en: Date.now(), porNomina: sesion.nomina}})));
     await cargarCatalogos(); toast('Catálogos cargados.'); armarNav(); verPagina('catalogos');
   }catch(e){ toast('No se pudieron cargar: ' + e.message, true); }
 }
 async function guardarCat(ruta, valor, msg){
-  try{ await R('catalogos/' + ruta).set(valor); await cargarCatalogos(); if(msg) toast(msg); pintarCatalogos(); return true; }
+  try{ await R('catalogos/' + ruta).set(valor); await cargarCatalogos(false); if(msg) toast(msg); pintarCatalogos(); return true; }
   catch(e){ toast('No se pudo guardar: ' + e.message, true); return false; }
 }
 
 function catMaquinas(){
   const hoy = Calculo.aFecha(new Date());
-  const filas = Object.entries(CAT.maquinas).sort(porOrden).map(([k, m]) => {
-    const o = Calculo.objetivosEn(m, hoy) || {};
-    const d = o.disp || {};
-    return `<tr class="clic" onclick="editarMaquina('${k}')"><td><b>${esc(k)}</b></td><td>${esc((CAT.areas[m.area] || {}).nombre || m.area)}</td><td>${esc(m.nombre || '')}</td>
-      <td>${m.activa ? '<span class="pill p-green">activa</span>' : '<span class="pill p-gris">inactiva</span>'}</td>
-      <td class="num">${o.velocidadMin ?? '—'}</td><td class="num">${[1,2,3].map(t => pct(d[t], 1)).join(' · ')}</td>
-      <td class="num">${o.merma ? ['E','M','A'].map(t => pct(o.merma[t], 1)).join(' · ') : '—'}</td>
-      <td class="num">${o.mermaArranque ?? '—'}</td><td class="num">${o.tiempoCambio ?? '—'}</td><td class="num">${o.metrosTurno ? n0(o.metrosTurno) : '—'}</td>
-      <td>${o.desde ? esc(o.desde) : '<span class="pill p-amber">sin objetivos</span>'}</td></tr>`;
+  const porArea = Object.entries(CAT.areas).sort(porOrden).map(([aid, a]) => {
+    const maqs = Object.entries(CAT.maquinas).filter(([, m]) => m.area === aid).sort(porOrden);
+    if(!maqs.length) return '';
+    return `<tr><th colspan="11" style="background:#fff;color:var(--navy);padding-top:12px">${esc(a.nombre)}${a.activa ? '' : ' <span class="pill p-gris">área inactiva</span>'}</th></tr>` +
+      maqs.map(([k, m]) => {
+        const o = Calculo.objetivosEn(m, hoy) || {}, d = o.disp || {};
+        const est = !m.enManto ? '<span class="pill p-gris">inactiva en Mantenimiento</span>'
+          : !m.captura ? '<span class="pill p-gris">no se captura</span>'
+          : a.activa ? '<span class="pill p-green">se captura</span>' : '<span class="pill p-gris">al activar el área</span>';
+        return `<tr class="clic" onclick="editarMaquina('${k}')"><td><b>${esc(k)}</b></td><td>${esc(m.nombre || '')}</td><td>${est}</td>
+          <td class="num">${o.velocidadMin ?? '—'}</td><td class="num">${[1,2,3].map(t => pct(d[t], 1)).join(' · ')}</td>
+          <td class="num">${o.merma ? ['E','M','A'].map(t => pct(o.merma[t], 1)).join(' · ') : '—'}</td>
+          <td class="num">${o.mermaArranque ?? '—'}</td><td class="num">${o.tiempoCambio ?? '—'}</td><td class="num">${o.metrosTurno ? n0(o.metrosTurno) : '—'}</td>
+          <td>${o.desde ? esc(o.desde) : '<span class="pill p-amber">sin objetivos</span>'}</td></tr>`;
+      }).join('');
   }).join('');
-  $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Máquinas y objetivos <span class="der"><button class="btn btn-sm" onclick="editarMaquina()">Agregar máquina</button></span></div>
-    <div class="nota" style="margin-bottom:8px">Cambiar un objetivo crea una versión con fecha de inicio; los reportes anteriores conservan el que tenían (SPEC-003).</div>
-    <div class="tabla-wrap"><table class="t"><tr><th>Clave</th><th>Área</th><th>Nombre</th><th>Estado</th><th class="num">Vel. mín.</th>
+  // Familias de Mantenimiento y a qué área van
+  const familias = {};
+  MANTO.lista.forEach(m => { const f = normFamilia(m.familia); (familias[f] = familias[f] || {nombre: m.familia || '(sin familia)', claves: []}).claves.push(m.clave); });
+  const opcArea = sel => `<option value="">No se captura</option>` + Object.entries(CAT.areas).sort(porOrden)
+    .map(([id, a]) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('');
+  const filasFam = Object.entries(familias).sort((x, y) => x[1].nombre.localeCompare(y[1].nombre)).map(([f, x]) =>
+    `<tr><td><b>${esc(x.nombre)}</b></td><td class="envuelve">${x.claves.map(esc).join(', ')}</td>
+      <td>${f ? `<select style="width:auto" onchange="cambiarFamilia('${esc(f)}', this.value)">${opcArea(CAT.familias[f])}</select>` : '<span class="mini">Ponle familia en Mantenimiento</span>'}</td></tr>`).join('');
+  const alias = Object.entries(CAT.alias || {});
+  $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Máquinas y objetivos <span class="der"><button class="btn btn-2 btn-sm" onclick="releerManto()">Volver a leer de Mantenimiento</button></span></div>
+    <div class="aviso">Las máquinas son las del <b>catálogo de Mantenimiento</b>: una máquina nueva se da de alta allá (Catálogo → Máquinas) y aparece aquí sola,
+      en el área de su familia. Aquí solo se guardan sus objetivos, sus turnos esperados y si se captura en Producción (SPEC-003).
+      ${MANTO.error ? `<br><b>${MANTO.deCopia ? 'Mantenimiento no respondió; esta lista es la copia de este equipo del ' + esc(new Date(MANTO.en).toLocaleString('es-MX')) + '.' : 'No se pudo leer el catálogo de Mantenimiento: ' + esc(MANTO.error)}</b>` : ''}</div>
+    <div class="nota" style="margin-bottom:8px">Cambiar un objetivo crea una versión con fecha de inicio; los reportes anteriores conservan el que tenían.</div>
+    <div class="tabla-wrap"><table class="t"><tr><th>Clave</th><th>Nombre</th><th>Estado</th><th class="num">Vel. mín.</th>
       <th class="num">Disponibilidad T1 · T2 · T3</th><th class="num">Merma E · M · A</th><th class="num">Arranque</th><th class="num">Cambio</th>
-      <th class="num">Metros/turno</th><th>Vigente desde</th></tr>${filas}</table></div></div>`;
+      <th class="num">Metros/turno</th><th>Vigente desde</th></tr>${porArea || '<tr><td colspan="10" class="vacio">Sin máquinas.</td></tr>'}</table></div></div>
+    <div class="card"><div class="card-t">Familias de Mantenimiento</div>
+      <div class="nota" style="margin-bottom:8px">Cada familia del catálogo de Mantenimiento va en un área de Producción, o no se captura (infraestructura, zonas…).</div>
+      <div class="tabla-wrap"><table class="t"><tr><th>Familia</th><th>Claves</th><th>Área en Producción</th></tr>${filasFam || '<tr><td colspan="3" class="vacio">Sin datos de Mantenimiento.</td></tr>'}</table></div></div>
+    <div class="card"><div class="card-t">Claves del Excel <span class="der"><button class="btn btn-sm" onclick="editarAlias()">Agregar</button></span></div>
+      <div class="nota" style="margin-bottom:8px">Cuando el Excel escribe una máquina distinto que Mantenimiento. Se traducen al importar y se regresan al exportar (SPEC-016).</div>
+      <div class="tabla-wrap"><table class="t"><tr><th>En el Excel</th><th>En Mantenimiento</th><th></th></tr>
+      ${alias.map(([x, y]) => `<tr><td>${esc(x)}</td><td><b>${esc(y)}</b></td><td><button class="btn-quitar" onclick="quitarAlias('${esc(x)}')">Quitar</button></td></tr>`).join('') || '<tr><td colspan="3" class="vacio">Ninguna.</td></tr>'}</table></div></div>`;
 }
+async function releerManto(){ await cargarCatalogos(true); catMaquinas(); toast(MANTO.error ? 'Mantenimiento no respondió.' : `Leídos ${MANTO.lista.length} equipos de Mantenimiento.`, !!MANTO.error); }
+async function cambiarFamilia(f, area){
+  if(!f) return;
+  try{ await R('catalogos/familias/' + f).set(area || null); CAT.familias[f] = area || undefined; if(!area) delete CAT.familias[f]; armarMaquinas(); catMaquinas(); toast('Familia guardada.'); }
+  catch(e){ toast('No se pudo guardar: ' + e.message, true); }
+}
+function editarAlias(){
+  abrirModal(`<div class="modal-t">Clave del Excel</div>
+    <div class="row"><div><label>Como aparece en el Excel</label><input id="al-x" placeholder="LAM" autofocus></div>
+      <div><label>Clave en Mantenimiento</label><select id="al-y">${Object.keys(CAT.maquinas).sort().map(k => `<option>${esc(k)}</option>`).join('')}</select></div></div>
+    <div class="errores" id="al-err"></div>
+    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="al-ok">Guardar</button></div>`);
+  $('al-ok').onclick = async () => {
+    const x = limpiaClave($('al-x').value.toUpperCase());
+    if(!x){ $('al-err').textContent = 'Escribe la clave del Excel.'; return; }
+    if(await guardarCat('alias/' + x, $('al-y').value, 'Clave guardada.')) cerrarModal();
+  };
+}
+async function quitarAlias(x){ await guardarCat('alias/' + x, null, 'Clave quitada.'); }
 function editarMaquina(k){
-  const m = k ? CAT.maquinas[k] : {area: Object.keys(CAT.areas)[0], activa:true, orden: Object.keys(CAT.maquinas).length + 1};
-  const o = (k && Calculo.objetivosEn(m, Calculo.aFecha(new Date()))) || {disp:{}, merma:{}};
+  const m = CAT.maquinas[k];
+  const o = Calculo.objetivosEn(m, Calculo.aFecha(new Date())) || {disp:{}, merma:{}};
   const v = x => x == null ? '' : x;
   const p = x => x == null || x === '' ? '' : Math.round(x * 1e8) / 1e6;
-  abrirModal(`<div class="modal-t">${k ? 'Máquina ' + esc(k) : 'Nueva máquina'}</div>
-    <div class="row">${k ? '' : '<div><label>Clave</label><input id="em-clave" placeholder="FL5"></div>'}
-      <div><label>Área</label><select id="em-area">${Object.entries(CAT.areas).sort(porOrden).map(([id, a]) => `<option value="${id}" ${id === m.area ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></div>
-      <div><label>Nombre</label><input id="em-nombre" value="${esc(m.nombre || '')}"></div>
-      <div><label>Estado</label><select id="em-activa"><option value="1" ${m.activa ? 'selected' : ''}>Activa</option><option value="0" ${m.activa ? '' : 'selected'}>Inactiva</option></select></div></div>
+  abrirModal(`<div class="modal-t">${esc(k)} · ${esc(m.nombre || '')}</div>
+    <div class="mini">${esc((CAT.areas[m.area] || {}).nombre || m.area)} · familia «${esc(m.familia || '')}» en Mantenimiento${m.enManto ? '' : ' · <b>inactiva en Mantenimiento</b>'}</div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="em-captura" ${m.captura ? 'checked' : ''}> Se captura en Producción</label>
     <div class="card-t" style="margin-top:16px">Objetivos</div>
     <div class="row c4"><div><label>Velocidad mínima (por min)</label><input id="eo-vel" inputmode="decimal" value="${v(o.velocidadMin)}"></div>
       <div><label>Metros por turno</label><input id="eo-mts" inputmode="decimal" value="${v(o.metrosTurno)}"></div>
@@ -2334,31 +2518,24 @@ function editarMaquina(k){
       <div><label>Merma manga M (%)</label><input id="eo-mm" inputmode="decimal" value="${p(o.merma && o.merma.M)}"></div>
       <div><label>Merma autoadherible A (%)</label><input id="eo-ma" inputmode="decimal" value="${p(o.merma && o.merma.A)}"></div>
       <div><label>Vigentes desde</label><input type="date" id="eo-desde" value="${Calculo.aFecha(new Date())}"></div></div>
-    <div class="nota">Si no cambias ningún objetivo, solo se guardan nombre, área y estado.</div>
+    <div class="nota">Si no cambias ningún objetivo, solo se guarda si se captura aquí.</div>
     <div class="errores" id="em-err"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="em-ok">Guardar</button></div>`, {ancho:true});
   $('em-ok').onclick = async () => {
-    const clave = k || limpiaClave($('em-clave').value.toUpperCase());
-    if(!clave){ $('em-err').textContent = 'Escribe la clave.'; return; }
-    if(!k && CAT.maquinas[clave]){ $('em-err').textContent = 'Ya existe esa clave.'; return; }
     const fr = id => { const x = num($(id).value); return x == null ? null : Math.round(x / 100 * 1e10) / 1e10; };
+    const r5 = x => x == null ? null : Math.round(x * 1e5) / 1e5;
     const nuevo = { velocidadMin: num($('eo-vel').value), metrosTurno: num($('eo-mts').value), mermaArranque: num($('eo-arr').value) || 0,
       tiempoCambio: num($('eo-cam').value), disp: {1: fr('eo-d1'), 2: fr('eo-d2'), 3: fr('eo-d3')}, merma: {E: fr('eo-me'), M: fr('eo-mm'), A: fr('eo-ma')} };
-    const viejo = JSON.stringify({velocidadMin:o.velocidadMin ?? null, metrosTurno:o.metrosTurno ?? null, mermaArranque:o.mermaArranque || 0, tiempoCambio:o.tiempoCambio ?? null,
-      disp:{1:o.disp && o.disp[1] != null ? Math.round(o.disp[1]*1e5)/1e5 : null, 2:o.disp && o.disp[2] != null ? Math.round(o.disp[2]*1e5)/1e5 : null, 3:o.disp && o.disp[3] != null ? Math.round(o.disp[3]*1e5)/1e5 : null},
-      merma:{E:o.merma && o.merma.E != null ? Math.round(o.merma.E*1e5)/1e5 : null, M:o.merma && o.merma.M != null ? Math.round(o.merma.M*1e5)/1e5 : null, A:o.merma && o.merma.A != null ? Math.round(o.merma.A*1e5)/1e5 : null}});
-    const r5 = x => x == null ? null : Math.round(x * 1e5) / 1e5;
-    const cmp = JSON.stringify({velocidadMin:nuevo.velocidadMin, metrosTurno:nuevo.metrosTurno, mermaArranque:nuevo.mermaArranque, tiempoCambio:nuevo.tiempoCambio,
-      disp:{1:r5(nuevo.disp[1]),2:r5(nuevo.disp[2]),3:r5(nuevo.disp[3])}, merma:{E:r5(nuevo.merma.E),M:r5(nuevo.merma.M),A:r5(nuevo.merma.A)}});
-    const base = Object.assign({}, m, {area: $('em-area').value, nombre: $('em-nombre').value.trim(), activa: $('em-activa').value === '1'});
-    base.objetivos = Object.assign({}, m.objetivos || {});
-    if(cmp !== viejo && (nuevo.velocidadMin != null || nuevo.metrosTurno != null)){
+    const firma = x => JSON.stringify({vel: x.velocidadMin ?? null, mts: x.metrosTurno ?? null, arr: x.mermaArranque || 0, cam: x.tiempoCambio ?? null,
+      d: [1,2,3].map(t => r5(x.disp && x.disp[t])), m: ['E','M','A'].map(t => r5(x.merma && x.merma[t]))});
+    const up = {[`maquinas/${k}/captura`]: $('em-captura').checked ? null : false};
+    if(firma(nuevo) !== firma(o) && (nuevo.velocidadMin != null || nuevo.metrosTurno != null)){
       const desde = $('eo-desde').value; if(!desde){ $('em-err').textContent = 'Elige desde cuándo valen.'; return; }
       nuevo.porNomina = sesion.nomina; nuevo.en = Date.now();
-      base.objetivos[desde] = nuevo;
+      up[`maquinas/${k}/objetivos/${desde}`] = JSON.parse(JSON.stringify(nuevo));
     }
-    if(!base.esquema) base.esquema = {0:[],1:[],2:[],3:[],4:[],5:[],6:[]};
-    if(await guardarCat('maquinas/' + clave, JSON.parse(JSON.stringify(base)), 'Máquina guardada.')) cerrarModal();
+    try{ await R('catalogos').update(up); await cargarCatalogos(false); toast('Máquina guardada.'); cerrarModal(); pintarCatalogos(); }
+    catch(e){ $('em-err').textContent = 'No se pudo guardar: ' + e.message; }
   };
 }
 function dispDeMetros(){
@@ -2444,7 +2621,7 @@ function catTurnos(){
   $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Turnos esperados por máquina</div>
     <div class="nota" style="margin-bottom:8px">De aquí sale qué turnos aparecen en Pendientes (SPEC-010). Toca un número para prenderlo o apagarlo; se guarda solo.</div>
     <div class="tabla-wrap"><table class="t"><tr><th>Máquina</th>${dias.map(d => `<th>${DIAS[d].slice(0, 3)}</th>`).join('')}</tr>
-    ${Object.entries(CAT.maquinas).filter(([, m]) => m.activa).sort(porOrden).map(([k, m]) => `<tr><td><b>${esc(k)}</b></td>${dias.map(d => {
+    ${Object.entries(CAT.maquinas).filter(([, m]) => m.activa && (CAT.areas[m.area] || {}).activa).sort((x, y) => ((CAT.areas[x[1].area] || {}).orden || 99) - ((CAT.areas[y[1].area] || {}).orden || 99) || x[1].orden - y[1].orden).map(([k, m]) => `<tr><td><b>${esc(k)}</b></td>${dias.map(d => {
       const e = esquemaDe(k, Calculo.aFecha((() => { const x = new Date(2026, 0, 4); x.setDate(4 + d); return x; })()));
       return `<td><span class="turnos-sel">${[1, 2, 3].map(t => `<button class="${e.includes(t) ? 'on' : ''}" onclick="alternarTurno('${k}',${d},${t})">${t}</button>`).join('')}</span></td>`;
     }).join('')}</tr>`).join('')}</table></div></div>`;
@@ -2453,7 +2630,8 @@ async function alternarTurno(k, d, t){
   const m = CAT.maquinas[k]; const esq = {};
   for(let i = 0; i < 7; i++){ const e = m.esquema && (m.esquema[i] || m.esquema[String(i)]); esq[i] = Array.isArray(e) ? e.map(Number) : e ? Object.values(e).map(Number) : []; }
   esq[d] = esq[d].includes(t) ? esq[d].filter(x => x !== t) : esq[d].concat(t).sort();
-  try{ await R(`catalogos/maquinas/${k}/esquema/${d}`).set(esq[d].length ? esq[d] : null); m.esquema = esq; catTurnos(); }
+  try{ await R(`catalogos/maquinas/${k}/esquema/${d}`).set(esq[d].length ? esq[d] : null); m.esquema = esq;
+    CAT.propias[k] = Object.assign({}, CAT.propias[k] || {}, {esquema: esq}); catTurnos(); }
   catch(e){ toast('No se pudo guardar: ' + e.message, true); }
 }
 
@@ -2528,65 +2706,21 @@ function leerArchivo(file){
 
 /* ── Etiquetas (SPEC-006): hoja «BASE DE DATOS» ── */
 async function catEtiquetas(){
-  $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Catálogo de etiquetas</div>
-    <div class="mini" id="et-meta">Leyendo…</div>
-    <div class="row" style="margin-top:10px;align-items:flex-end"><div><label>Buscar por número</label><input id="et-buscar" placeholder="30120"></div>
-      <div style="flex:0 0 auto"><button class="btn btn-2 btn-sm" onclick="buscarEtiquetaCat()">Buscar</button></div></div>
-    <div id="et-res" style="margin-top:8px"></div></div>
-    <div class="card"><div class="card-t">Cargar o actualizar desde Excel</div>
-    <p class="mini">Sube el Excel «Base de datos impresión captura»: se lee la hoja <b>BASE DE DATOS</b> (#ETIQ, nombre, tipo, cliente, desarrollo, eje, repeticiones).
-      Agrega y actualiza; nunca borra. Si un número se repite, vale el primero, como en el BUSCARV del Excel.</p>
-    <input type="file" id="et-archivo" accept=".xlsx,.xlsm,.xls">
-    <div class="progreso hide" id="et-prog"><i></i></div><div class="mini" id="et-estado"></div>
-    <button class="btn" id="et-cargar" onclick="cargarEtiquetasExcel()">Cargar etiquetas</button></div>`;
-  try{ const s = await R('etiquetasMeta').once('value'); const m = s.val();
-    $('et-meta').textContent = m ? `${n0(m.total)} etiquetas · cargadas el ${new Date(m.en).toLocaleString('es-MX')} por ${m.porNombre || m.porNomina} (${m.archivo || ''})` : 'Todavía no se carga el catálogo de etiquetas.';
-  }catch(e){ $('et-meta').textContent = 'No se pudo leer: ' + e.message; }
+  $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Etiquetas</div>
+    <div class="aviso">Las etiquetas son las de la <b>galería de Control de Procesos</b> (SPEC-006). Se dan de alta y se corrigen allá; aquí solo se consultan.
+      Si al capturar una etiqueta no está en la galería, la app pide el tipo a mano y lo avisa.</div>
+    <div class="row" style="align-items:flex-end"><div><label>Número de etiqueta</label><input id="et-buscar" placeholder="30120" onkeydown="if(event.key==='Enter')buscarEtiquetaCat()"></div>
+      <div style="flex:0 0 auto"><button class="btn btn-2 btn-sm" id="et-ok" onclick="buscarEtiquetaCat()">Consultar</button></div></div>
+    <div id="et-res" style="margin-top:8px"></div></div>`;
 }
 async function buscarEtiquetaCat(){
   const v = $('et-buscar').value.trim(); if(!v) return;
-  delete ETIQUETAS[limpiaClave(v)];
+  delete ETIQUETAS[claveEtiq(v)];
   const e = await etiquetaDe(v);
-  $('et-res').innerHTML = e ? `<div class="etq-info"><b>${esc(e.clave)} · ${esc(e.n || '')}</b> · ${esc(e.c || '')} · tipo ${esc(e.t || '—')}
-    · desarrollo ${esc(e.d ?? '—')} · eje ${esc(e.e ?? '—')} · repeticiones ${esc(e.r ?? '—')} · ${esc(e.s || '')}</div>` : '<div class="etq-info no">No está en el catálogo.</div>';
-}
-async function cargarEtiquetasExcel(){
-  const f = $('et-archivo').files[0]; if(!f){ toast('Elige el archivo.', true); return; }
-  $('et-cargar').disabled = true; $('et-estado').textContent = 'Leyendo el archivo…';
-  try{
-    await cargarXLSX();
-    const wb = XLSX.read(await leerArchivo(f), {type:'array', sheets:['BASE DE DATOS']});
-    const ws = wb.Sheets['BASE DE DATOS']; if(!ws) throw new Error('El archivo no tiene la hoja BASE DE DATOS.');
-    const filas = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
-    const h = (filas[0] || []).map(normal);
-    const col = (...nombres) => h.findIndex(x => nombres.includes(x));
-    const C = {id: col('#etiq'), n: col('nombre de etiqueta'), t: col('tipo de etiqueta'), d: col('medida de desarrollo'), e: col('medida de eje'),
-               r: col('repeticiones de eje'), c: col('cliente'), s: col('estatus')};
-    if(C.id < 0 || C.n < 0) throw new Error('No encontré las columnas #ETIQ y NOMBRE DE ETIQUETA.');
-    const datos = {};
-    for(let i = 1; i < filas.length; i++){
-      const r = filas[i]; if(!r || r[C.id] == null || r[C.id] === '') continue;
-      const k = limpiaClave(r[C.id]); if(!k || datos[k]) continue;
-      const o = {n: r[C.n] != null ? String(r[C.n]).trim() : ''};
-      const t = C.t >= 0 && r[C.t] ? String(r[C.t]).trim().toUpperCase() : '';
-      if(['E','M','A'].includes(t)) o.t = t;
-      [['d', C.d], ['e', C.e], ['r', C.r]].forEach(([kk, ci]) => { if(ci >= 0 && typeof r[ci] === 'number') o[kk] = r[ci]; });
-      if(C.c >= 0 && r[C.c]) o.c = String(r[C.c]).trim();
-      if(C.s >= 0 && r[C.s]) o.s = String(r[C.s]).trim();
-      datos[k] = o;
-    }
-    const claves = Object.keys(datos), lote = 2000;
-    $('et-prog').classList.remove('hide');
-    for(let i = 0; i < claves.length; i += lote){
-      const up = {}; claves.slice(i, i + lote).forEach(k => up[k] = datos[k]);
-      await R('etiquetas').update(up);
-      $('et-prog').firstElementChild.style.width = Math.round(100 * Math.min(1, (i + lote) / claves.length)) + '%';
-      $('et-estado').textContent = `${n0(Math.min(claves.length, i + lote))} de ${n0(claves.length)}…`;
-    }
-    await R('etiquetasMeta').set({total: claves.length, en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, archivo: f.name});
-    Object.keys(ETIQUETAS).forEach(k => delete ETIQUETAS[k]);
-    toast(`${n0(claves.length)} etiquetas cargadas.`); catEtiquetas();
-  }catch(e){ $('et-estado').textContent = 'No se pudo: ' + e.message; $('et-cargar').disabled = false; }
+  $('et-res').innerHTML = e && e.error ? `<div class="etq-info no">No se pudo consultar la galería de Calidad: ${esc(e.error)}</div>`
+    : e ? `<div class="etq-info"><b>${esc(e.clave)} · ${esc(e.n || '')}</b> · ${esc(e.c || '')} · tipo ${esc(e.t || '—')}
+    · desarrollo ${esc(e.d ?? '—')} · eje ${esc(e.e ?? '—')} · repeticiones ${esc(e.r ?? '—')} · ${esc(e.s || '')}</div>`
+    : '<div class="etq-info no">No está en la galería de Calidad.</div>';
 }
 
 /* ── Importación del histórico (SPEC-016) ── */
@@ -2653,7 +2787,8 @@ function analizarLibro(wb, archivo){
     for(let i = ih + 1; i < filas.length; i++){
       const r = filas[i]; if(!r) continue;
       const g = c => c >= 0 ? r[c] : null;
-      const maq = g(M.base.maquina) != null ? String(g(M.base.maquina)).trim().toUpperCase() : '';
+      const maqExcel = g(M.base.maquina) != null ? String(g(M.base.maquina)).trim().toUpperCase() : '';
+      const maq = (CAT.alias || {})[maqExcel] || maqExcel;          // SPEC-016: LAM → LAM1, DEP → DEP1
       const rawF = g(M.base.fecha);
       const cant = g(M.base.cantidad);
       if(!maq && (rawF == null || rawF === '') && (cant == null || cant === '')) continue;   // renglón vacío
@@ -2662,7 +2797,7 @@ function analizarLibro(wb, archivo){
       const fecha = fechaExcel(rawF);
       if(!fecha){ res.errores.push(`${fila}: fecha inválida (${esc(rawF)}).`); continue; }
       const m = CAT.maquinas[maq];
-      if(!m){ res.errores.push(`${fila}: máquina «${esc(maq)}» no está en el catálogo.`); continue; }
+      if(!m){ res.errores.push(`${fila}: máquina «${esc(maqExcel)}» no está en el catálogo de Mantenimiento (o su familia no tiene área en Producción).`); continue; }
       const turno = Number(g(M.base.turno));
       if(![1, 2, 3].includes(turno)){ res.errores.push(`${fila}: turno «${esc(g(M.base.turno))}» inválido.`); continue; }
       const t = {operadorNomina: g(M.base.empleado) != null ? String(g(M.base.empleado)).trim() : '',
@@ -2837,6 +2972,8 @@ function construirLibro(reps, nts, acc){
         (nuevos[hoja] = nuevos[hoja] || new Set()).add(cid);
     }));
   });
+  // SPEC-016: la máquina se exporta como la escribe el Excel (LAM1 → LAM)
+  const aliasExcel = {}; Object.entries(CAT.alias || {}).forEach(([x, y]) => { if(!aliasExcel[y]) aliasExcel[y] = x; });
   const EXTRA = ['Detalle de paros','Detalle de merma','Causa principal del turno','Explicación del turno','Supervisor (nómina)','Origen','Anulado'];
   filas.forEach(([id, d, tid, t]) => {
     const area = CAT.areas[d.area] || {}, hoja = area.hoja || 'REPORTE ' + d.area;
@@ -2854,7 +2991,7 @@ function construirLibro(reps, nts, acc){
     const fd = Calculo.deFecha(d.fecha);
     pon('Operador', t.operadorNombre); pon('# de empleado', num(t.operadorNomina) ?? t.operadorNomina);
     pon('Hora de inicio', horaSerial(t.inicio)); pon('Hora de fin', horaSerial(t.fin));
-    pon('Fecha', serialDe(d.fecha)); pon('Supervisor', d.supervisorNombre); pon('Máquina', d.maquina); pon('Turno', d.turno);
+    pon('Fecha', serialDe(d.fecha)); pon('Supervisor', d.supervisorNombre); pon('Máquina', aliasExcel[d.maquina] || d.maquina); pon('Turno', d.turno);
     pon('Orden de producción', num(t.op) ?? t.op); pon('Etiqueta', num(t.etiqueta) ?? t.etiqueta); pon('Nombre etiqueta', t.etiquetaNombre);
     pon(area.hoja === 'REPORTE DEPURADORA' ? 'Metros depurados' : area.hoja === 'REPORTE LAMINADORA' ? 'Metros laminados' : area.hoja === 'REPORTE IMPRESIÓN' ? 'Metros impresos' : 'Cantidad', t.cantidad);
     if(t.extra && t.extra.recibidos != null) pon('Metros impresos', t.extra.recibidos);

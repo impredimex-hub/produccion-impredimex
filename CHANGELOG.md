@@ -7,6 +7,45 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.1.0] — 2026-12-08
+
+Un catálogo, un dueño (R7): Producción deja de llevar su propia lista de
+máquinas y de etiquetas.
+
+### Cambiado
+
+- **Las máquinas salen del catálogo de Mantenimiento** (SPEC-003). Una máquina
+  dada de alta allá, con clave y familia, aparece sola en Producción en el área
+  de su familia. Producción guarda por clave solo objetivos, turnos esperados
+  y si se captura aquí. Lectura con una segunda credencial del worker
+  (`base: 'manto'`) que solo abre `manto_db/maquinas`; si no responde, se usa
+  la última lista guardada en el equipo.
+- **Las etiquetas salen de la galería de Control de Procesos** (SPEC-006),
+  con la misma clave que usa Calidad (812 → 00812). Si la galería no responde,
+  se elige el tipo a mano y el reporte se guarda igual.
+- Catálogos → Máquinas: ya no se dan de alta máquinas; se asigna área a cada
+  familia de Mantenimiento, se apaga la captura de una máquina, y se editan
+  las claves del Excel.
+- La semilla lleva objetivos por clave de Mantenimiento (LAM1 en vez de LAM).
+
+### Agregado
+
+- **Área Digital** (inactiva), para la Omega (OME1).
+- **Claves del Excel** (SPEC-016): LAM → LAM1 y DEP → DEP1 al importar; al
+  exportar se regresa la clave del Excel.
+
+### Quitado
+
+- La carga de etiquetas desde la hoja BASE DE DATOS y los nodos
+  `prod/etiquetas` y `prod/etiquetasMeta` (y sus reglas). La base pesa unos
+  4 MB menos.
+
+### Requiere
+
+- Mantenimiento 2.20.1: su worker y sus reglas publicados.
+
+---
+
 ## [1.0.0] — 2026-12-08
 
 Primera versión: reemplaza la captura del Excel «Base de datos impresión

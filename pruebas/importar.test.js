@@ -1,4 +1,4 @@
-// Importación del histórico (SPEC-016), carga de etiquetas y exportación (SPEC-015)
+// Importación del histórico (SPEC-016) y exportación (SPEC-015)
 // con los Excel reales. Rutas por variables de entorno:
 //   EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js
 const {abrir, espera, txt, arbol, chromium, baseConCatalogos} = require('./arnes.js');
@@ -14,21 +14,10 @@ const contar = (a, filtro) => { let n = 0; Object.values((a.prod || {}).reportes
   p.setDefaultTimeout(240000);
   await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
 
-  // Etiquetas
-  await p.click('text=Etiquetas'); await espera(p, 300);
-  await p.setInputFiles('#et-archivo', E26);
-  let t0 = Date.now();
-  await p.click('#et-cargar');
-  await p.waitForFunction(() => /etiquetas · cargadas/.test((document.getElementById('et-meta') || {}).textContent || ''), null, {timeout: 240000});
-  const a0 = await arbol(p);
-  ok(Math.abs(Object.keys(a0.prod.etiquetas).length - 31643) <= 1, 'etiquetas únicas cargadas: ' + Object.keys(a0.prod.etiquetas).length + ` (${Math.round((Date.now() - t0) / 1000)} s)`);
-  ok(a0.prod.etiquetas['16646'].n === 'PEÑAFIEL FRESA LIGHT 600 ML S/P' && a0.prod.etiquetas['16646'].t === 'E', 'etiqueta con su tipo');
-  console.log('   tamaño del catálogo de etiquetas: ' + Math.round(JSON.stringify(a0.prod.etiquetas).length / 1024) + ' KB');
-
   // 2025
   await p.click('text=Importar histórico'); await espera(p, 200);
   await p.setInputFiles('#im-archivo', E25);
-  t0 = Date.now();
+  let t0 = Date.now();
   await p.click('#im-analizar');
   await p.waitForSelector('#im-ok', {timeout: 240000});
   const res = await txt(p, '#im-res');
@@ -50,6 +39,11 @@ const contar = (a, filtro) => { let n = 0; Object.values((a.prod || {}).reportes
     if(Math.abs(t.excel.prod - t.ind.prod) < 1e-3) iguales++; else distintos++;
   })));
   ok(distintos < iguales * 0.02, `productividad igual a la del Excel en ${iguales}, distinta en ${distintos}`);
+  // Las claves del Excel se traducen a las de Mantenimiento
+  const maqs = new Set(); Object.values(a.prod.reportes).forEach(m => Object.values(m).forEach(r => maqs.add(r.maquina)));
+  ok(maqs.has('LAM1') && !maqs.has('LAM') && !maqs.has('DEP'), 'LAM del Excel entra como LAM1: ' + [...maqs].sort().join(','));
+  const opsLam = Object.keys(a.prod.ops).filter(k => /_LAM/.test(k)), resLam = [].concat(...Object.values(a.prod.resumen).map(Object.keys)).filter(k => /_LAM/.test(k));
+  ok(opsLam.length && opsLam.every(k => /_LAM1$/.test(k)) && resLam.length && resLam.every(k => /_LAM1_/.test(k)), `OP (${opsLam.length}) y resumen (${resLam.length}) con la clave de Mantenimiento`);
 
   // 2026: lo de laminado que repite 2025 se salta
   await p.setInputFiles('#im-archivo', E26);
@@ -85,6 +79,10 @@ const contar = (a, filtro) => { let n = 0; Object.values((a.prod || {}).reportes
   const [d] = await Promise.all([p.waitForEvent('download', {timeout: 240000}), p.click('#ex-ok')]);
   await d.saveAs('/tmp/export-2026.xlsx');
   ok(true, 'exportación de enero a noviembre 2026: ' + d.suggestedFilename());
+  const XLSX = require('xlsx-js-style');
+  const wb = XLSX.readFile('/tmp/export-2026.xlsx');
+  const enExcel = new Set(); wb.SheetNames.forEach(h => XLSX.utils.sheet_to_json(wb.Sheets[h]).forEach(f => { if(f['Máquina']) enExcel.add(f['Máquina']); }));
+  ok(enExcel.has('LAM') && !enExcel.has('LAM1'), 'al exportar vuelve a decir LAM, como el Excel: ' + [...enExcel].sort().join(','));
   ok(p.errores.length === 0, 'sin errores de JavaScript ' + p.errores.slice(0, 3));
   await b.close();
   console.log(`\nimportación: ${total - fallas} de ${total} bien`);

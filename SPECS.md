@@ -6,11 +6,13 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.0.0
+**Versión vigente:** 1.1.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
-1.0.0 implementa todas las specs salvo SPEC-013 (en parte) y SPEC-014.
+1.0.0 implementa todas las specs salvo SPEC-013 (en parte) y SPEC-014. La
+1.1.0 (8 de diciembre de 2026) deja de duplicar catálogos de otras apps: las
+máquinas salen de Mantenimiento y las etiquetas de Control de Procesos.
 
 ---
 
@@ -54,9 +56,12 @@ con las demás:
 |---|---|
 | `impredimex-suite` | Autenticación (`<nómina>@impredimex.local`) y padrón `colaboradores` |
 | `impredimex-produccion` | Realtime Database con los datos de esta app (proyecto nuevo) |
+| `impredimex-mantoapp` | **Solo lectura:** el catálogo de máquinas (`manto_db/maquinas`), SPEC-003 |
+| `impredimex-procesos` | **Solo lectura:** la galería de etiquetas de Control de Procesos (`cal/etiquetas`), SPEC-006 |
 
-Los datos **no** van a la suite ni a otra app: el plan gratuito da cuota por
-proyecto, y esta app va a crecer unos 7,000 renglones por año.
+Los datos de esta app **no** van a la suite ni a otra app: el plan gratuito
+da cuota por proyecto, y esta app va a crecer unos 7,000 renglones por año.
+Lo que ya tiene dueño en otra app no se copia: se lee de ahí (R7).
 
 - Identificador en `apps` y `roles`: **`produccion`**
 - Repositorio: `impredimex-hub/produccion-impredimex`
@@ -92,8 +97,8 @@ asistente— debe leerlas antes que ninguna otra sección.
 
 ### R1 — Los catálogos son dato, no código
 
-Áreas, máquinas, objetivos, horarios, conceptos de paro y de merma, causas de
-no cumplimiento y causas de turno no trabajado **viven en la base** y los edita
+Áreas, objetivos, horarios, conceptos de paro y de merma, causas de no
+cumplimiento y causas de turno no trabajado **viven en la base** y los edita
 el administrador desde la app. Ninguna lista de máquinas ni de conceptos se
 escribe en el código, salvo la **semilla** con que arranca la base vacía
 (Anexo C).
@@ -135,6 +140,15 @@ historial se lee por mes y bajo demanda, y el tablero usa resúmenes
 Las fórmulas de los indicadores son las del Excel 2026 (Anexo B). Si se
 decide cambiar una, se cambia aquí primero y se marca la versión desde la que
 aplica, para que el histórico importado y lo nuevo sigan siendo comparables.
+
+### R7 — Un catálogo, un dueño
+
+Las máquinas son de Mantenimiento y las etiquetas de Control de Procesos.
+Producción las **lee** de sus bases y no guarda copia en la suya: una máquina
+nueva se da de alta una vez, en Mantenimiento, y una etiqueta nueva una vez,
+en Calidad. Producción guarda solo lo suyo, por la misma clave: objetivos,
+turnos esperados y si la máquina se captura aquí. Decisión del 8 de diciembre
+de 2026.
 
 ---
 
@@ -217,7 +231,7 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 
 # SPEC-003 — Áreas, máquinas y objetivos
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.1.0)
 
 ### Alcance
 El catálogo de dónde se produce y contra qué se mide.
@@ -227,7 +241,7 @@ Cada área define qué se captura en ella:
 
 | Campo | Qué es |
 |---|---|
-| `nombre` | FLEXO, ROTO, LAMINADO, DEPURADO, REFILADO, PEGADO, REVISADO, CORTE |
+| `nombre` | FLEXO, ROTO, LAMINADO, DEPURADO, REFILADO, PEGADO, REVISADO, CORTE, DIGITAL |
 | `grupo` | IMPRESIÓN, CONVERSIÓN o ACONDICIONADO, para agrupar en el tablero |
 | `unidad` | `metros` (impresión, laminado, depurado) o la que defina el área de acondicionado: `metros`, `piezas` o `bobinas` |
 | `campoProduccion` | Cómo se llama la cantidad: «Metros impresos», «Metros laminados», «Metros depurados»… |
@@ -235,13 +249,35 @@ Cada área define qué se captura en ella:
 | `indicadores` | Cuáles aplican: velocidad, disponibilidad, productividad, merma, tiempo de cambio |
 | `activa` | Si aparece en la captura |
 
-Refilado, Pegado, Revisado y Corte se crean desde el principio como
+Refilado, Pegado, Revisado, Corte y Digital se crean desde el principio como
 **inactivas**. Se activan cuando el área tenga definidos su unidad, sus
-máquinas, sus conceptos y sus objetivos; no requiere publicar código.
+conceptos y sus objetivos; no requiere publicar código.
 
 ### Máquinas
-`clave` (FL1, RT7, LAM…), `area`, `nombre`, `activa`, `esquema` de turnos
-(SPEC-004) y objetivos:
+Las máquinas son las del **catálogo de Mantenimiento** (`manto_db/maquinas`
+en `impredimex-mantoapp`), las que tienen clave. De ahí salen la `clave`
+(FL1, RT7, LAM1…), el nombre (su descripción) y si está activa. El **área**
+sale de su familia:
+
+| Familia en Mantenimiento | Área en Producción |
+|---|---|
+| Flexografía | FLEXO |
+| Rotograbado | ROTO |
+| Laminado | LAMINADO |
+| Depuración | DEPURADO |
+| Refilado | REFILADO |
+| Pegado | PEGADO |
+| Revisión | REVISADO |
+| Corte | CORTE |
+| Digital | DIGITAL |
+
+La tabla vive en `catalogos/familias` y el administrador la edita en Catálogos
+→ Máquinas. Una familia que no está (Infraestructura, una nueva) no se
+captura hasta que se le asigne área; la app la muestra para hacerlo.
+
+Producción guarda por clave, en `catalogos/maquinas/<clave>`, solo lo suyo:
+`esquema` de turnos (SPEC-004), `captura: false` si no se captura aquí aunque
+esté activa en Mantenimiento, y los objetivos:
 
 | Objetivo | Uso |
 |---|---|
@@ -255,13 +291,21 @@ máquinas, sus conceptos y sus objetivos; no requiere publicar código.
 La semilla trae los de la tabla del Excel 2026 (Anexo C).
 
 ### Reglas de negocio
+- **Las máquinas se dan de alta en Mantenimiento**, no en Producción. Una
+  máquina nueva con clave y familia aparece sola en su área; sin objetivos se
+  captura, pero sus indicadores no se evalúan hasta que se le pongan.
+- Una máquina se captura si está activa en Mantenimiento, su familia tiene
+  área, el área está activa y en Producción no se apagó su captura.
 - **Los objetivos tienen vigencia.** Cambiar un objetivo crea una versión con
   fecha de inicio; los reportes anteriores conservan el que tenían. Cada
   reporte guarda copia de los objetivos con que se calculó.
-- Una máquina no se borra: se marca inactiva. Sus reportes la guardan por
-  clave.
-- Las claves de máquina son las mismas que usan Mantenimiento y Control de
-  Procesos. Mismo nombre, misma máquina.
+- Una máquina no se borra: se marca inactiva en Mantenimiento. Sus reportes
+  la guardan por clave.
+- **Lectura:** la app pide al worker una segunda credencial, firmada para
+  `impredimex-mantoapp` (SPEC-017), y lee `manto_db/maquinas` una vez al abrir
+  y cuando el administrador pide «Volver a leer de Mantenimiento». Guarda la
+  última lista en el equipo: si Mantenimiento no responde, sigue con ella y lo
+  avisa.
 
 ---
 
@@ -343,7 +387,7 @@ El administrador cambia esta tabla desde la app (R1).
 
 # SPEC-006 — Reporte de turno
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.1.0)
 
 ### Actor
 `SUPERVISOR` o `ADMIN`.
@@ -360,7 +404,7 @@ tramo equivale a un renglón del Excel de hoy.
 | Nivel | Campos |
 |---|---|
 | Reporte de turno | Área, máquina, fecha, turno, supervisor (quien captura, de la sesión), estado (`borrador`, `cerrado`), explicación de no cumplimiento (SPEC-009) |
-| Tramo | Operador (nómina; el nombre sale del padrón), hora de inicio y fin, OP, etiqueta (el nombre, cliente y tipo E/M/A salen del catálogo), cantidad producida, paros, merma, campos extra del área, comentarios, marca de **prueba** |
+| Tramo | Operador (nómina; el nombre sale del padrón), hora de inicio y fin, OP, etiqueta (el nombre, cliente y tipo E/M/A salen de la galería de Calidad), cantidad producida, paros, merma, campos extra del área, comentarios, marca de **prueba** |
 
 ### Flujo principal
 1. El supervisor elige área y máquina. La app propone fecha y turno.
@@ -388,23 +432,30 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
   - Paros mayores que los minutos del tramo.
   - Tramos que se enciman en la misma máquina.
   - Producción en cero sin paros que lo expliquen.
-  - Etiqueta que no está en el catálogo (avisa, no impide).
+  - Etiqueta que no está en la galería de Calidad (avisa, no impide).
   - Velocidad fuera de lo posible (más del doble del objetivo), probable error
     de dedo.
 - **Prueba**: el tramo marcado como prueba (hoy «PRUEBA = X» en comentarios)
   se excluye del tiempo de cambio y de los indicadores, como hoy.
 - **El supervisor es quien captura**, tomado de la sesión. No se escribe.
-- **El catálogo de etiquetas es propio** (`catalogos/etiquetas`), cargado por
-  el administrador de la hoja «BASE DE DATOS» del Excel: número, nombre,
-  cliente, tipo (E, M, A), desarrollo, eje y repeticiones. Decisión del 7 de
-  diciembre de 2026: así la app no depende de la base de Control de Procesos,
-  que todavía entra con sesión anónima. Si las dos bases se unifican después,
-  se cambia el origen sin tocar los reportes, que guardan copia de lo que
-  usaron.
+- **Las etiquetas son las de la galería de Control de Procesos**
+  (`cal/etiquetas/<Etiq>` en `impredimex-procesos`), con la sesión anónima que
+  usa Calidad. Se buscan de una en una al capturar, con la misma clave que
+  Calidad: mayúsculas, y los números de menos de cinco cifras con ceros a la
+  izquierda (812 → 00812). Si no aparece el número completo, se busca por sus
+  primeros cinco caracteres, como el Excel. De ahí salen nombre, cliente, tipo
+  (E, M, A), desarrollo, eje, repeticiones y estatus. El tramo guarda copia de
+  lo que usó, así que un cambio posterior en la galería no altera reportes
+  cerrados. Sustituye al catálogo propio de la 1.0.0 (decisión del 8 de
+  diciembre de 2026). Cuando Calidad pase a credencial del worker, cambia la
+  forma de entrar, no el resto.
 
 ### Flujos alternativos
-- La etiqueta no está en el catálogo: se graba con número y nombre escrito, y
-  el tipo de etiqueta se pide a mano para calcular el objetivo de merma.
+- La etiqueta no está en la galería: se graba con número y nombre escrito, el
+  tipo de etiqueta se pide a mano para calcular el objetivo de merma, y la app
+  sugiere avisar a Calidad para darla de alta.
+- La galería no responde (sin red, Calidad caída): lo mismo, con un aviso
+  distinto. El reporte se guarda igual.
 
 ---
 
@@ -677,7 +728,7 @@ sin doble captura.
 
 # SPEC-016 — Importación del histórico
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.1.0)
 
 ### Actor
 `ADMIN`.
@@ -700,10 +751,14 @@ sin doble captura.
 - Se importan los **datos capturados**, no los calculados: la app recalcula
   los indicadores (R6) y guarda aparte los del Excel para comparar. Si
   difieren, se listan.
+- **Claves del Excel.** El Excel escribe LAM y DEP; Mantenimiento, LAM1 y
+  DEP1. Una tabla editable (`catalogos/alias`, Catálogos → Máquinas → Claves
+  del Excel) traduce al importar y regresa la clave del Excel al exportar, para
+  que el archivo exportado siga pareciéndose al de hoy.
 - Fechas mal escritas (en 2026 hay una «01/10//2026» y una de 1900) se
   reportan y no se importan hasta corregirse. Lo mismo una máquina que no está
-  en el catálogo (en 2026: FL5, FL6, FL7, L1, L3, L4) o un turno que no es 1, 2
-  o 3.
+  en el catálogo de Mantenimiento (en 2026: FL5, FL6, FL7, L1, L3, L4) o un
+  turno que no es 1, 2 o 3.
 - Una columna de concepto que el catálogo no reconoce no se pierde: se importa
   como «Otro» con el nombre de la columna como descripción, y se avisa antes de
   importar.
@@ -719,8 +774,8 @@ sin doble captura.
 | 2025 | 4,670 | 94 | 69 |
 | 2026 (al 1 dic) | 5,266 | 134 | 0 |
 
-Medido al importar 2025 y 2026 completos: unos 10 MB por año en la base
-(reportes 6, resúmenes 2, acumulados de OP 0.5). El plan gratuito da 1 GB.
+Medido al importar 2025 y 2026 completos: 17.4 MB los dos años (reportes 12.4,
+resúmenes 3.8, acumulados de OP 1.1). El plan gratuito da 1 GB.
 El tablero y Reportes leen los resúmenes de un mes (unos 150 KB), no los
 reportes.
 
@@ -731,7 +786,7 @@ coincidió con la del Excel en 4,752 de 4,756 renglones de 2025.
 
 # SPEC-017 — Reglas de acceso a los datos
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.1.0)
 
 ### Esquema
 El mismo de Mantenimiento (su SPEC-061):
@@ -749,6 +804,16 @@ signInWithCustomToken en impredimex-produccion
 Reglas: auth.token.app == 'produccion', .nomina, .rol
 ```
 
+Para el catálogo de máquinas se pide una **segunda credencial** con
+`{idToken, app: 'produccion', base: 'manto'}`: el worker la firma con la
+cuenta de servicio de `impredimex-mantoapp` (`SA_MANTOAPP`), con las mismas
+claims. Las reglas de Mantenimiento le dejan a `app: 'produccion'` leer
+`manto_db/maquinas` y nada más; no escribe. `base` solo se acepta con
+`app: 'produccion'`.
+
+La galería de etiquetas se lee con sesión anónima en `impredimex-procesos`,
+como hoy la lee Calidad.
+
 ### Reglas de la base (resumen)
 - Sin credencial no se lee nada. **No hay sesión anónima**, desde la v1.
 - `CONSULTA` lee todo `prod/`, no escribe.
@@ -761,9 +826,12 @@ Reglas: auth.token.app == 'produccion', .nomina, .rol
 
 ### Cambios fuera de esta app
 1. **Worker:** aceptar `app: 'produccion'`, con un secreto nuevo
-   `SA_PRODUCCION` (cuenta de servicio de `impredimex-produccion`).
-2. **RRHH:** agregar Producción a `APPS_SUITE`.
-3. **Portal:** agregar Producción al catálogo (respaldo y colección `apps`).
+   `SA_PRODUCCION` (cuenta de servicio de `impredimex-produccion`), y
+   `base: 'manto'` para el catálogo de máquinas (Mantenimiento 2.20.1).
+2. **Reglas de Mantenimiento:** `manto_db/maquinas` legible para
+   `app: 'produccion'` (Mantenimiento 2.20.1).
+3. **RRHH:** agregar Producción a `APPS_SUITE`.
+4. **Portal:** agregar Producción al catálogo (respaldo y colección `apps`).
 
 ---
 
@@ -781,8 +849,9 @@ Reglas: auth.token.app == 'produccion', .nomina, .rol
   - `prod/ops/<OP>_<máquina>`: acumulado de la OP para la merma (SPEC-008).
 - Un año de resúmenes pesa una fracción de los reportes; un año de reportes,
   unos 4 MB. El tablero de un año descarga los resúmenes, no los reportes.
-- Catálogos: se descargan una vez por sesión, salvo el de etiquetas, que se
-  busca por número.
+- Catálogos: se descargan una vez por sesión. Las máquinas de Mantenimiento,
+  una vez al abrir (unos 5 KB). Las etiquetas de Calidad, de una en una al
+  capturar, y cada una se recuerda mientras la app está abierta.
 - Respaldo: el mismo mecanismo de Mantenimiento (script diario a Drive y botón
   para el administrador), ver «Trabajo pendiente de definir».
 
@@ -811,13 +880,13 @@ Raíz `prod/` en `impredimex-produccion`.
 | Ruta | Qué guarda |
 |---|---|
 | `catalogos/areas/<id>` | SPEC-003 |
-| `catalogos/maquinas/<clave>` | Área, esquema, `objetivos/<desde AAAA-MM-DD>` |
+| `catalogos/maquinas/<clave>` | Lo propio de una máquina de Mantenimiento: `esquema`, `captura` (`false` si no se captura aquí), `objetivos/<desde AAAA-MM-DD>` |
+| `catalogos/familias/<familia>` | Área de cada familia de Mantenimiento; la llave es la familia sin acentos ni mayúsculas (`depuracion: DEPURADO`) |
+| `catalogos/alias/<clave del Excel>` | Clave de Mantenimiento (`LAM: LAM1`) |
 | `catalogos/conceptos/<id>` | SPEC-005 |
 | `catalogos/causasNoCumplimiento/<id>` | SPEC-009 |
 | `catalogos/causasNoTrabajado/<id>` | SPEC-010 |
 | `componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando con la captura: `nombre`, `porNomina`, `en`. Fuera de `catalogos` para que el supervisor pueda agregar |
-| `etiquetas/<etiq>` | `n` nombre, `c` cliente, `t` tipo (E, M, A), `d` desarrollo, `e` eje, `r` repeticiones, `s` estatus. Fuera de `catalogos`: son unas 31,600 (3.6 MB) y se leen de una en una |
-| `etiquetasMeta` | Total, quién, cuándo y de qué archivo se cargaron |
 | `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, secundarias, explicacion, acciones}`, `historial`, `anulado`, `origen`, `archivo` |
 | Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `indicadores`, `excel` (valores del archivo, si se importó) |
 | `noTrabajados/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Causa, detalle, quién y cuándo |
@@ -826,6 +895,11 @@ Raíz `prod/` en `impredimex-produccion`.
 | `acciones/<id>` | SPEC-011 |
 | `importaciones/<id>` | Archivo, año, quién, cuándo, renglones importados, saltados y con error |
 | `respaldo` | Fecha del último respaldo |
+
+Fuera de `prod/`, solo lectura: `manto_db/maquinas` en `impredimex-mantoapp`
+(`clave`, `descripcion`, `familia`, `activo`) y `cal/etiquetas/<Etiq>` en
+`impredimex-procesos` (`Nombre_etiq`, `Cliente`, `Tipo`, `Med_des`,
+`Med_eje`, `Repeticiones`, `Estatus`).
 
 ---
 
@@ -876,9 +950,10 @@ renglones con datos inusuales.
 
 # Anexo C — Semilla
 
-### Máquinas y objetivos (Excel 2025 y 2026, iguales)
+### Objetivos por máquina (Excel 2025 y 2026, iguales)
 
-Vigentes desde el 1 de enero de 2024, para que el histórico importado se
+Por clave de Mantenimiento. Las máquinas mismas no van en la semilla: salen
+del catálogo de Mantenimiento. Vigentes desde el 1 de enero de 2024, para que el histórico importado se
 evalúe contra ellos. La disponibilidad objetivo es metros por turno entre lo
 que la máquina haría a su velocidad mínima en los minutos de cada turno (480,
 450 y 510), como en el Excel.
@@ -892,8 +967,11 @@ que la máquina haría a su velocidad mínima en los minutos de cada turno (480,
 | RT5 | ROTO | 100 | 62.5% | 66.7% | 58.8% | 5.2 / 4.8 / 5.2% | 525 | 120 |
 | RT6 | ROTO | 125 | 58.3% | 62.2% | 54.9% | 5.2 / 4.8 / 5.2% | 525 | 120 |
 | RT7 | ROTO | 110 | 56.8% | 60.6% | 53.5% | 5.2 / 4.8 / 5.2% | 525 | 120 |
-| LAM | LAMINADO | 280 | 50.0% | 53.3% | 47.1% | 4.8% | — | — |
-| DEP | DEPURADO | por definir | | | | | | |
+| LAM1 | LAMINADO | 280 | 50.0% | 53.3% | 47.1% | 4.8% | — | — |
+| DEP1 | DEPURADO | por definir | | | | | | |
+
+### Familias y claves del Excel
+Familias: la tabla de SPEC-003. Claves del Excel: LAM → LAM1, DEP → DEP1.
 
 ### Conceptos de impresión
 **Paro (minutos):** Cambio de trabajo, Cambio de bobina, Falta de
@@ -927,8 +1005,10 @@ suajado, Velo, Empalmes, Cambio de cinta / rollo, Tonalidad, Falta de tinta,
 Material reventado, Falla mecánica, Falta de presión por gomas, Curling, Mal
 laminado.
 
-### Refilado, Pegado, Revisado, Corte
-Sin semilla: se definen con cada área antes de activarlas.
+### Refilado, Pegado, Revisado, Corte, Digital
+Sin semilla de conceptos ni objetivos: se definen con cada área antes de
+activarlas. Sus máquinas ya existen en Mantenimiento (REF, PEG, REV, COR y la
+Omega OME1 en Digital).
 
 ---
 
@@ -952,7 +1032,7 @@ Sin semilla: se definen con cada área antes de activarlas.
 - **Renglones del Excel 2026 que no se importan** hasta corregirlos: máquinas
   FL5, FL6, FL7 (23 sep) y L1, L3, L4 (21 a 29 oct), y fechas «01/10//2026» y
   27/01/1900. Si L1, L3 o L4 son máquinas de verdad, se dan de alta en
-  Catálogos antes de importar.
+  Mantenimiento antes de importar.
 - **Depurado:** objetivos (velocidad, disponibilidad, merma) y si se mide en
   metros depurados o recibidos.
 - **Refilado, Pegado, Revisado y Corte:** máquinas, unidad, conceptos y

@@ -216,8 +216,10 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(await p.$eval('#nav button.on', e => e.textContent) === 'Catálogos', 'el admin entra directo a Catálogos');
     await p.click('text=Cargar catálogos iniciales'); await espera(p, 200); await p.click('#cf-si'); await espera(p, 700);
     let a = await arbol(p);
-    ok(Object.keys(a.prod.catalogos.conceptos).length === 46 && Object.keys(a.prod.catalogos.maquinas).length === 9, 'semilla cargada');
-    ok(a.prod.catalogos.areas.REFILADO.activa === false, 'Refilado nace inactiva');
+    ok(Object.keys(a.prod.catalogos.conceptos).length === 46 && Object.keys(a.prod.catalogos.maquinas).join() === 'FL1,FL2,FL3,FL4,RT5,RT6,RT7,LAM1', 'semilla cargada: objetivos por clave de Mantenimiento');
+    ok(a.prod.catalogos.areas.REFILADO.activa === false && a.prod.catalogos.areas.DIGITAL.activa === false, 'Refilado y Digital nacen inactivas');
+    ok(a.prod.catalogos.familias.flexografia === 'FLEXO' && a.prod.catalogos.familias.digital === 'DIGITAL' && a.prod.catalogos.alias.LAM === 'LAM1', 'familias y claves del Excel en la semilla');
+    ok(!a.prod.catalogos.maquinas.FL1.area && !a.prod.catalogos.maquinas.FL1.nombre, 'Producción no guarda nombre ni área de las máquinas');
     await p.click('text=Máquinas y objetivos'); await espera(p, 200);
     await p.click('#cat-cuerpo tr.clic >> nth=0'); await espera(p, 200);
     await p.fill('#eo-vel', '100'); await p.click('text=Calcular de metros y velocidad'); await p.fill('#eo-desde', '2026-12-09');
@@ -256,6 +258,85 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await descarga.saveAs('/tmp/export-prueba.xlsx');
     ok(/Base_datos_produccion_2026-12\.xlsx/.test(descarga.suggestedFilename()), 'descarga el Excel: ' + descarga.suggestedFilename());
     ok(p.errores.length === 0, 'anular y exportar sin errores ' + p.errores);
+    await p.close();
+  }
+
+  // ── 6b. Catálogos de la suite: máquinas de Mantenimiento y etiquetas de Calidad (SPEC-003, SPEC-006) ──
+  {
+    const p = await abrir(b, '2058', {fecha: HOY});
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 300);
+    const areas = await p.$$eval('#cap-area option', x => x.map(e => e.value).filter(Boolean));
+    ok(areas.join() === 'FLEXO,ROTO,LAMINADO,DEPURADO', 'solo áreas activas: ' + areas);
+    await p.selectOption('#cap-area', 'LAMINADO'); await espera(p, 100);
+    ok((await p.$$eval('#cap-maq option', x => x.map(e => e.value).filter(Boolean))).join() === 'LAM1', 'laminado: la LAM1 de Mantenimiento');
+    await p.selectOption('#cap-area', 'DEPURADO'); await espera(p, 100);
+    const dep = await p.$$eval('#cap-maq option', x => x.map(e => e.value + '|' + e.textContent).filter(t => t[0] !== '|'));
+    ok(dep.length === 1 && /^DEP1\|/.test(dep[0]) && /Depuradora de impresión/.test(dep[0]), 'depurado: la DEP1 con su descripción de Mantenimiento: ' + dep);
+    const rech = await p.evaluate(() => window.__rechazos.filter(r => /^manto:/.test(r.lectura || '')).length);
+    ok(rech === 0, 'la lectura de máquinas pasa las reglas de Mantenimiento');
+    const otras = await p.evaluate(async () => { const r = []; for(const ruta of ['manto_db/ots', 'manto_db/personal', 'manto_db']){
+      try{ await firebase.app('manto').database().ref(ruta).once('value'); r.push(ruta + ':leyó'); }catch(e){ r.push(ruta + ':negado'); } } return r.join(); });
+    ok(otras === 'manto_db/ots:negado,manto_db/personal:negado,manto_db:negado', 'con su credencial no lee nada más de Mantenimiento: ' + otras);
+    // Catálogos → Máquinas
+    await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
+    await p.click('text=Máquinas y objetivos'); await espera(p, 300);
+    const filas = await p.$$eval('#cat-cuerpo tr.clic td:first-child', x => x.map(e => e.textContent));
+    ok(filas.join() === 'FL1,FL2,FL3,FL4,RT5,RT6,RT7,LAM1,DEP1,REF1,REV5,OME1', 'máquinas de Mantenimiento por área, sin infraestructura ni familias sin área: ' + filas);
+    ok(!(await p.$('text=Agregar máquina')), 'las máquinas no se dan de alta en Producción');
+    const rev5 = await p.$eval('#cat-cuerpo tr.clic:has-text("REV5")', e => e.textContent);
+    ok(/inactiva en Mantenimiento/.test(rev5), 'una máquina inactiva en Mantenimiento se marca así');
+    // Familia sin área → asignarla
+    ok(/Serigrafía/.test(await txt(p, '#cat-cuerpo') || ''), 'muestra la familia que todavía no tiene área');
+    await p.selectOption('#cat-cuerpo tr:has-text("Serigrafía") select', 'DIGITAL'); await espera(p, 500);
+    let a = await arbol(p);
+    ok(a.prod.catalogos.familias.serigrafia === 'DIGITAL' && (await p.$$eval('#cat-cuerpo tr.clic td:first-child', x => x.map(e => e.textContent))).includes('SER1'), 'asignar área a una familia trae sus máquinas');
+    // Dejar de capturar una máquina
+    await p.click('#cat-cuerpo tr.clic:has-text("DEP1")'); await espera(p, 200);
+    await p.uncheck('#em-captura'); await p.click('#em-ok'); await espera(p, 600);
+    a = await arbol(p);
+    ok(a.prod.catalogos.maquinas.DEP1.captura === false && !a.prod.catalogos.maquinas.DEP1.objetivos, 'apagar la captura guarda solo eso');
+    ok(/no se captura/.test(await p.$eval('#cat-cuerpo tr.clic:has-text("DEP1")', e => e.textContent)), 'la DEP1 queda como «no se captura»');
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
+    await p.selectOption('#cap-area', 'DEPURADO'); await espera(p, 100);
+    ok(!(await p.$$eval('#cap-maq option', x => x.map(e => e.value))).includes('DEP1'), 'y ya no aparece para capturar');
+    // Claves del Excel
+    await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
+    await p.click('text=Máquinas y objetivos'); await espera(p, 300);
+    const al = await p.$eval('#cat-cuerpo .card:has-text("Claves del Excel")', e => e.textContent.replace(/\s+/g, ' '));
+    ok(/LAM\s*LAM1/.test(al) && /DEP\s*DEP1/.test(al), 'claves del Excel: LAM → LAM1, DEP → DEP1');
+    // Mantenimiento deja de responder: se usa la copia de este equipo
+    await p.evaluate(() => window.__caer('manto', true));
+    await p.click('text=Volver a leer de Mantenimiento'); await espera(p, 500);
+    ok(/copia de este equipo/.test(await txt(p, '#aviso-base') || '') && (await p.$$eval('#cat-cuerpo tr.clic', x => x.length)) >= 12, 'Mantenimiento caído: avisa y sigue con la copia guardada');
+    // Etiquetas: consulta a la galería de Calidad
+    await p.click('text=Etiquetas'); await espera(p, 200);
+    ok(/galería de Control de Procesos/.test(await txt(p, '#cat-cuerpo') || '') && !(await p.$('input[type=file]')), 'etiquetas: ya no se cargan desde Excel');
+    await p.fill('#et-buscar', '812'); await p.click('#et-ok'); await espera(p, 300);
+    ok(/00812 · ETIQUETA CORTA/.test(await txt(p, '#et-res') || ''), 'consulta con la clave de Calidad (812 → 00812)');
+    await p.fill('#et-buscar', '99999'); await p.press('#et-buscar', 'Enter'); await espera(p, 300);
+    ok(/No está en la galería/.test(await txt(p, '#et-res') || ''), 'etiqueta que no existe');
+    ok(p.errores.length === 0, 'catálogos de la suite sin errores ' + p.errores);
+    await p.close();
+  }
+  {
+    const p = await abrir(b, '1237', {fecha: HOY, mantoCaido: true});
+    await espera(p, 300);
+    ok(/No se pudo leer el catálogo de máquinas de Mantenimiento/.test(await txt(p, '#aviso-base') || ''), 'sin Mantenimiento ni copia: lo dice');
+    ok(p.errores.length === 0, 'sin Mantenimiento no truena ' + p.errores);
+    await p.close();
+  }
+  {
+    const p = await abrir(b, '1237', {fecha: HOY, calidadCaida: true});
+    await abrirReporte(p, 'FLEXO', 'FL2', '2026-12-08', 1);
+    const [t] = await tramos(p);
+    await llenarTramo(p, t, {operadorNomina: 489, inicio: '06:00', fin: '14:00', op: 54000, etiqueta: 30120, cantidad: 20000});
+    ok(/No se pudo consultar la galería/.test(await txt(p, '#etq-' + t) || ''), 'Calidad caída: avisa y pide el tipo a mano');
+    await p.selectOption(`[data-t="${t}"][data-f="tipoEtiqueta"]`, 'M'); await espera(p, 100);
+    await espera(p, 4600);
+    const a = await arbol(p);
+    const r = repDe(a, '2026-12-08_FL2_1'), tr = r && Object.values(r.tramos)[0];
+    ok(tr && tr.tipoEtiqueta === 'M' && !('etiquetaSinConsulta' in tr) && !tr.etiquetaNombre, 'el reporte se guarda con el tipo a mano y sin la marca interna');
+    ok(p.errores.length === 0, 'sin Calidad no truena ' + p.errores);
     await p.close();
   }
 

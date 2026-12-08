@@ -31,7 +31,7 @@ ok(!s.puedeLeer(base, '', ADM, AHORA), 'nadie lee la raíz');
 // Catálogos
 ok(w(base, {'prod/catalogos/maquinas/FL1/nombre': 'Flexo 1'}, ADM), 'admin cambia catálogos');
 ok(!w(base, {'prod/catalogos/maquinas/FL1/nombre': 'x'}, SUP), 'supervisor no cambia catálogos');
-ok(!w(base, {'prod/etiquetas/30120': {n: 'x'}}, SUP), 'supervisor no carga etiquetas');
+ok(!w(base, {'prod/etiquetas/30120': {n: 'x'}}, ADM), 'las etiquetas ya no viven aquí (son de Calidad)');
 
 // Reporte: crear
 ok(w(base, {[R]: rep(), [RS]: {estado: 'borrador'}}, SUP), 'supervisor crea su reporte con su resumen');

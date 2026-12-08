@@ -12,7 +12,7 @@ Guía técnica para quien mantenga la aplicación.
 
 1. Lee este documento completo
 2. Lee [`README.md`](./README.md)
-3. Lee en [`SPECS.md`](./SPECS.md) las reglas transversales R1 a R6, SPEC-006,
+3. Lee en [`SPECS.md`](./SPECS.md) las reglas transversales R1 a R7, SPEC-006,
    SPEC-008, SPEC-009 y SPEC-017, y los anexos A y B
 4. Revisa las últimas entradas de [`CHANGELOG.md`](./CHANGELOG.md)
 
@@ -31,6 +31,8 @@ Ninguna credencial vive en este repositorio.
 | GitHub `impredimex-hub` | Código y hospedaje (GitHub Pages) |
 | Firebase `impredimex-suite` | Inicio de sesión y padrón de personal de toda la suite |
 | Firebase `impredimex-produccion` | Realtime Database con los datos de esta app. Cuenta de Google: `impredimexys@gmail.com` |
+| Firebase `impredimex-mantoapp` | **Solo lectura:** el catálogo de máquinas de Mantenimiento (`manto_db/maquinas`). De ahí salen las máquinas de Producción |
+| Firebase `impredimex-procesos` | **Solo lectura:** la galería de etiquetas de Control de Procesos (`cal/etiquetas`), con sesión anónima |
 | Cloudflare, worker `mantoapp-push` | Ventanilla de credenciales (`/credencial`). Su código vive en el repositorio de Mantenimiento (`worker/worker.js`) |
 
 ---
@@ -70,6 +72,16 @@ database.rules.json: auth.token.app, .nomina, .rol, .emitida (vale 7 días)
 
 El acceso y el papel se dan en **RRHH → Directorio → llave → Producción**.
 
+**Catálogo de máquinas.** Con la misma sesión, la app pide una segunda
+credencial `{idToken, app: 'produccion', base: 'manto'}`; el worker la firma
+con `SA_MANTOAPP` y las reglas de Mantenimiento solo le dejan leer
+`manto_db/maquinas`. Si falla, la app sigue con la última lista guardada en el
+equipo y lo avisa arriba.
+
+**Etiquetas.** Se leen de una en una, con sesión anónima en
+`impredimex-procesos`, igual que Calidad. Si falla, el supervisor elige el
+tipo a mano y el reporte se guarda igual.
+
 ---
 
 ## Puesta en marcha (una sola vez)
@@ -80,18 +92,23 @@ En este orden; cada paso deja todo funcionando:
    → Cuentas de servicio → **Generar nueva clave privada**. Se descarga un JSON.
 2. **Worker.** Cloudflare → Workers & Pages → `mantoapp-push`:
    - **Edit code**: pegar el `worker/worker.js` vigente del repositorio de
-     Mantenimiento (desde el 8 dic 2026 acepta `app: 'produccion'`) y Deploy.
+     Mantenimiento (desde la 2.20.1 acepta `app: 'produccion'` y
+     `base: 'manto'`) y Deploy.
    - **Settings → Variables and Secrets → Add**: tipo *Secret*, nombre
      `SA_PRODUCCION`, valor: el contenido completo del JSON. Deploy.
    - Borrar el JSON descargado de la computadora.
 3. **Reglas.** Firebase → Realtime Database → Reglas: pegar
    `database.rules.json` → revisar en el simulador de la consola → Publicar.
+   Y en `impredimex-mantoapp`, publicar el `database.rules.json` de
+   Mantenimiento 2.20.1 o posterior (deja a Producción leer las máquinas).
 4. **GitHub Pages.** Repositorio → Settings → Pages → Deploy from a branch,
    `main`, `/ (root)`.
 5. **Acceso.** En RRHH, darse **Administrador** en Producción.
 6. **Catálogos.** Entrar a la app → Catálogos → **Cargar catálogos iniciales**.
-   Después: Etiquetas (subir el Excel, hoja BASE DE DATOS), Turnos esperados
-   (qué turnos corre cada máquina), e Importar histórico (2024, 2025, 2026).
+   Después: Máquinas (revisar que cada familia de Mantenimiento tenga su
+   área), Turnos esperados (qué turnos corre cada máquina), e Importar
+   histórico (2024, 2025, 2026). Las máquinas y las etiquetas no se cargan:
+   se leen de Mantenimiento y de Calidad.
 7. **Supervisores.** En RRHH, papel **Supervisor** a quienes capturan y
    **Consulta** a quienes solo revisan.
 
@@ -134,7 +151,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (48 casos por papel) | `node pruebas/reglas.test.js` |
-| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, anular, exportar, teléfono (66 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (92 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
 | `pruebas/importar.test.js` | Etiquetas, importación de 2025 y 2026 y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
 
 Requieren Node 18+, Playwright con Chromium y `xlsx-js-style` instalados. Los
@@ -157,7 +174,7 @@ El modelo está en el Anexo A de `SPECS.md`. Lo esencial:
 - La app nunca descarga el historial completo (R5). Pendientes escucha dos
   días de resúmenes; Reportes lee los resúmenes de un mes; solo Exportar e
   Importar leen reportes completos, mes por mes.
-- Con 2025 y 2026 importados la base pesa unos 21 MB. El plan gratuito da 1 GB
+- Con 2025 y 2026 importados la base pesa unos 17 MB. El plan gratuito da 1 GB
   de almacenamiento y 10 GB de descarga al mes.
 
 ---
@@ -173,6 +190,19 @@ anterior al 8 dic 2026 y no conoce `app: 'produccion'`. Pegar el
 
 **«Tu cuenta no tiene acceso a Producción»** — Falta darle la app en RRHH.
 
+**«No se pudo leer el catálogo de máquinas de Mantenimiento»** — Si dice
+«respondió 400», el worker publicado es anterior a Mantenimiento 2.20.1: pegar
+el vigente. Si dice `permission_denied`, faltan publicar las reglas de
+Mantenimiento 2.20.1. Mientras tanto la app usa la copia del equipo, si la hay.
+
+**Una máquina no aparece para capturar** — Revisar en Mantenimiento que tenga
+clave, familia y esté activa; en Producción, Catálogos → Máquinas: que su
+familia tenga área, el área esté activa y no esté marcada «no se captura».
+Después, «Volver a leer de Mantenimiento».
+
+**Una etiqueta sale «no está en la galería»** — Darla de alta en Control de
+Procesos. El reporte se puede cerrar eligiendo el tipo a mano.
+
 **Un supervisor no puede corregir un reporte** — Pasó su plazo (fin del día
 siguiente al turno) o lo capturó otro supervisor. Lo corrige un administrador,
 con motivo (SPEC-012).
@@ -183,7 +213,8 @@ causa.
 
 **La importación avisa renglones con error** — Corregir la fecha, la máquina o
 el turno en el Excel y volver a importar el mismo archivo: lo que ya está se
-salta.
+salta. Si el Excel escribe una máquina distinto que Mantenimiento (LAM por
+LAM1), agregarla en Catálogos → Máquinas → Claves del Excel.
 
 **Después de publicar, un teléfono sigue con la versión anterior** — Cerrar la
 app y abrirla dos veces. Si no, revisar que `CACHE` de `sw.js` haya subido.

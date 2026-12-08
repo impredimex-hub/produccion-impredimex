@@ -24,8 +24,6 @@ const reglas = {
 
       // R1: catálogos, solo el administrador
       catalogos: { '.write': ADMIN },
-      etiquetas: { '.write': ADMIN },
-      etiquetasMeta: { '.write': ADMIN },
       importaciones: { '.write': ADMIN },
 
       // «¿Qué falló?» se va llenando con la captura: se agrega, no se cambia

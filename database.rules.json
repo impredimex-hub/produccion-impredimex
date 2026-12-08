@@ -7,12 +7,6 @@
       "catalogos": {
         ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
       },
-      "etiquetas": {
-        ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
-      },
-      "etiquetasMeta": {
-        ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
-      },
       "importaciones": {
         ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
       },

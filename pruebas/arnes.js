@@ -29,10 +29,33 @@ const CLAVES = Object.fromEntries(Object.keys(PADRON).map(n => [n, 'clave' + n])
 
 function baseConCatalogos(extra){
   const prod = {catalogos: JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
-    causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado})),
-    etiquetas: {'30120': {n: 'ETQ PEPINO 1 L', c: 'ALEN DEL NORTE', t: 'M', d: 21.9, r: 4}, '29745': {n: 'SQUIRT 1.5 L', c: 'REFRESQUERA', t: 'E'}}};
+    causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias}))};
   return {prod: Object.assign(prod, extra || {})};
 }
+
+// Catálogo de máquinas de Mantenimiento (manto_db/maquinas es un arreglo),
+// con la forma real: claves vacías para infraestructura, una inactiva y una
+// familia que Producción todavía no tiene.
+const mq = (clave, nombre, familia, descripcion, activo) => ({id: 'mq' + clave, clave, nombre, familia, descripcion, naves: ['A1'], activo: activo !== false});
+const MANTO = {manto_db: {maquinas: [
+  mq('FL1', 'FL1', 'Flexografía', 'Flexográfica 1'), mq('FL2', 'FL2', 'Flexografía', 'Flexográfica 2'),
+  mq('FL3', 'FL3', 'Flexografía', 'Flexográfica 3'), mq('FL4', 'FL4', 'Flexografía', 'Flexográfica 4'),
+  mq('RT5', 'RT5', 'Rotograbado', 'Rotograbado 5'), mq('RT6', 'RT6', 'Rotograbado', 'Rotograbado 6'), mq('RT7', 'RT7', 'Rotograbado', 'Rotograbado 7'),
+  mq('OME1', 'Omega', 'Digital', 'Suajadora'), mq('LAM1', 'LAM1', 'Laminado', 'Laminadora'), mq('DEP1', 'Depuradora', 'Depuración', 'Depuradora de impresión'),
+  mq('', 'Compresor', 'Infraestructura', ''), mq('REF1', 'REF1', 'Refilado', 'Refiladora 1'), mq('REV5', 'REV5', 'Revisión', 'Revisadora 5', false),
+  mq('SER1', 'SER1', 'Serigrafía', 'Serigrafía 1')
+], ots: {'OT-1': {maquina: 'FL1'}}, personal: {'1237': {nombre: 'x'}}}};
+// Lo que las reglas de Mantenimiento le dejan a Producción (copiado de su
+// database.rules.json): solo leer manto_db/maquinas, con credencial vigente.
+const REGLAS_MANTO = {rules: {manto_db: {maquinas: {'.read':
+  "(auth != null && auth.token.app === 'procesos' && auth.token.emitida > now / 1000 - 604800) || (auth != null && auth.token.app === 'produccion' && auth.token.emitida > now / 1000 - 604800)"}}}};
+// Galería de etiquetas de Control de Procesos (cal/etiquetas/<Etiq>)
+const CALIDAD = {cal: {etiquetas: {
+  '30120': {Etiq: '30120', Nombre_etiq: 'ETQ PEPINO 1 L', Cliente: 'ALEN DEL NORTE', Tipo: 'M', Med_des: 21.9, Med_eje: 10.5, Repeticiones: 4, Estatus: 'ACTIVA'},
+  '29745': {Etiq: '29745', Nombre_etiq: 'SQUIRT 1.5 L', Cliente: 'REFRESQUERA', Tipo: 'e ', Estatus: 'ACTIVA'},
+  '00812': {Etiq: '00812', Nombre_etiq: 'ETIQUETA CORTA', Cliente: 'X', Tipo: 'A', Med_des: '', Estatus: 'ACTIVA'}
+}}};
+const REGLAS_CALIDAD = {rules: {cal: {'.read': 'auth != null'}}};
 
 async function abrir(navegador, nomina, opciones){
   opciones = opciones || {};
@@ -49,7 +72,9 @@ async function abrir(navegador, nomina, opciones){
   await ctx.route('https://cdn.jsdelivr.net/**', r => XLSX_JS ? r.fulfill({contentType: 'application/javascript', body: XLSX_JS}) : r.abort());
   await ctx.route('https://mantoapp-push.victormorenogarcia05.workers.dev/**', async r => {
     if(r.request().method() === 'OPTIONS') return r.fulfill({status: 204});
-    const {idToken, app} = JSON.parse(r.request().postData() || '{}');
+    const {idToken, app, base} = JSON.parse(r.request().postData() || '{}');
+    if(base === 'manto' && opciones.mantoCaido) return r.fulfill({status: 503, contentType: 'application/json', body: JSON.stringify({error: 'caído'})});
+    if(base != null && !(app === 'produccion' && base === 'manto')) return r.fulfill({status: 400, contentType: 'application/json', body: JSON.stringify({error: 'base'})});
     const nom = String(idToken || '').replace('suite.', '');
     const f = PADRON[nom];
     if(opciones.workerCaido) return r.fulfill({status: 503, contentType: 'application/json', body: JSON.stringify({error: 'caído'})});
@@ -57,7 +82,7 @@ async function abrir(navegador, nomina, opciones){
     if(!f.apps.includes(app)) return r.fulfill({status: 403, contentType: 'application/json', body: JSON.stringify({error: 'Sin acceso a esta aplicación'})});
     const rol = ['ADMIN','SUPERVISOR','CONSULTA'].includes((f.roles || {}).produccion) ? f.roles.produccion : 'CONSULTA';
     const claims = {app, nomina: nom, rol, emitida: Math.floor(Date.now() / 1000)};
-    const token = 'x.' + Buffer.from(JSON.stringify({uid: 'n' + nom, claims})).toString('base64') + '.x';
+    const token = 'x.' + Buffer.from(JSON.stringify({uid: 'n' + nom, claims, proyecto: base === 'manto' ? 'manto' : 'prod'})).toString('base64') + '.x';
     r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({token, nomina: nom, rol})});
   });
   await ctx.route(ORIGEN + '**', r => {
@@ -67,7 +92,9 @@ async function abrir(navegador, nomina, opciones){
     const tipo = f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'application/javascript' : f.endsWith('.json') ? 'application/json' : 'image/png';
     r.fulfill({contentType: tipo, body: fs.readFileSync(ruta)});
   });
-  const datos = {padron: PADRON, claves: CLAVES, reglas, db: opciones.db || baseConCatalogos(), desfase: opciones.desfase || 0};
+  const datos = {padron: PADRON, claves: CLAVES, reglas, db: opciones.db || baseConCatalogos(), desfase: opciones.desfase || 0,
+    manto: opciones.manto || MANTO, reglasManto: REGLAS_MANTO, calidad: opciones.calidad || CALIDAD, reglasCalidad: REGLAS_CALIDAD,
+    calidadCae: !!opciones.calidadCaida};
   await ctx.addInitScript(([d, nom]) => {
     window.__FALSO = d;
     if(nom && !sessionStorage.getItem('falso:iniciado')){ localStorage.setItem('falso:suite', nom); localStorage.setItem('impredimex:sesion', '1'); sessionStorage.setItem('falso:iniciado', '1'); }
@@ -82,4 +109,4 @@ async function abrir(navegador, nomina, opciones){
 const espera = (p, ms) => p.waitForTimeout(ms);
 const txt = (p, sel) => p.$eval(sel, e => e.textContent.trim()).catch(() => null);
 const arbol = p => p.evaluate(() => window.__arbol());
-module.exports = { abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, SEMILLA, ORIGEN };
+module.exports = { abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, SEMILLA, ORIGEN, MANTO, CALIDAD };
