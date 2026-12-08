@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
 </script>
 
 <style>
@@ -643,12 +643,18 @@ const Calculo = (function(){
    * Indicadores del turno: suma los tramos (sin los de prueba), no promedia
    * porcentajes. La merma del turno es la del turno contra lo producido en el
    * turno, con el arranque descontado en sus tramos.
+   * Lo de los tramos de prueba se junta aparte en `prueba` ({tramos, L, M, P,
+   * merma}, o null): se muestra en el turno, pero no entra en los indicadores.
    */
   function turno(calcs, tramos){
     let L = 0, M = 0, P = 0, mer = 0, arr = 0, objProd = 0, objMermaPond = 0, cambios = [];
-    let objVel = null, objDisp = null, objCambio = null, n = 0;
+    let objVel = null, objDisp = null, objCambio = null, n = 0, prueba = null;
     calcs.forEach((c, i) => {
-      if(tramos[i] && tramos[i].prueba) return;
+      if(tramos[i] && tramos[i].prueba){
+        prueba = prueba || {tramos: 0, L: 0, M: 0, P: 0, merma: 0};
+        prueba.tramos++; prueba.L += c.L || 0; prueba.M += c.M || 0; prueba.P += c.P || 0; prueba.merma += c.merma || 0;
+        return;
+      }
       n++;
       L += c.L; M += c.M; P += c.P; mer += c.merma; arr += c.arrDesc;
       if(c.objProd) objProd += c.objProd;
@@ -658,12 +664,12 @@ const Calculo = (function(){
       if(c.objCambio) objCambio = c.objCambio;
       if(c.cambio != null) cambios.push(c.cambio);
     });
-    const r = { tramos: n, L, M, P, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios };
+    const r = { tramos: n, L, M, P, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios, prueba };
     r.vel  = M - P > 0 ? L / (M - P) : (n ? null : null);
     r.disp = M > 0 ? Math.max(0, (M - P) / M) : null;
     r.objProd = objProd || null;
     r.prod = objProd ? L / objProd : null;
-    r.mermaPct = L > 0 ? Math.max(0, (mer - arr) / L) : (mer > 0 ? 1 : 0);
+    r.mermaPct = !n ? null : L > 0 ? Math.max(0, (mer - arr) / L) : (mer > 0 ? 1 : 0);   // sin tramos que cuenten, no hay merma que evaluar
     r.objMerma = L > 0 && objMermaPond ? objMermaPond / L : null;
     r.cumplimiento = cumplimiento(r);
     return r;
@@ -1572,7 +1578,9 @@ function htmlTramo(tid, t, i, area){
     <div class="row" style="margin-top:4px">
       <div style="flex:3 1 260px"><label>Comentarios</label><input data-c="tramo" ${T} data-f="comentarios" value="${esc(t.comentarios || '')}"></div>
       <div style="flex:1 1 150px"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px;color:var(--text)">
-        <input type="checkbox" style="width:auto" data-c="tramo" ${T} data-f="prueba" ${t.prueba ? 'checked' : ''}> Es prueba</label></div>
+        <input type="checkbox" style="width:auto" data-c="tramo" ${T} data-f="prueba" ${t.prueba ? 'checked' : ''}
+          title="Corrida de prueba para el cliente o de un material nuevo (en el Excel, PRUEBA = X). Sus metros y paros se ven en el turno, pero no cuentan en los indicadores.">
+        Corrida de prueba <span class="mini">(no cuenta en los indicadores)</span></label></div>
     </div>
     <div class="ind-tramo" id="ind-${tid}"></div>
     <div class="errores" id="err-${tid}"></div>
@@ -1743,17 +1751,26 @@ function pillInd(nombre, valor, texto, bien, objTexto){
   const cls = bien == null ? '' : bien ? 'bien' : 'mal';
   return `<span class="ind ${cls}" title="${esc(objTexto || '')}">${esc(nombre)} <b>${texto}</b>${objTexto ? ` <span>/ ${objTexto}</span>` : ''}</span>`;
 }
-function htmlIndicadores(r, ind, unidad){
+/**
+ * Indicadores en pastillas. `deTramoPrueba`: el tramo es de prueba; sus
+ * números se ven, sin verde ni rojo, porque no cuentan (SPEC-006). En el
+ * turno, lo de prueba se suma a Producido y Paros y se dice aparte.
+ */
+function htmlIndicadores(r, ind, unidad, deTramoPrueba){
   if(!r) return '';
   ind = ind || {}; unidad = unidad || 'm';
-  const out = [];
-  out.push(pillInd('Producido', r.L, n0(r.L) + ' ' + unidad, null));
-  out.push(pillInd('Paros', r.P, n0(r.P) + ' min', null));
-  if(ind.velocidad) out.push(pillInd('Velocidad', r.vel, n1(r.vel), r.objVel && r.vel != null ? r.vel >= r.objVel : null, r.objVel ? n0(r.objVel) + ' ' + unidad + '/min' : ''));
-  if(ind.disponibilidad) out.push(pillInd('Disponibilidad', r.disp, pct(r.disp), r.objDisp && r.disp != null ? r.disp >= r.objDisp : null, r.objDisp ? pct(r.objDisp) : ''));
-  if(ind.productividad) out.push(pillInd('Productividad', r.prod, pct(r.prod), r.prod != null ? r.prod >= 1 : null, r.objProd ? n0(r.objProd) + ' ' + unidad : ''));
-  if(ind.merma) out.push(pillInd('Merma', r.mermaPct, pct(r.mermaPct, 2), r.objMerma != null && r.mermaPct != null ? r.mermaPct <= r.objMerma : null, r.objMerma != null ? pct(r.objMerma) : ''));
-  if(ind.cambio && r.cambio != null) out.push(pillInd('Cambio', r.cambio, n0(r.cambio) + ' min', r.objCambio ? r.cambio <= r.objCambio : null, r.objCambio ? r.objCambio + ' min' : ''));
+  const out = [], pr = r.prueba;
+  if(deTramoPrueba) out.push('<span class="pill p-gris">corrida de prueba · no cuenta en los indicadores</span>');
+  out.push(pillInd('Producido', r.L, n0((r.L || 0) + (pr ? pr.L : 0)) + ' ' + unidad, null));
+  out.push(pillInd('Paros', r.P, n0((r.P || 0) + (pr ? pr.P : 0)) + ' min', null));
+  if(pr) out.push(`<span class="pill p-gris">${r.tramos ? `incluye prueba: ${n0(pr.L)} ${esc(unidad)} y ${n0(pr.P)} min, fuera de los indicadores`
+    : 'solo hubo corrida de prueba: no se evalúa'}</span>`);
+  const j = x => deTramoPrueba ? null : x;          // la prueba no se califica
+  if(ind.velocidad) out.push(pillInd('Velocidad', r.vel, n1(r.vel), j(r.objVel && r.vel != null ? r.vel >= r.objVel : null), r.objVel ? n0(r.objVel) + ' ' + unidad + '/min' : ''));
+  if(ind.disponibilidad) out.push(pillInd('Disponibilidad', r.disp, pct(r.disp), j(r.objDisp && r.disp != null ? r.disp >= r.objDisp : null), r.objDisp ? pct(r.objDisp) : ''));
+  if(ind.productividad) out.push(pillInd('Productividad', r.prod, pct(r.prod), j(r.prod != null ? r.prod >= 1 : null), r.objProd ? n0(r.objProd) + ' ' + unidad : ''));
+  if(ind.merma) out.push(pillInd('Merma', r.mermaPct, pct(r.mermaPct, 2), j(r.objMerma != null && r.mermaPct != null ? r.mermaPct <= r.objMerma : null), r.objMerma != null ? pct(r.objMerma) : ''));
+  if(ind.cambio && r.cambio != null) out.push(pillInd('Cambio', r.cambio, n0(r.cambio) + ' min', j(r.objCambio ? r.cambio <= r.objCambio : null), r.objCambio ? r.objCambio + ' min' : ''));
   if(r.cumplimiento != null) out.push(pillInd('Cumplimiento', r.cumplimiento, pct(r.cumplimiento), null));
   return out.join('');
 }
@@ -1763,7 +1780,7 @@ function recalcular(){
   const calc = calcularReporte(d, REP.id);
   REP.calc = calc;
   Object.keys(d.tramos).forEach(tid => {
-    const el = $('ind-' + tid); if(el) el.innerHTML = htmlIndicadores(calc.porTramo[tid], calc.ind, unidad);
+    const el = $('ind-' + tid); if(el) el.innerHTML = htmlIndicadores(calc.porTramo[tid], calc.ind, unidad, !!d.tramos[tid].prueba);
     ['paros','merma'].forEach(tipo => {
       const tot = Object.values(d.tramos[tid][tipo] || {}).reduce((s, v) => s + (Number(tipo === 'paros' ? v.min : v.cant) || 0), 0);
       const e2 = $(`tot-${tipo}-${tid}`); if(e2) e2.textContent = tot ? n0(tot) + ' ' + (tipo === 'paros' ? 'min' : unidad) : '';
@@ -1873,6 +1890,7 @@ function resumenDe(d, calc){
     area: d.area, maquina: d.maquina, fecha: d.fecha, turno: d.turno, estado: d.estado, origen: d.origen || 'app',
     supervisorNomina: d.supervisorNomina || null, supervisorNombre: d.supervisorNombre || null,
     anulado: d.anulado ? true : null, tramos: r.tramos, L: r.L, M: r.M, P: r.P, merma: r.merma,
+    prueba: r.prueba || null,                       // corridas de prueba: se muestran, no cuentan
     paros, mermas,
     ind: {vel: redondo(r.vel), disp: redondo(r.disp), prod: redondo(r.prod), mermaPct: redondo(r.mermaPct),
           cumplimiento: redondo(r.cumplimiento), objVel: r.objVel, objDisp: redondo(r.objDisp), objMerma: redondo(r.objMerma),
@@ -2124,11 +2142,11 @@ function htmlDetalleReporte(d, calc){
   ${d.noCumplimiento ? htmlExplicacion(d.noCumplimiento) : ''}
   ${tramos.map(([tid, t], i) => `<div class="card"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}</span></div>
     <div class="mini">Operador: <b>${esc(t.operadorNombre || t.operadorNomina || '—')}</b> (${esc(t.operadorNomina || '')}) · Etiqueta ${esc(t.etiqueta || '—')} ${esc(t.etiquetaNombre || '')} ${t.tipoEtiqueta ? '· tipo ' + esc(t.tipoEtiqueta) : ''}
-      · ${esc(area.campoProduccion || 'Cantidad')}: <b>${n0(t.cantidad)}</b>${t.prueba ? ' · <span class="pill p-gris">prueba</span>' : ''}</div>
+      · ${esc(area.campoProduccion || 'Cantidad')}: <b>${n0(t.cantidad)}</b>${t.prueba ? ' · <span class="pill p-gris">corrida de prueba</span>' : ''}</div>
     ${t.comentarios ? `<div class="mini" style="margin-top:4px">Comentarios: ${esc(t.comentarios)}</div>` : ''}
     ${Object.keys(t.paros || {}).length ? `<div class="tabla-wrap" style="margin-top:8px"><table class="t"><tr><th>Paro</th><th class="num">Minutos</th><th>Detalle</th></tr>${lista(t.paros, 'min')}</table></div>` : ''}
     ${Object.keys(t.merma || {}).length ? `<div class="tabla-wrap" style="margin-top:8px"><table class="t"><tr><th>Merma</th><th class="num">Cantidad</th><th>Detalle</th></tr>${lista(t.merma, unidad)}</table></div>` : ''}
-    <div class="ind-tramo">${calc ? htmlIndicadores(calc.porTramo[tid], calc.ind, unidad) : ''}</div></div>`).join('')}
+    <div class="ind-tramo">${calc ? htmlIndicadores(calc.porTramo[tid], calc.ind, unidad, !!t.prueba) : ''}</div></div>`).join('')}
   ${d.historial ? `<div class="card"><div class="card-t">Historial de correcciones</div>${Object.values(d.historial).sort((a, b) => a.en - b.en).map(h =>
     `<div class="mini" style="margin-bottom:8px"><b>${esc(new Date(h.en).toLocaleString('es-MX'))}</b> · ${esc(h.porNombre || h.porNomina)} · motivo: ${esc(h.motivo || '—')}
       <div>${(h.cambios || []).map(c => `${esc(c.campo)}: ${esc(c.antes ?? '—')} → <b>${esc(c.despues ?? '—')}</b>`).join('<br>')}</div></div>`).join('')}</div>` : ''}`;
@@ -2313,7 +2331,8 @@ function pintarReportes(){
       <th class="num">Velocidad</th><th class="num">Disp.</th><th class="num">Product.</th><th class="num">Merma</th><th>Causa principal</th><th>Estado</th></tr>
     ${filas.map(([id, r]) => { const i = r.ind || {};
       return `<tr class="clic" onclick="verDetalle('${id}','${RP.mes}')"><td>${esc(fechaCorta(r.fecha))}</td><td>${r.turno}</td><td><b>${esc(r.maquina)}</b></td>
-        <td>${esc(r.supervisorNombre || '')}</td><td class="num">${n0(r.L)}</td><td class="num">${n0(r.P)}</td>
+        <td>${esc(r.supervisorNombre || '')}</td><td class="num">${n0((r.L || 0) + (r.prueba ? r.prueba.L || 0 : 0))}${r.prueba ? '<div class="mini">incl. prueba</div>' : ''}</td>
+        <td class="num">${n0((r.P || 0) + (r.prueba ? r.prueba.P || 0 : 0))}</td>
         ${indCel(n1(i.vel), i.objVel && i.vel != null ? i.vel >= i.objVel : null)}${indCel(pct(i.disp, 0), i.objDisp && i.disp != null ? i.disp >= i.objDisp : null)}
         ${indCel(pct(i.prod, 0), i.prod != null ? i.prod >= 1 : null)}${indCel(pct(i.mermaPct), i.objMerma != null && i.mermaPct != null ? i.mermaPct <= i.objMerma : null)}
         <td>${r.causa ? esc(nombreCausa(r.causa)) : (r.fuera || []).length && r.origen !== 'excel' ? '<span class="pill p-red">sin explicar</span>' : ''}</td>

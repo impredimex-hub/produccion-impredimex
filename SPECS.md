@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.1.0
+**Versión vigente:** 1.1.1
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -435,8 +435,14 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
   - Etiqueta que no está en la galería de Calidad (avisa, no impide).
   - Velocidad fuera de lo posible (más del doble del objetivo), probable error
     de dedo.
-- **Prueba**: el tramo marcado como prueba (hoy «PRUEBA = X» en comentarios)
-  se excluye del tiempo de cambio y de los indicadores, como hoy.
+- **Corrida de prueba**: el tramo marcado como corrida de prueba (hoy
+  «PRUEBA = X» en comentarios) se excluye del tiempo de cambio y de los
+  indicadores, como hoy. **Sus metros y paros sí se ven**: el turno los suma a
+  Producido y Paros y dice cuánto fue de prueba; los indicadores del tramo se
+  muestran sin verde ni rojo. Un turno que solo tuvo corrida de prueba no se
+  evalúa (velocidad, disponibilidad, productividad y merma quedan en «—») y
+  no pide explicación. Corrección del 8 de diciembre de 2026 (v1.1.1): antes
+  el turno mostraba 0 producido.
 - **El supervisor es quien captura**, tomado de la sesión. No se escribe.
 - **Las etiquetas son las de la galería de Control de Procesos**
   (`cal/etiquetas/<Etiq>` en `impredimex-procesos`), con la sesión anónima que
@@ -845,7 +851,9 @@ como hoy la lee Calidad.
 - Cada reporte cerrado actualiza **en la misma escritura**:
   - `prod/resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>`: totales del turno
     (cantidad, minutos, paros por concepto, merma por concepto, indicadores,
-    causa principal). Es lo que lee el tablero.
+    causa principal). Es lo que lee el tablero. `L`, `M`, `P`, `merma` y los
+    indicadores son sin corridas de prueba; lo de prueba va aparte en
+    `prueba: {tramos, L, M, P, merma}`, y Reportes lo suma al mostrar.
   - `prod/ops/<OP>_<máquina>`: acumulado de la OP para la merma (SPEC-008).
 - Un año de resúmenes pesa una fracción de los reportes; un año de reportes,
   unos 4 MB. El tablero de un año descarga los resúmenes, no los reportes.

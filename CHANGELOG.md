@@ -7,6 +7,20 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.1.1] — 2026-12-08
+
+### Corregido
+
+- **Un turno con corrida de prueba mostraba 0 producido** (SPEC-006). Los
+  metros y paros de la prueba ahora se ven en el turno y en Reportes, con la
+  nota de cuánto fue de prueba; siguen fuera de los indicadores. Un turno
+  que solo tuvo prueba muestra «—» en los indicadores, también en merma.
+- La casilla «Es prueba» ahora dice **«Corrida de prueba (no cuenta en los
+  indicadores)»**, con explicación al pasar el cursor. Los indicadores del
+  tramo de prueba se ven sin verde ni rojo.
+
+---
+
 ## [1.1.0] — 2026-12-08
 
 Un catálogo, un dueño (R7): Producción deja de llevar su propia lista de

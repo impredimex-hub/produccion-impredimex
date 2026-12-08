@@ -261,6 +261,27 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.close();
   }
 
+  // ── 6a. Corrida de prueba: se ve en el turno, no cuenta en indicadores (SPEC-006) ──
+  {
+    const p = await abrir(b, '1237', {fecha: HOY});
+    await abrirReporte(p, 'ROTO', 'RT6', '2026-12-08', 2);
+    const [t] = await tramos(p);
+    await llenarTramo(p, t, {operadorNomina: 489, inicio: '15:24', fin: '20:25', op: 52620, etiqueta: 30120, cantidad: 12000,
+      conceptos: [['paros', 'p_comedor', 30]]});
+    await p.check(`[data-t="${t}"][data-f="prueba"]`); await espera(p, 200);
+    const barra = await txt(p, '#barra-ind');
+    ok(/Producido 12,000/.test(barra) && /Paros 30/.test(barra) && /solo hubo corrida de prueba/.test(barra), 'turno solo de prueba: muestra metros y paros: ' + barra);
+    ok(/corrida de prueba · no cuenta/.test(await txt(p, '#ind-' + t)) && !(await p.$(`#ind-${t} .ind.bien, #ind-${t} .ind.mal`)), 'el tramo de prueba se ve sin verde ni rojo');
+    ok(/Corrida de prueba/.test(await p.$eval(`[data-t="${t}"][data-f="prueba"]`, e => e.closest('label').textContent)), 'la casilla dice «Corrida de prueba»');
+    await espera(p, 4600);
+    const r = (await arbol(p)).prod.resumen['2026-12']['2026-12-08_RT6_2'];
+    ok(r && r.L === 0 && r.prueba && r.prueba.L === 12000 && r.prueba.P === 30, 'el resumen guarda la prueba aparte');
+    await p.click('#nav button:has-text("Reportes")'); await espera(p, 400);
+    ok(/12,000\s*incl\. prueba/.test(await p.$eval('#rp-lista tr:has-text("RT6")', e => e.textContent)), 'Reportes muestra los metros de la prueba');
+    ok(p.errores.length === 0, 'corrida de prueba sin errores ' + p.errores);
+    await p.close();
+  }
+
   // ── 6b. Catálogos de la suite: máquinas de Mantenimiento y etiquetas de Calidad (SPEC-003, SPEC-006) ──
   {
     const p = await abrir(b, '2058', {fecha: HOY});
