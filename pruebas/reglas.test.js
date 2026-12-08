@@ -27,6 +27,20 @@ ok(!s.puedeLeer(base, 'prod/catalogos', null, AHORA), 'sin credencial no lee');
 ok(!s.puedeLeer(base, 'prod/catalogos', MANTO, AHORA), 'la credencial de Mantenimiento no lee Producción');
 ok(!s.puedeLeer(base, 'prod/catalogos', VIEJA, AHORA), 'credencial de más de 7 días no lee');
 ok(!s.puedeLeer(base, '', ADM, AHORA), 'nadie lee la raíz');
+for(const n of ['catalogos','importaciones','componentes','reportes','resumen','ops','noTrabajados','acciones'])
+  ok(s.puedeLeer(base, 'prod/' + n, CON, AHORA), 'consulta lee ' + n);
+ok(!s.puedeLeer(base, 'prod', ADM, AHORA), 'prod/ completo no se lee de un golpe');
+// SPEC-012: anular mueve el reporte a anulados/; solo el administrador
+ok(s.puedeLeer(base, 'prod/anulados/2026-12', ADM, AHORA), 'el administrador lee los anulados');
+ok(!s.puedeLeer(base, 'prod/anulados/2026-12', SUP, AHORA) && !s.puedeLeer(base, 'prod/anulados', CON, AHORA), 'supervisor y consulta no leen los anulados');
+ok(!w(base, {'prod/anulados/2026-12/x_1': {maquina: 'FL1'}}, SUP), 'el supervisor no escribe anulados');
+{
+  const mover = {[R]: null, [RS]: null, 'prod/ops/52001_FL1/t/2026-12-08_FL1_1_a': null,
+    'prod/anulados/2026-12/2026-12-08_FL1_1_1765200000000': rep({anulado: {en: 1, porNomina: '2058', motivo: 'pruebas de trabajo'}})};
+  ok(w(conRep(), mover, ADM), 'el administrador anula: mueve el reporte a anulados en un paso');
+  ok(!w(conRep(), mover, SUP), 'el supervisor no anula');
+  ok(!w(conRep(), {[R]: null}, SUP), 'el supervisor no borra su reporte');
+}
 
 // Catálogos
 ok(w(base, {'prod/catalogos/maquinas/FL1/nombre': 'Flexo 1'}, ADM), 'admin cambia catálogos');

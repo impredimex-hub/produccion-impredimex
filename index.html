@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.1.1';
+  const VERSION = '1.2.0';
 </script>
 
 <style>
@@ -456,7 +456,8 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
         <div><label for="rp-estado">Mostrar</label>
           <select id="rp-estado" onchange="pintarReportes()">
             <option value="">Todos</option><option value="debajo">Debajo del objetivo</option>
-            <option value="borrador">En borrador</option><option value="anulado">Anulados</option><option value="excel">Importados del Excel</option>
+            <option value="borrador">En borrador</option><option value="excel">Importados del Excel</option>
+            <option value="anulado" class="solo-admin">Anulados (solo administrador)</option>
           </select></div>
       </div>
       <div class="acciones-fila" style="margin-top:12px">
@@ -1438,6 +1439,11 @@ async function abrirReporte(fecha, maq, turno, op){
   catch(e){ $('cap-reporte').innerHTML = `<div class="aviso aviso-red">No se pudo leer el reporte: ${esc(e.message)}</div>`; return; }
   const nt = await R(`noTrabajados/${mes}/${id}`).once('value').catch(() => null);
   let data = snap.val(), existe = !!data;
+  // SPEC-012: un anulado de la versión anterior que seguía en su lugar
+  if(data && data.anulado){
+    if(sesion.rol === 'ADMIN'){ await moverAnuladosViejos(mes, [id]); data = null; existe = false; }
+    else { $('cap-reporte').innerHTML = '<div class="aviso">Este turno tiene un reporte anulado con la versión anterior de la app. Cuando el administrador abra Reportes de ese mes desaparece y se podrá capturar.</div>'; return; }
+  }
   if(!existe){
     if(nt && nt.exists()){
       const ok = await confirmar('Este turno está marcado como no trabajado',
@@ -2207,10 +2213,11 @@ function dibujarPendientes(dias){
       const filas = maqs.map(([k]) => {
         const esp = esquemaDe(k, fecha);
         const celdas = [1, 2, 3].map(t => {
-          const id = idReporte(fecha, k, t), r = PEND.resumen[id], n = PEND.nt[id], es = esp.includes(t);
+          const id = idReporte(fecha, k, t), n = PEND.nt[id], es = esp.includes(t);
+          let r = PEND.resumen[id];
           let cls, txt, sub = '';
-          if(r && r.anulado){ cls = 'na'; txt = 'anulado'; }
-          else if(r){
+          if(r && r.anulado) r = null;                    // anulado: como si no existiera (SPEC-012)
+          if(r){
             if(es) capt++;
             if(r.estado === 'borrador'){ cls = 'borrador'; txt = 'borrador'; sub = esc(r.supervisorNombre || ''); }
             else if(r.fuera && r.fuera.length){ cls = 'debajo'; txt = pct(r.ind && r.ind.prod, 0); sub = esc(nombreCausa(r.causa)); }
@@ -2297,6 +2304,7 @@ function mesesDisponibles(){
   return out;
 }
 function prepararReportes(){
+  if(sesion.rol !== 'ADMIN'){ const o = $('rp-estado').querySelector('option[value="anulado"]'); if(o) o.remove(); }
   if(!$('rp-mes').options.length){
     $('rp-mes').innerHTML = mesesDisponibles().map(m => `<option value="${m}">${nombreMes(m)}</option>`).join('');
     $('rp-area').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.areas).sort(porOrden).map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('');
@@ -2313,15 +2321,50 @@ function llenarMaqReportes(){
 async function cargarReportesMes(){
   const mes = $('rp-mes').value;
   $('rp-lista').innerHTML = '<div class="vacio">Cargando…</div>';
-  try{ const s = await R('resumen/' + mes).once('value'); RP = {mes, lista: s.val() || {}}; pintarReportes(); }
+  try{
+    const s = await R('resumen/' + mes).once('value'); RP = {mes, lista: s.val() || {}, anulados: null};
+    const viejos = Object.entries(RP.lista).filter(([, r]) => r.anulado).map(([id]) => id);
+    viejos.forEach(id => delete RP.lista[id]);                 // nunca se muestran
+    pintarReportes();
+    if(await moverAnuladosViejos(mes, viejos)) pintarReportes();
+  }
   catch(e){ $('rp-lista').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; }
+}
+async function pintarAnulados(){
+  if(sesion.rol !== 'ADMIN'){ $('rp-lista').innerHTML = ''; return; }
+  const mes = RP.mes;
+  if(!RP.anulados){
+    $('rp-lista').innerHTML = '<div class="vacio">Cargando…</div>';
+    try{ RP.anulados = (await R('anulados/' + mes).once('value')).val() || {}; }
+    catch(e){ $('rp-lista').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; return; }
+    if(RP.mes !== mes || $('rp-estado').value !== 'anulado') return;
+  }
+  const a = $('rp-area').value, m = $('rp-maq').value;
+  const filas = Object.entries(RP.anulados).filter(([, d]) => (!a || d.area === a) && (!m || d.maquina === m))
+    .sort((x, y) => (y[1].anulado.en || 0) - (x[1].anulado.en || 0));
+  $('rp-cuenta').textContent = `${filas.length} anulado${filas.length === 1 ? '' : 's'} en ${nombreMes(mes)} · solo los ve el administrador`;
+  if(!filas.length){ $('rp-lista').innerHTML = '<div class="vacio">No hay reportes anulados en este mes.</div>'; return; }
+  $('rp-lista').innerHTML = `<div class="tabla-wrap"><table class="t">
+    <tr><th>Fecha</th><th>T</th><th>Máquina</th><th>Supervisor</th><th>Anulado por</th><th>Cuándo</th><th>Motivo</th></tr>
+    ${filas.map(([k, d]) => `<tr class="clic" onclick="verAnulado('${k}')"><td>${esc(fechaCorta(d.fecha))}</td><td>${d.turno}</td><td><b>${esc(d.maquina)}</b></td>
+      <td>${esc(d.supervisorNombre || '')}</td><td>${esc(d.anulado.porNombre || d.anulado.porNomina || '')}</td>
+      <td>${esc(new Date(d.anulado.en).toLocaleString('es-MX'))}</td><td class="envuelve">${esc(d.anulado.motivo || '')}</td></tr>`).join('')}
+  </table></div>`;
+}
+async function verAnulado(k){
+  const d = RP.anulados && RP.anulados[k]; if(!d) return;
+  abrirModal('<div class="vacio">Cargando…</div>', {ancho:true});
+  await Promise.all(Object.values(d.tramos || {}).map(t => cargarOP(t.op, d.maquina)));
+  const calc = CAT.maquinas[d.maquina] ? calcularReporte(d, k) : null;
+  $('modal-box').innerHTML = htmlDetalleReporte(d, calc) + `<div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cerrar</button></div>`;
 }
 function pintarReportes(){
   const a = $('rp-area').value, m = $('rp-maq').value, est = $('rp-estado').value;
+  if(est === 'anulado') return pintarAnulados();
   const filas = Object.entries(RP.lista).filter(([, r]) =>
     (!a || r.area === a) && (!m || r.maquina === m) &&
     (est === '' ? !r.anulado : est === 'debajo' ? (r.fuera || []).length && !r.anulado : est === 'borrador' ? r.estado === 'borrador'
-      : est === 'anulado' ? r.anulado : est === 'excel' ? r.origen === 'excel' : true))
+      : est === 'excel' ? r.origen === 'excel' : true))
     .sort((x, y) => x[0] < y[0] ? 1 : -1);
   $('rp-cuenta').textContent = `${filas.length} reporte${filas.length === 1 ? '' : 's'} en ${nombreMes(RP.mes)}`;
   if(!filas.length){ $('rp-lista').innerHTML = '<div class="vacio">No hay reportes con esos filtros.</div>'; return; }
@@ -2355,14 +2398,58 @@ async function verDetalle(id, mes){
       ${editar ? `<button class="btn" onclick="cerrarModal(); abrirReporte('${d.fecha}','${d.maquina}',${d.turno})">${d.estado === 'cerrado' ? 'Corregir' : 'Seguir capturando'}</button>` : ''}</div>`;
   }catch(e){ $('modal-box').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; }
 }
+/**
+ * SPEC-012: anular saca el reporte de la operación. Se mueve a
+ * anulados/<mes>/<id>_<cuándo> con quién, cuándo y por qué; se quitan su
+ * resumen y sus acumulados de OP. Desaparece de Captura, Pendientes, Reportes
+ * y los indicadores, y el turno queda libre para capturarse otra vez. Solo el
+ * administrador anula y solo él ve los anulados.
+ */
+function escrituraAnular(id, mes, d, an){
+  const up = {};
+  const copia = JSON.parse(JSON.stringify(d));
+  copia.anulado = an;
+  up[`anulados/${mes}/${id}_${an.en}`] = copia;
+  up[`reportes/${mes}/${id}`] = null;
+  up[`resumen/${mes}/${id}`] = null;
+  Object.entries(d.tramos || {}).forEach(([tid, t]) => { if(t.op) up[`ops/${claveOP(t.op, d.maquina)}/t/${id}_${tid}`] = null; });
+  return up;
+}
+function olvidarReporte(id, d){
+  try{ localStorage.removeItem('prod:rep:' + id); }catch(e){}
+  Object.values(d.tramos || {}).forEach(t => { if(t.op) delete OPS[claveOP(t.op, d.maquina)]; });
+  delete RP.lista[id];
+  if(REP && REP.id === id){ REP = null; pintarReporte(); }
+}
 async function anularReporte(id, mes){
-  const motivo = await pedirTexto('Anular el reporte', 'El reporte deja de contar en indicadores y tablero, pero no se borra (SPEC-012).', 'Motivo', 10);
+  if(sesion.rol !== 'ADMIN') return;
+  const motivo = await pedirTexto('Anular el reporte', 'El reporte desaparece de Captura, Pendientes, Reportes e indicadores, y el turno queda libre para capturarse otra vez. Queda una copia que solo ve el administrador, en Reportes → Mostrar: Anulados (SPEC-012).', 'Motivo', 10);
   if(!motivo) return;
-  const an = {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, motivo};
   try{
-    await R('').update({[`reportes/${mes}/${id}/anulado`]: an, [`resumen/${mes}/${id}/anulado`]: true});
-    toast('Reporte anulado.'); if(RP.lista[id]) RP.lista[id].anulado = true; pintarReportes();
+    const d = (await R(`reportes/${mes}/${id}`).once('value')).val();
+    if(!d){ toast('El reporte ya no existe.', true); return; }
+    const an = d.anulado || {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, motivo};
+    await R('').update(escrituraAnular(id, mes, d, an));
+    olvidarReporte(id, d);
+    cerrarModal(); toast('Reporte anulado. Ya no aparece y el turno se puede capturar de nuevo.'); pintarReportes();
   }catch(e){ toast('No se pudo anular: ' + e.message, true); }
+}
+/**
+ * Los anulados de la v1.1.1 y anteriores se quedaban en su lugar con la marca
+ * `anulado`. Cuando el administrador los encuentra (Reportes del mes o al
+ * abrir el turno), los mueve como los de ahora, con su mismo motivo.
+ */
+async function moverAnuladosViejos(mes, ids){
+  if(sesion.rol !== 'ADMIN' || !ids.length) return 0;
+  let n = 0;
+  for(const id of ids){
+    try{
+      const d = (await R(`reportes/${mes}/${id}`).once('value')).val();
+      if(d && d.anulado){ await R('').update(escrituraAnular(id, mes, d, d.anulado)); olvidarReporte(id, d); n++; }
+      else if(!d){ await R(`resumen/${mes}/${id}`).remove(); delete RP.lista[id]; }
+    }catch(e){ console.warn('Anulado viejo', id, e); }
+  }
+  return n;
 }
 
 /* ═══════════════ ACCIONES (SPEC-011) ═══════════════ */
@@ -2948,13 +3035,13 @@ function abrirExportar(){
       Al final van las columnas nuevas (detalle de paros y merma, causa y explicación del turno) y hojas con turnos no trabajados, explicaciones y acciones.</div>
     <div class="row"><div><label>Desde</label><select id="ex-desde">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
       <div><label>Hasta</label><select id="ex-hasta">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div></div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ex-anul"> Incluir anulados</label>
+    ${sesion.rol === 'ADMIN' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ex-anul"> Incluir anulados</label>' : ''}
     <div class="mini" id="ex-estado"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="ex-ok">Exportar</button></div>`);
   $('ex-ok').onclick = async () => {
     let a = $('ex-desde').value, b = $('ex-hasta').value; if(a > b) [a, b] = [b, a];
     $('ex-ok').disabled = true;
-    try{ await exportar(a, b, $('ex-anul').checked, t => $('ex-estado').textContent = t); cerrarModal(); }
+    try{ await exportar(a, b, sesion.rol === 'ADMIN' && $('ex-anul') && $('ex-anul').checked, t => $('ex-estado').textContent = t); cerrarModal(); }
     catch(e){ $('ex-estado').textContent = 'No se pudo: ' + e.message; $('ex-ok').disabled = false; }
   };
 }
@@ -2965,6 +3052,7 @@ async function exportar(desde, hasta, conAnulados, avance){
   for(const m of meses){
     avance(`Leyendo ${nombreMes(m)}…`);
     const s = await R('reportes/' + m).once('value'); Object.entries(s.val() || {}).forEach(([id, d]) => { if(conAnulados || !d.anulado) reps.push([id, d]); });
+    if(conAnulados){ const an = await R('anulados/' + m).once('value'); Object.entries(an.val() || {}).forEach(([k, d]) => reps.push([k, d])); }
     const n = await R('noTrabajados/' + m).once('value'); Object.values(n.val() || {}).forEach(x => nts.push(x));
   }
   const acc = (await R('acciones').once('value')).val() || {};

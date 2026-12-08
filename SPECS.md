@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.1.1
+**Versión vigente:** 1.2.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -639,7 +639,7 @@ reportes.
 
 # SPEC-012 — Correcciones y trazabilidad
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.2.0)
 
 ### Reglas de negocio
 - **Plazo del supervisor:** corrige su propio reporte hasta el final del día
@@ -647,8 +647,19 @@ reportes.
 - **Después del plazo**, solo un administrador, y con motivo.
 - **Cada corrección** guarda en el reporte: quién, cuándo, campo, valor
   anterior, valor nuevo y motivo. El historial se ve en el reporte.
-- **Anular** (solo administrador, con motivo): el reporte se marca anulado y
-  deja de contar; no se borra.
+- **Anular** (solo administrador, con motivo): el reporte **desaparece** de
+  Captura, Pendientes, Reportes, indicadores y exportación, y el turno queda
+  libre para capturarse otra vez (o marcarse como no trabajado). No se pierde:
+  se mueve a `anulados/<mes>/<id>_<cuándo>` con quién, cuándo y por qué, junto
+  con sus tramos. Se quitan su resumen y sus acumulados de OP, así la merma de
+  esa OP se calcula sin él.
+- **Los anulados solo los ve el administrador**: en Reportes → Mostrar:
+  «Anulados», de solo lectura, y en la exportación si marca «Incluir
+  anulados». Las reglas no dejan a nadie más leerlos ni escribirlos.
+- Decisión del 8 de diciembre de 2026 (v1.2.0). Hasta la v1.1.1 el anulado se
+  quedaba en su lugar con una marca y seguía ocupando el turno. Esos se mueven
+  solos la primera vez que el administrador abre Reportes de su mes o abre ese
+  turno en Captura, con su mismo motivo; mientras, nadie más los ve.
 - Los registros importados del Excel (SPEC-016) se corrigen igual y conservan
   el valor original del archivo.
 
@@ -721,7 +732,7 @@ sin doble captura.
   mover ninguna columna que usen los tableros.
 - Columnas nuevas al final: detalle de paros, detalle de merma, causa
   principal y explicación del turno, nómina del supervisor, origen (app o
-  Excel) y anulado.
+  Excel) y anulado (solo si el administrador incluye los anulados).
 - Los calculados (velocidad, disponibilidad, productividad, merma,
   cumplimiento, tiempo de cambio, metros buenos, piezas…) se escriben como
   valores con las fórmulas del Anexo B. La merma de cada OP usa los tramos de
@@ -822,7 +833,9 @@ como hoy la lee Calidad.
 
 ### Reglas de la base (resumen)
 - Sin credencial no se lee nada. **No hay sesión anónima**, desde la v1.
-- `CONSULTA` lee todo `prod/`, no escribe.
+- `CONSULTA` lee todo `prod/` salvo los anulados, no escribe. La lectura se
+  da nodo por nodo: en Realtime Database un permiso dado en `prod/` no se
+  podría quitar en `anulados/`.
 - `SUPERVISOR` escribe reportes, tramos, turnos no trabajados, explicaciones
   y acciones; corrige solo dentro del plazo (SPEC-012) los reportes que él
   capturó.
@@ -902,6 +915,7 @@ Raíz `prod/` en `impredimex-produccion`.
 | `ops/<OP>_<máquina>/t/<reporte>_<tramo>` | Por tramo: `cant`, `merma`, `arrTon` (merma que cuenta para el arranque), `ts`, `fecha` |
 | `acciones/<id>` | SPEC-011 |
 | `importaciones/<id>` | Archivo, año, quién, cuándo, renglones importados, saltados y con error |
+| `anulados/<AAAA-MM>/<fecha>_<máquina>_<turno>_<cuándo>` | Copia del reporte anulado, con `anulado: {en, porNomina, porNombre, motivo}`. Solo el administrador (SPEC-012) |
 | `respaldo` | Fecha del último respaldo |
 
 Fuera de `prod/`, solo lectura: `manto_db/maquinas` en `impredimex-mantoapp`

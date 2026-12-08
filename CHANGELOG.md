@@ -7,6 +7,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.2.0] — 2026-12-08
+
+### Cambiado
+
+- **Anular hace desaparecer el reporte** (SPEC-012). Ya no queda en Captura,
+  Pendientes, Reportes ni indicadores, y el turno se puede capturar otra vez.
+  Se guarda una copia en `anulados/`, con quién, cuándo y por qué, que solo ve
+  el administrador en Reportes → Mostrar: Anulados.
+- Los anulados de versiones anteriores se mueven solos cuando el
+  administrador abre Reportes de ese mes.
+- Reglas: la lectura se da nodo por nodo y `anulados/` es solo del
+  administrador. **Hay que publicar `database.rules.json`.**
+
+---
+
 ## [1.1.1] — 2026-12-08
 
 ### Corregido

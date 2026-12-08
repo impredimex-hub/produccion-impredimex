@@ -19,20 +19,23 @@ const reglas = {
   rules: {
     '.read': false,
     '.write': false,
+    // La lectura se da nodo por nodo (no en prod/) porque en Realtime Database
+    // un permiso dado arriba no se puede quitar abajo, y los anulados solo los
+    // lee el administrador.
     prod: {
-      '.read': V,
 
       // R1: catálogos, solo el administrador
-      catalogos: { '.write': ADMIN },
-      importaciones: { '.write': ADMIN },
+      catalogos: { '.read': V, '.write': ADMIN },
+      importaciones: { '.read': V, '.write': ADMIN },
+      respaldo: { '.read': V },
 
       // «¿Qué falló?» se va llenando con la captura: se agrega, no se cambia
-      componentes: { $maq: { $id: {
+      componentes: { '.read': V, $maq: { $id: {
         '.write': `${ADMIN} || (${SUP} && !data.exists() && newData.child('porNomina').val() === ${YO})`
       } } },
 
       // SPEC-006, SPEC-012: el supervisor crea su reporte y lo corrige hasta su límite
-      reportes: { $mes: { $id: {
+      reportes: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && (` +
           `(!data.exists() && newData.child('supervisorNomina').val() === ${YO} && newData.child('origen').val() === 'app'` +
           ` && newData.child('limite').isNumber() && newData.child('limite').val() <= now + 259200000)` +
@@ -47,18 +50,21 @@ const reglas = {
           ` && (newData.child('estado').val() === 'borrador' || newData.child('estado').val() === 'cerrado')`
       } } },
 
+      // SPEC-012: anular mueve el reporte aquí; solo el administrador escribe y lee
+      anulados: { '.read': ADMIN, '.write': ADMIN },
+
       // SPEC-018: el resumen se escribe junto con su reporte
-      resumen: { $mes: { $id: {
+      resumen: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && ${REP_NUEVO}.child('supervisorNomina').val() === ${YO}` +
           ` && ${REP_NUEVO}.child('origen').val() === 'app' && ${REP_NUEVO}.child('limite').val() > now` +
           ` && !${REP_NUEVO}.child('anulado').exists() && newData.exists() && !newData.child('anulado').exists())`
       } } },
 
       // SPEC-008: acumulados de la OP
-      ops: { $op: { t: { $e: { '.write': ESCRIBE } } } },
+      ops: { '.read': V, $op: { t: { $e: { '.write': ESCRIBE } } } },
 
       // SPEC-010: turnos no trabajados
-      noTrabajados: { $mes: { $id: {
+      noTrabajados: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && (` +
           `(!data.exists() && newData.child('porNomina').val() === ${YO} && newData.child('limite').val() <= now + 259200000)` +
           ` || (data.exists() && data.child('porNomina').val() === ${YO} && data.child('limite').val() > now` +
@@ -69,7 +75,7 @@ const reglas = {
       } } },
 
       // SPEC-011: la acción la cierra quien la propuso o un administrador
-      acciones: { $id: {
+      acciones: { '.read': V, $id: {
         '.write': `${ADMIN} || (${SUP} && newData.exists() && (` +
           `(!data.exists() && newData.child('creadaPorNomina').val() === ${YO})` +
           ` || (data.exists() && data.child('creadaPorNomina').val() === ${YO} && newData.child('creadaPorNomina').val() === ${YO})))`,

@@ -249,8 +249,22 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.click('#modal-box .btn-red'); await espera(p, 200);
     await p.fill('#pt-txt', 'Capturado dos veces por error'); await p.click('#pt-si'); await espera(p, 500);
     const a2 = await arbol(p);
-    ok(repDe(a2, '2026-12-08_FL1_1').anulado.motivo === 'Capturado dos veces por error' && a2.prod.resumen['2026-12']['2026-12-08_FL1_1'].anulado === true, 'admin anula con motivo');
+    const an = Object.entries((a2.prod.anulados || {})['2026-12'] || {});
+    ok(!repDe(a2, '2026-12-08_FL1_1') && !((a2.prod.resumen || {})['2026-12'] || {})['2026-12-08_FL1_1'], 'anular quita el reporte y su resumen');
+    ok(an.length === 1 && /^2026-12-08_FL1_1_\d+$/.test(an[0][0]) && an[0][1].anulado.motivo === 'Capturado dos veces por error' && an[0][1].anulado.porNomina === '2058', 'queda la copia en anulados, con quién y por qué');
+    ok(!Object.keys(a2.prod.ops || {}).some(k => Object.keys(a2.prod.ops[k].t || {}).some(e => e.startsWith('2026-12-08_FL1_1_'))), 'sus acumulados de OP se quitan');
     ok((await p.$$eval('#rp-lista tr.clic', x => x.length)) === 1, 'el anulado deja de aparecer en la lista');
+    await p.selectOption('#rp-estado', 'anulado'); await espera(p, 400);
+    ok(/Capturado dos veces por error/.test(await txt(p, '#rp-lista') || '') && /solo los ve el administrador/.test(await txt(p, '#rp-cuenta')), 'el administrador ve los anulados aparte');
+    await p.click('#rp-lista tr.clic'); await espera(p, 500);
+    ok(/Anulado por/.test(await txt(p, '#modal-box') || '') && !(await p.$('#modal-box .btn-red')) && !(await p.$('#modal-box button:has-text("Corregir")')), 'detalle del anulado, de solo lectura');
+    await p.click('#modal-box button:has-text("Cerrar")'); await espera(p, 200);
+    await p.selectOption('#rp-estado', ''); await espera(p, 200);
+    // El turno queda libre: se abre en blanco
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
+    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
+    ok(!/anulado/i.test(await txt(p, '#cap-reporte') || '') && (await tramos(p)).length === 1 && !(await p.$eval('[data-f="cantidad"]', e => e.value)), 'el turno anulado se captura de nuevo, en blanco');
+    await p.click('#nav button:has-text("Reportes")'); await espera(p, 300);
     // Exportar
     await p.click('text=Exportar a Excel'); await espera(p, 200);
     await p.check('#ex-anul');
@@ -258,6 +272,32 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await descarga.saveAs('/tmp/export-prueba.xlsx');
     ok(/Base_datos_produccion_2026-12\.xlsx/.test(descarga.suggestedFilename()), 'descarga el Excel: ' + descarga.suggestedFilename());
     ok(p.errores.length === 0, 'anular y exportar sin errores ' + p.errores);
+    await p.close();
+  }
+
+  // ── 6c. Anulados de la versión anterior (en su lugar con la marca) ──
+  {
+    const viejo = baseConCatalogos();
+    const rv = {area: 'FLEXO', maquina: 'FL2', fecha: '2026-12-08', turno: 2, estado: 'cerrado', origen: 'app', supervisorNomina: '1237', supervisorNombre: 'X',
+      limite: Date.now() + 86400000, tramos: {a: {op: '50127', cantidad: 5000, inicio: '14:00', fin: '15:10', operadorNomina: '20'}},
+      anulado: {en: 1765230000000, porNomina: '2058', porNombre: 'MORENO GARCIA VICTOR', motivo: 'pruebas de trabajo'}};
+    viejo.prod.reportes = {'2026-12': {'2026-12-08_FL2_2': rv}};
+    viejo.prod.resumen = {'2026-12': {'2026-12-08_FL2_2': {area: 'FLEXO', maquina: 'FL2', fecha: '2026-12-08', turno: 2, estado: 'cerrado', anulado: true, L: 5000}}};
+    const s1 = await abrir(b, '1237', {fecha: HOY, db: viejo});
+    await s1.click('#nav button:has-text("Reportes")'); await espera(s1, 400);
+    ok(!(await s1.$('#rp-estado option[value="anulado"]')) && !(await s1.$$eval('#rp-lista tr.clic', x => x.length)), 'el supervisor no ve anulados ni la opción');
+    await s1.click('#nav button:has-text("Pendientes")'); await espera(s1, 300);
+    ok(!/anulado/.test(await txt(s1, '#pg-pendientes') || ''), 'Pendientes no muestra el anulado');
+    await s1.click('#nav button:has-text("Captura")'); await espera(s1, 200);
+    await abrirReporte(s1, 'FLEXO', 'FL2', '2026-12-08', 2);
+    ok(/reporte anulado con la versión anterior/.test(await txt(s1, '#cap-reporte') || ''), 'supervisor: el anulado viejo no se abre');
+    await s1.close();
+    const p = await abrir(b, '2058', {fecha: HOY, db: viejo});
+    await p.click('#nav button:has-text("Reportes")'); await espera(p, 800);
+    const a = await arbol(p);
+    ok(!repDe(a, '2026-12-08_FL2_2') && !((a.prod.resumen || {})['2026-12'] || {})['2026-12-08_FL2_2'] && a.prod.anulados['2026-12']['2026-12-08_FL2_2_1765230000000'].anulado.motivo === 'pruebas de trabajo',
+      'al abrir Reportes, el administrador mueve el anulado viejo con su mismo motivo');
+    ok(p.errores.length === 0, 'anulados viejos sin errores ' + p.errores);
     await p.close();
   }
 
