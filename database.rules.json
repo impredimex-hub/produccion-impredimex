@@ -1,0 +1,66 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "prod": {
+      ".read": "auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000",
+      "catalogos": {
+        ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
+      },
+      "etiquetas": {
+        ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
+      },
+      "etiquetasMeta": {
+        ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
+      },
+      "importaciones": {
+        ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN')"
+      },
+      "componentes": {
+        "$maq": {
+          "$id": {
+            ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN') || ((auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'SUPERVISOR') && !data.exists() && newData.child('porNomina').val() === auth.token.nomina)"
+          }
+        }
+      },
+      "reportes": {
+        "$mes": {
+          "$id": {
+            ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN') || ((auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'SUPERVISOR') && ((!data.exists() && newData.child('supervisorNomina').val() === auth.token.nomina && newData.child('origen').val() === 'app' && newData.child('limite').isNumber() && newData.child('limite').val() <= now + 259200000) || (data.exists() && data.child('supervisorNomina').val() === auth.token.nomina && data.child('origen').val() === 'app' && data.child('limite').val() > now && !data.child('anulado').exists() && newData.exists() && newData.child('limite').val() === data.child('limite').val() && newData.child('supervisorNomina').val() === auth.token.nomina && newData.child('origen').val() === 'app' && !newData.child('anulado').exists())))",
+            ".validate": "newData.hasChildren(['area', 'maquina', 'fecha', 'turno', 'estado', 'tramos']) && newData.child('fecha').isString() && newData.child('fecha').val().beginsWith($mes) && $id === newData.child('fecha').val() + '_' + newData.child('maquina').val() + '_' + newData.child('turno').val() && (newData.child('estado').val() === 'borrador' || newData.child('estado').val() === 'cerrado')"
+          }
+        }
+      },
+      "resumen": {
+        "$mes": {
+          "$id": {
+            ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN') || ((auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'SUPERVISOR') && newData.parent().parent().parent().child('reportes/' + $mes + '/' + $id).child('supervisorNomina').val() === auth.token.nomina && newData.parent().parent().parent().child('reportes/' + $mes + '/' + $id).child('origen').val() === 'app' && newData.parent().parent().parent().child('reportes/' + $mes + '/' + $id).child('limite').val() > now && !newData.parent().parent().parent().child('reportes/' + $mes + '/' + $id).child('anulado').exists() && newData.exists() && !newData.child('anulado').exists())"
+          }
+        }
+      },
+      "ops": {
+        "$op": {
+          "t": {
+            "$e": {
+              ".write": "((auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN') || (auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'SUPERVISOR'))"
+            }
+          }
+        }
+      },
+      "noTrabajados": {
+        "$mes": {
+          "$id": {
+            ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN') || ((auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'SUPERVISOR') && ((!data.exists() && newData.child('porNomina').val() === auth.token.nomina && newData.child('limite').val() <= now + 259200000) || (data.exists() && data.child('porNomina').val() === auth.token.nomina && data.child('limite').val() > now && (!newData.exists() || (newData.child('porNomina').val() === auth.token.nomina && newData.child('limite').val() === data.child('limite').val()))) || (data.exists() && !newData.exists() && newData.parent().parent().parent().child('reportes/' + $mes + '/' + $id).child('supervisorNomina').val() === auth.token.nomina)))",
+            ".validate": "newData.hasChildren(['causa', 'fecha', 'maquina', 'turno', 'porNomina', 'limite'])"
+          }
+        }
+      },
+      "acciones": {
+        "$id": {
+          ".write": "(auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'ADMIN') || ((auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - 604800000 && auth.token.rol === 'SUPERVISOR') && newData.exists() && ((!data.exists() && newData.child('creadaPorNomina').val() === auth.token.nomina) || (data.exists() && data.child('creadaPorNomina').val() === auth.token.nomina && newData.child('creadaPorNomina').val() === auth.token.nomina)))",
+          ".validate": "newData.hasChildren(['que', 'estado', 'creadaPorNomina'])"
+        }
+      }
+    }
+  }
+}

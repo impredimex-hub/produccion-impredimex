@@ -8,17 +8,34 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** sin publicar (en construcción la 1.0)
+**Versión vigente:** 1.0.0
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
 ---
+
+## Qué hace
+
+- **Captura** (supervisor): el reporte de cada máquina en su turno, con una o
+  más OP. Paros y merma por concepto; los conceptos clave piden su causa
+  (qué falló, qué material, si la liberación estaba agendada…) y «Otro» no se
+  graba sin descripción. Los indicadores del Excel se calculan al momento.
+- **Por qué no se cumplió**: al cerrar un turno debajo del objetivo, la app
+  propone la causa con los paros del turno y pide la explicación.
+- **Pendientes**: qué turnos faltan por registrar, y marcar los no trabajados
+  con su causa.
+- **Reportes**: consulta por mes, detalle, correcciones con historial y
+  exportación al Excel «Base de datos» con las mismas columnas de siempre.
+- **Acciones**: lo que se va a hacer con una causa, con responsable y fecha.
+- **Catálogos** (administrador): áreas, máquinas y objetivos, conceptos,
+  causas, turnos esperados, etiquetas e importación del histórico.
 
 ## Documentación
 
 | Archivo | Qué contiene |
 |---|---|
 | [`SPECS.md`](./SPECS.md) | Fuente de verdad del comportamiento. Todo cambio empieza aquí |
+| [`HANDOVER.md`](./HANDOVER.md) | Guía técnica: servicios, puesta en marcha, publicación, pruebas, problemas comunes |
 | [`CHANGELOG.md`](./CHANGELOG.md) | Historial de versiones |
 
 ## Quién entra

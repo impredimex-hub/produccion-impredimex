@@ -1,0 +1,85 @@
+// Arnés de pruebas en navegador: sirve la app desde un origen falso, cambia
+// Firebase por pruebas/firebase-falso.js y responde por el worker.
+//   NODE_PATH=$(npm root -g) node pruebas/app.test.js
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const RAIZ = path.join(__dirname, '..');
+const ORIGEN = 'https://prueba.impredimex.local/produccion-impredimex/';
+const reglas = require('../herramientas/reglas.js');
+const { SEMILLA } = (() => {   // la semilla sale del propio index.html
+  const html = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
+  const js = /<script id="js-semilla">([\s\S]*?)<\/script>/.exec(html)[1];
+  const m = {exports: {}}; new Function('module', js)(m); return m.exports;
+})();
+let XLSX_JS = null;
+try{ XLSX_JS = fs.readFileSync(process.env.XLSX_BUNDLE || require.resolve('xlsx-js-style/dist/xlsx.bundle.js'), 'utf8'); }
+catch(e){ try{ XLSX_JS = fs.readFileSync('/home/claude/herr/node_modules/xlsx-js-style/dist/xlsx.bundle.js', 'utf8'); }catch(_){} }
+
+const PADRON = {
+  '2058': {nombreCompleto: 'MORENO GARCIA VICTOR', estatus: 'ACTIVO', puesto: 'GERENTE DE OPERACIONES', apps: ['produccion'], roles: {produccion: 'ADMIN'}},
+  '1237': {nombreCompleto: 'CABRERA MARTINEZ RICARDO', estatus: 'ACTIVO', puesto: 'SUPERVISOR DE PRODUCCIÓN', apps: ['produccion'], roles: {produccion: 'SUPERVISOR'}},
+  '2432': {nombreCompleto: 'LOPEZ RUIZ SAMUEL', estatus: 'ACTIVO', puesto: 'SUPERVISOR DE PRODUCCIÓN', apps: ['produccion'], roles: {produccion: 'SUPERVISOR'}},
+  '900':  {nombreCompleto: 'DIRECCION GENERAL', estatus: 'ACTIVO', puesto: 'DIRECTOR', apps: ['produccion']},
+  '1502': {nombreCompleto: 'ERICK ROMAN SANTIAGO TICANTE', estatus: 'ACTIVO', puesto: 'LAMINADOR', apps: []},
+  '489':  {nombreCompleto: 'ADRIAN GUADALUPE SOSA BAUTISTA', estatus: 'ACTIVO', puesto: 'PRENSISTA', apps: []},
+  '777':  {nombreCompleto: 'SIN ACCESO', estatus: 'ACTIVO', apps: ['manto']},
+  '555':  {nombreCompleto: 'DADO DE BAJA', estatus: 'BAJA', apps: ['produccion']}
+};
+const CLAVES = Object.fromEntries(Object.keys(PADRON).map(n => [n, 'clave' + n]));
+
+function baseConCatalogos(extra){
+  const prod = {catalogos: JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
+    causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado})),
+    etiquetas: {'30120': {n: 'ETQ PEPINO 1 L', c: 'ALEN DEL NORTE', t: 'M', d: 21.9, r: 4}, '29745': {n: 'SQUIRT 1.5 L', c: 'REFRESQUERA', t: 'E'}}};
+  return {prod: Object.assign(prod, extra || {})};
+}
+
+async function abrir(navegador, nomina, opciones){
+  opciones = opciones || {};
+  const ctx = await navegador.newContext({viewport: opciones.viewport || {width: 1366, height: 900}, serviceWorkers: 'block',
+    locale: 'es-MX', timezoneId: 'America/Mexico_City', acceptDownloads: true});
+  const p = await ctx.newPage();
+  p.errores = [];
+  p.on('pageerror', e => p.errores.push(e.message));
+  p.on('console', m => { if(m.type() === 'error' && !/permission_denied|PERMISSION_DENIED|Failed to load resource|^Login:|^Sesión:/.test(m.text())) p.errores.push(m.text()); });
+  const falso = fs.readFileSync(path.join(__dirname, 'simulador-reglas.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, 'firebase-falso.js'), 'utf8');
+  await ctx.route('https://www.gstatic.com/**', r => r.fulfill({contentType: 'application/javascript',
+    body: r.request().url().includes('firebase-app-compat') ? falso : ''}));
+  await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType: 'text/css', body: ''}));
+  await ctx.route('https://cdn.jsdelivr.net/**', r => XLSX_JS ? r.fulfill({contentType: 'application/javascript', body: XLSX_JS}) : r.abort());
+  await ctx.route('https://mantoapp-push.victormorenogarcia05.workers.dev/**', async r => {
+    if(r.request().method() === 'OPTIONS') return r.fulfill({status: 204});
+    const {idToken, app} = JSON.parse(r.request().postData() || '{}');
+    const nom = String(idToken || '').replace('suite.', '');
+    const f = PADRON[nom];
+    if(opciones.workerCaido) return r.fulfill({status: 503, contentType: 'application/json', body: JSON.stringify({error: 'caído'})});
+    if(!f || f.estatus !== 'ACTIVO') return r.fulfill({status: 403, contentType: 'application/json', body: JSON.stringify({error: 'La cuenta está dada de baja'})});
+    if(!f.apps.includes(app)) return r.fulfill({status: 403, contentType: 'application/json', body: JSON.stringify({error: 'Sin acceso a esta aplicación'})});
+    const rol = ['ADMIN','SUPERVISOR','CONSULTA'].includes((f.roles || {}).produccion) ? f.roles.produccion : 'CONSULTA';
+    const claims = {app, nomina: nom, rol, emitida: Math.floor(Date.now() / 1000)};
+    const token = 'x.' + Buffer.from(JSON.stringify({uid: 'n' + nom, claims})).toString('base64') + '.x';
+    r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({token, nomina: nom, rol})});
+  });
+  await ctx.route(ORIGEN + '**', r => {
+    const u = new URL(r.request().url()); let f = u.pathname.replace('/produccion-impredimex/', '') || 'index.html';
+    const ruta = path.join(RAIZ, f);
+    if(!fs.existsSync(ruta)) return r.fulfill({status: 404, body: ''});
+    const tipo = f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'application/javascript' : f.endsWith('.json') ? 'application/json' : 'image/png';
+    r.fulfill({contentType: tipo, body: fs.readFileSync(ruta)});
+  });
+  const datos = {padron: PADRON, claves: CLAVES, reglas, db: opciones.db || baseConCatalogos(), desfase: opciones.desfase || 0};
+  await ctx.addInitScript(([d, nom]) => {
+    window.__FALSO = d;
+    if(nom && !sessionStorage.getItem('falso:iniciado')){ localStorage.setItem('falso:suite', nom); localStorage.setItem('impredimex:sesion', '1'); sessionStorage.setItem('falso:iniciado', '1'); }
+  }, [datos, opciones.sinSesion ? null : nomina]);
+  if(opciones.fecha){ await ctx.addInitScript(t => { const D = Date; const desf = t - D.now();
+    class F extends D { constructor(...a){ super(...(a.length ? a : [D.now() + desf])); } static now(){ return D.now() + desf; } }
+    window.Date = F; }, opciones.fecha); }
+  await p.goto(ORIGEN + 'index.html');
+  if(!opciones.sinSesion && !opciones.noEsperar) await p.waitForSelector('#nav button', {timeout: 10000});
+  return p;
+}
+const espera = (p, ms) => p.waitForTimeout(ms);
+const txt = (p, sel) => p.$eval(sel, e => e.textContent.trim()).catch(() => null);
+const arbol = p => p.evaluate(() => window.__arbol());
+module.exports = { abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, SEMILLA, ORIGEN };

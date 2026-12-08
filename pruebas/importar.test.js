@@ -1,0 +1,92 @@
+// Importación del histórico (SPEC-016), carga de etiquetas y exportación (SPEC-015)
+// con los Excel reales. Rutas por variables de entorno:
+//   EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos} = require('./arnes.js');
+const E25 = process.env.EXCEL_2025, E26 = process.env.EXCEL_2026;
+let fallas = 0, total = 0;
+const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
+const contar = (a, filtro) => { let n = 0; Object.values((a.prod || {}).reportes || {}).forEach(m => Object.values(m).forEach(r => {
+  if(!filtro || filtro(r)) n += Object.keys(r.tramos || {}).length; })); return n; };
+
+(async () => {
+  const b = await chromium.launch();
+  const p = await abrir(b, '2058', {fecha: new Date(2026, 11, 8, 15).getTime(), db: baseConCatalogos()});
+  p.setDefaultTimeout(240000);
+  await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
+
+  // Etiquetas
+  await p.click('text=Etiquetas'); await espera(p, 300);
+  await p.setInputFiles('#et-archivo', E26);
+  let t0 = Date.now();
+  await p.click('#et-cargar');
+  await p.waitForFunction(() => /etiquetas · cargadas/.test((document.getElementById('et-meta') || {}).textContent || ''), null, {timeout: 240000});
+  const a0 = await arbol(p);
+  ok(Math.abs(Object.keys(a0.prod.etiquetas).length - 31643) <= 1, 'etiquetas únicas cargadas: ' + Object.keys(a0.prod.etiquetas).length + ` (${Math.round((Date.now() - t0) / 1000)} s)`);
+  ok(a0.prod.etiquetas['16646'].n === 'PEÑAFIEL FRESA LIGHT 600 ML S/P' && a0.prod.etiquetas['16646'].t === 'E', 'etiqueta con su tipo');
+  console.log('   tamaño del catálogo de etiquetas: ' + Math.round(JSON.stringify(a0.prod.etiquetas).length / 1024) + ' KB');
+
+  // 2025
+  await p.click('text=Importar histórico'); await espera(p, 200);
+  await p.setInputFiles('#im-archivo', E25);
+  t0 = Date.now();
+  await p.click('#im-analizar');
+  await p.waitForSelector('#im-ok', {timeout: 240000});
+  const res = await txt(p, '#im-res');
+  console.log('   ' + res.slice(0, 600).replace(/\s+/g, ' '));
+  ok(/REPORTE IMPRESIÓN 4,6\d\d/.test(res), 'renglones de impresión 2025 reconocidos');
+  await p.click('#im-ok'); await espera(p, 200); await p.click('#cf-si');
+  await p.waitForFunction(() => /Listo\.|Se detuvo/.test((document.getElementById('im-estado') || {}).textContent || ''), null, {timeout: 240000});
+  const est = await txt(p, '#im-estado'); console.log('   ' + est + ` (${Math.round((Date.now() - t0) / 1000)} s)`);
+  let a = await arbol(p);
+  const n25 = contar(a);
+  ok(n25 > 4700 && /Listo/.test(est), 'renglones 2025 en la base: ' + n25);
+  ok(Object.keys(a.prod.resumen).length >= 12, 'resúmenes por mes: ' + Object.keys(a.prod.resumen).join(','));
+  const unRep = Object.values(a.prod.reportes['2025-03'])[0];
+  ok(unRep.origen === 'excel' && unRep.estado === 'cerrado' && /2025|e25/.test(unRep.archivo), 'lo importado queda marcado como Excel');
+  // Comparación con lo que el Excel calculó
+  let iguales = 0, distintos = 0;
+  Object.values(a.prod.reportes).forEach(m => Object.values(m).forEach(r => Object.values(r.tramos).forEach(t => {
+    if(!t.excel || t.excel.prod == null || !t.ind || t.ind.prod == null) return;
+    if(Math.abs(t.excel.prod - t.ind.prod) < 1e-3) iguales++; else distintos++;
+  })));
+  ok(distintos < iguales * 0.02, `productividad igual a la del Excel en ${iguales}, distinta en ${distintos}`);
+
+  // 2026: lo de laminado que repite 2025 se salta
+  await p.setInputFiles('#im-archivo', E26);
+  await p.click('#im-analizar');
+  await p.waitForSelector('#im-ok', {timeout: 240000});
+  console.log('   ' + (await txt(p, '#im-res')).slice(0, 400).replace(/\s+/g, ' '));
+  await p.click('#im-ok'); await espera(p, 200); await p.click('#cf-si');
+  await p.waitForFunction(() => /Listo\.|Se detuvo/.test((document.getElementById('im-estado') || {}).textContent || ''), null, {timeout: 240000});
+  const est2 = await txt(p, '#im-estado'); console.log('   ' + est2);
+  a = await arbol(p);
+  const n26 = contar(a) - n25;
+  ok(/Listo/.test(est2) && n26 > 5200, 'renglones 2026 nuevos: ' + n26);
+  // Repetir el mismo archivo no duplica
+  await p.setInputFiles('#im-archivo', E26);
+  await p.click('#im-analizar'); await p.waitForSelector('#im-ok', {timeout: 240000});
+  await p.click('#im-ok'); await espera(p, 200); await p.click('#cf-si');
+  await p.waitForFunction(() => /Listo\.|Se detuvo/.test((document.getElementById('im-estado') || {}).textContent || ''), null, {timeout: 240000});
+  const est3 = await txt(p, '#im-estado');
+  ok(/^Listo\. 0 renglones importados/.test(est3), 'importar dos veces no duplica: ' + est3.slice(0, 80));
+  const tamano = JSON.stringify(a.prod).length;
+  console.log(`   tamaño de la base con 2025 y 2026: ${Math.round(tamano / 1048576 * 10) / 10} MB (reportes ${Math.round(JSON.stringify(a.prod.reportes).length / 1048576 * 10) / 10}, resumen ${Math.round(JSON.stringify(a.prod.resumen).length / 1048576 * 10) / 10}, ops ${Math.round(JSON.stringify(a.prod.ops).length / 1048576 * 10) / 10})`);
+
+  // Reportes de un mes importado y exportación
+  await p.click('#nav button:has-text("Reportes")'); await espera(p, 300);
+  await p.selectOption('#rp-mes', '2026-03'); await espera(p, 800);
+  const nFilas = await p.$$eval('#rp-lista tr.clic', x => x.length);
+  ok(nFilas > 300, 'marzo 2026 se ve en Reportes: ' + nFilas + ' turnos');
+  await p.click('#rp-lista tr.clic >> nth=0'); await espera(p, 600);
+  ok(/importado del Excel/.test(await txt(p, '#modal-box')), 'detalle de un turno importado');
+  await p.click('#modal-box .btn-2:has-text("Cerrar")');
+  await p.click('text=Exportar a Excel'); await espera(p, 200);
+  await p.selectOption('#ex-desde', '2026-01'); await p.selectOption('#ex-hasta', '2026-11');
+  const [d] = await Promise.all([p.waitForEvent('download', {timeout: 240000}), p.click('#ex-ok')]);
+  await d.saveAs('/tmp/export-2026.xlsx');
+  ok(true, 'exportación de enero a noviembre 2026: ' + d.suggestedFilename());
+  ok(p.errores.length === 0, 'sin errores de JavaScript ' + p.errores.slice(0, 3));
+  await b.close();
+  console.log(`\nimportación: ${total - fallas} de ${total} bien`);
+  process.exit(fallas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

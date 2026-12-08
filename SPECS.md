@@ -6,11 +6,11 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión objetivo:** 1.0
-**Fecha:** 7 de diciembre de 2026
+**Versión vigente:** 1.0.0
+**Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
-**Estado del documento:** aprobado el 7 de diciembre de 2026. Las specs
-están en `propuesta` hasta que se implementen.
+**Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
+1.0.0 implementa todas las specs salvo SPEC-013 (en parte) y SPEC-014.
 
 ---
 
@@ -140,7 +140,7 @@ aplica, para que el histórico importado y lo nuevo sigan siendo comparables.
 
 # SPEC-001 — Acceso a la aplicación
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Actor
 Cualquier persona del padrón con `produccion` en `apps`.
@@ -177,7 +177,7 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 
 # SPEC-002 — Papeles
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Papeles
 
@@ -217,7 +217,7 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 
 # SPEC-003 — Áreas, máquinas y objetivos
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Alcance
 El catálogo de dónde se produce y contra qué se mide.
@@ -267,7 +267,7 @@ La semilla trae los de la tabla del Excel 2026 (Anexo C).
 
 # SPEC-004 — Turnos y horarios
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Turnos
 | Turno | Horario de 8 h | Minutos |
@@ -292,7 +292,7 @@ de lunes a jueves.
 
 # SPEC-005 — Conceptos de paro y de merma
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Alcance
 Los conceptos con que se reparte el tiempo perdido y la merma, y **qué detalle
@@ -335,13 +335,15 @@ El administrador cambia esta tabla desde la app (R1).
 - Los conceptos que no tienen detalle obligatorio (Cambio de trabajo, Cambio
   de bobina, Comedor, Cambio de cinta, Arranque…) se capturan como hoy: solo
   minutos o metros.
+- Entonación pide detalle desde 60 minutos (`minimoDetalle`); los demás,
+  siempre.
 - Un concepto con historia no se borra; se desactiva.
 
 ---
 
 # SPEC-006 — Reporte de turno
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Actor
 `SUPERVISOR` o `ADMIN`.
@@ -408,7 +410,7 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
 
 # SPEC-007 — Captura rápida en teléfono
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Por qué
 La captura es de 20 a 25 reportes al día. Si toma más que el Excel, se deja de
@@ -420,7 +422,12 @@ hacer.
   «Más conceptos». En 2026, ocho conceptos de paro cubren el 80% del tiempo.
 - Campos numéricos con teclado numérico.
 - Un tramo cabe en una pantalla de teléfono sin perder el resumen de
-  indicadores, que queda fijo abajo.
+  indicadores, que queda fijo abajo. Los seis campos de sustrato van plegados
+  («6 campos de sustrato y material») y se abren solos si tienen dato.
+- **«Otro» nunca sale como botón**: está en «Más conceptos», para que se use
+  solo cuando ningún concepto aplica.
+- Al agregar otra OP, la nueva hereda el operador y empieza a la hora en que
+  terminó la anterior.
 - «Copiar del turno anterior» llena operador, OP y etiqueta si la misma OP
   sigue corriendo.
 
@@ -428,7 +435,7 @@ hacer.
 
 # SPEC-008 — Indicadores
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Alcance
 Los mismos cinco indicadores del Excel, por tramo y por turno, con las mismas
@@ -450,7 +457,12 @@ Más **tiempo de cambio** contra el objetivo de la máquina.
   arranque permitido. La app lleva un acumulado por OP (Anexo A, `ops`) que se
   actualiza al grabar cada tramo, para no leer el historial.
 - **El indicador del turno** suma los tramos: cantidad total, minutos totales,
-  paros totales; no promedia porcentajes.
+  paros totales; no promedia porcentajes. La merma del turno es la del turno
+  (menos el arranque descontado en sus tramos) entre lo producido en el turno.
+- **Qué cuenta como «debajo del objetivo»** para pedir explicación (SPEC-009):
+  productividad menor a 100%, velocidad menor a la mínima, disponibilidad
+  menor a la del turno, merma mayor a la aceptada, o algún cambio más largo
+  que el objetivo. Solo los indicadores que el área tiene activos.
 - El tramo de prueba no cuenta.
 - Si el área no usa un indicador (SPEC-003), no se muestra ni se exige
   explicarlo.
@@ -459,7 +471,7 @@ Más **tiempo de cambio** contra el objetivo de la máquina.
 
 # SPEC-009 — Por qué no se cumplió
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Por qué
 Es la razón de ser de la app: que cada turno debajo del objetivo diga por qué,
@@ -498,8 +510,11 @@ El supervisor, al cerrar el turno.
 - **No se cierra un turno debajo del objetivo sin causa principal y
   explicación.** Queda en borrador y aparece en Pendientes.
 - La lista de causas es dato (R1).
-- La causa principal propuesta es la categoría con más tiempo perdido; el
-  supervisor la puede cambiar. Si la cambia, se guardan las dos: la que
+- La causa principal propuesta es la categoría con más tiempo perdido, sin
+  contar «Operación normal» (comedor, limpiezas, cambio de bobina), que
+  ocurre en todos los turnos; si lo único fuera del objetivo es la merma, la
+  de más merma. En la ventana van primero la sugerida y las categorías con
+  tiempo o merma en el turno; las demás, abajo. El supervisor la puede cambiar. Si la cambia, se guardan las dos: la que
   sugirieron los paros y la que eligió.
 - La velocidad baja sin paros que la expliquen se propone como
   «Productividad / velocidad», que el diagnóstico dejó por validar (cansancio,
@@ -509,7 +524,7 @@ El supervisor, al cerrar el turno.
 
 # SPEC-010 — Pendientes y turnos no trabajados
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Por qué
 Hoy un turno que no se trabajó simplemente no aparece. El diagnóstico tuvo que
@@ -544,7 +559,7 @@ programados con registro.
 
 # SPEC-011 — Acciones
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Alcance
 Lo que se va a hacer con una causa que se repite.
@@ -567,7 +582,7 @@ reportes.
 
 # SPEC-012 — Correcciones y trazabilidad
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Reglas de negocio
 - **Plazo del supervisor:** corrige su propio reporte hasta el final del día
@@ -584,7 +599,8 @@ reportes.
 
 # SPEC-013 — Revisión de «Otro» y conceptos nuevos
 
-**Estado:** propuesta
+**Estado:** en parte (v1.0.0): el administrador ya crea conceptos y los
+ordena en Catálogos. Falta la pantalla de revisión de «Otro» (fase 1.1).
 
 ### Por qué
 Las causas nuevas que hay que considerar salen de lo que hoy cae en «Otro».
@@ -607,7 +623,8 @@ Las causas nuevas que hay que considerar salen de lo que hoy cae en «Otro».
 
 # SPEC-014 — Tablero
 
-**Estado:** propuesta
+**Estado:** pendiente (fase 1.1). Mientras tanto, Reportes filtra por mes,
+máquina y «debajo del objetivo», y el Excel exportado trae todo.
 
 ### Alcance
 Lo que se revisa cada semana, por máquina, área y periodo (semana, mes, año,
@@ -632,7 +649,7 @@ o rango):
 
 # SPEC-015 — Exportación a Excel
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Por qué
 Los tableros y el análisis que hoy salen del Excel deben seguir funcionando
@@ -643,9 +660,15 @@ sin doble captura.
   LAMINADORA, REPORTE DEPURADORA y las de acondicionado), **con las mismas
   columnas y en el mismo orden que el Excel 2026**, un renglón por tramo. Los
   conceptos se ponen en su columna; los conceptos nuevos (SPEC-013) van en
-  columnas agregadas al final, antes de los calculados.
-- Columnas nuevas al final: detalle de cada paro y merma, causa principal y
-  explicación del turno, origen (app o Excel), anulado.
+  columnas agregadas **al final**, después de todas las del Excel, para no
+  mover ninguna columna que usen los tableros.
+- Columnas nuevas al final: detalle de paros, detalle de merma, causa
+  principal y explicación del turno, nómina del supervisor, origen (app o
+  Excel) y anulado.
+- Los calculados (velocidad, disponibilidad, productividad, merma,
+  cumplimiento, tiempo de cambio, metros buenos, piezas…) se escriben como
+  valores con las fórmulas del Anexo B. La merma de cada OP usa los tramos de
+  la OP dentro del periodo exportado, como el SUMIFS del Excel.
 - Hojas adicionales: turnos no trabajados, explicaciones de no cumplimiento,
   acciones.
 - Se exporta por rango de fechas, área y máquina.
@@ -654,7 +677,7 @@ sin doble captura.
 
 # SPEC-016 — Importación del histórico
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Actor
 `ADMIN`.
@@ -678,7 +701,14 @@ sin doble captura.
   los indicadores (R6) y guarda aparte los del Excel para comparar. Si
   difieren, se listan.
 - Fechas mal escritas (en 2026 hay una «01/10//2026» y una de 1900) se
-  reportan y no se importan hasta corregirse.
+  reportan y no se importan hasta corregirse. Lo mismo una máquina que no está
+  en el catálogo (en 2026: FL5, FL6, FL7, L1, L3, L4) o un turno que no es 1, 2
+  o 3.
+- Una columna de concepto que el catálogo no reconoce no se pierde: se importa
+  como «Otro» con el nombre de la columna como descripción, y se avisa antes de
+  importar.
+- Se importa en el mes de la fecha escrita. La hoja de laminado del archivo
+  2026 trae tres renglones con fecha de febrero de 2025; se importan ahí.
 - Lo importado lleva `origen: excel` y el nombre del archivo.
 - Un año importado cuenta en el tablero y en la comparación anual, pero no
   genera pendientes ni pide explicaciones.
@@ -689,13 +719,19 @@ sin doble captura.
 | 2025 | 4,670 | 94 | 69 |
 | 2026 (al 1 dic) | 5,266 | 134 | 0 |
 
-Unos 540 bytes por renglón: alrededor de 4 MB por año.
+Medido al importar 2025 y 2026 completos: unos 10 MB por año en la base
+(reportes 6, resúmenes 2, acumulados de OP 0.5). El plan gratuito da 1 GB.
+El tablero y Reportes leen los resúmenes de un mes (unos 150 KB), no los
+reportes.
+
+En las pruebas con esos dos archivos, la productividad que calcula la app
+coincidió con la del Excel en 4,752 de 4,756 renglones de 2025.
 
 ---
 
 # SPEC-017 — Reglas de acceso a los datos
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Esquema
 El mismo de Mantenimiento (su SPEC-061):
@@ -733,7 +769,7 @@ Reglas: auth.token.app == 'produccion', .nomina, .rol
 
 # SPEC-018 — Consumo de datos
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 ### Reglas de negocio
 - Los reportes se guardan **por mes** (`prod/reportes/<AAAA-MM>/…`).
@@ -754,7 +790,7 @@ Reglas: auth.token.app == 'produccion', .nomina, .rol
 
 # SPEC-019 — Encabezado, instalación y aspecto
 
-**Estado:** propuesta
+**Estado:** implementado (v1.0.0)
 
 - Encabezado estándar de la suite (SPEC-035 de RRHH): «IMPREDIMEX /
   PRODUCCIÓN», nombre y puesto desde 760 px, panel de nómina con Ir al portal
@@ -779,13 +815,14 @@ Raíz `prod/` en `impredimex-produccion`.
 | `catalogos/conceptos/<id>` | SPEC-005 |
 | `catalogos/causasNoCumplimiento/<id>` | SPEC-009 |
 | `catalogos/causasNoTrabajado/<id>` | SPEC-010 |
-| `catalogos/componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando |
-| `catalogos/etiquetas/<etiq>` | Número, nombre, cliente, tipo, desarrollo, eje, repeticiones; quién y cuándo la cargó |
+| `componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando con la captura: `nombre`, `porNomina`, `en`. Fuera de `catalogos` para que el supervisor pueda agregar |
+| `etiquetas/<etiq>` | `n` nombre, `c` cliente, `t` tipo (E, M, A), `d` desarrollo, `e` eje, `r` repeticiones, `s` estatus. Fuera de `catalogos`: son unas 31,600 (3.6 MB) y se leen de una en una |
+| `etiquetasMeta` | Total, quién, cuándo y de qué archivo se cargaron |
 | `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, secundarias, explicacion, acciones}`, `historial`, `anulado`, `origen`, `archivo` |
 | Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `indicadores`, `excel` (valores del archivo, si se importó) |
 | `noTrabajados/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Causa, detalle, quién y cuándo |
 | `resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>` | SPEC-018 |
-| `ops/<OP>_<máquina>` | Cantidad total, merma total, arranque usado |
+| `ops/<OP>_<máquina>/t/<reporte>_<tramo>` | Por tramo: `cant`, `merma`, `arrTon` (merma que cuenta para el arranque), `ts`, `fecha` |
 | `acciones/<id>` | SPEC-011 |
 | `importaciones/<id>` | Archivo, año, quién, cuándo, renglones importados, saltados y con error |
 | `respaldo` | Fecha del último respaldo |
@@ -812,9 +849,21 @@ Tomadas de la hoja REPORTE IMPRESIÓN. `M` = minutos del tramo, `L` = metros,
 | Metros buenos | metros − merma total |
 | Piezas | metros buenos × repeticiones de eje / (desarrollo / 100) |
 
-**Diferencias detectadas para decidir** (ver pendientes):
+Comprobado contra los 5,266 renglones de REPORTE IMPRESIÓN 2026: velocidad,
+productividad, merma y tiempo de cambio coinciden salvo en dos o tres
+renglones con datos inusuales.
+
+**Dos fallas del Excel que la app no copia** (decisión del 8 de diciembre de
+2026; si se prefiere copiar el Excel, se cambia aquí y en `Calculo`):
 - En REPORTE LAMINADORA, «Resultado Disponibilidad» busca el **objetivo** en
   lugar de calcular el resultado: el resultado siempre es igual al objetivo.
+  La app calcula la disponibilidad real.
+- El cumplimiento queda **vacío en el Excel cuando la merma es cero**: la
+  fórmula divide entre la merma dentro de un O(), y Excel evalúa las dos
+  partes. Pasa en 1,342 renglones de 2026. La app cuenta la merma como
+  cumplida y calcula el cumplimiento.
+
+**Diferencias que se conservan como en el Excel, para decidir:**
 - «Tiempo de cambio» en laminado usa Falta de operador en lugar de Entonación.
 - El arranque que se descuenta de la merma incluye la merma por **Tonalidad**,
   no solo la de Arranque.
@@ -827,7 +876,12 @@ Tomadas de la hoja REPORTE IMPRESIÓN. `M` = minutos del tramo, `L` = metros,
 
 # Anexo C — Semilla
 
-### Máquinas y objetivos (Excel 2026)
+### Máquinas y objetivos (Excel 2025 y 2026, iguales)
+
+Vigentes desde el 1 de enero de 2024, para que el histórico importado se
+evalúe contra ellos. La disponibilidad objetivo es metros por turno entre lo
+que la máquina haría a su velocidad mínima en los minutos de cada turno (480,
+450 y 510), como en el Excel.
 
 | Máquina | Área | Vel. mín. | Disp. T1 | Disp. T2 | Disp. T3 | Merma E / M / A | Arranque (m) | Cambio (min) |
 |---|---|---|---|---|---|---|---|---|
@@ -882,7 +936,7 @@ Sin semilla: se definen con cada área antes de activarlas.
 
 | Fase | Qué entra | Para cuándo |
 |---|---|---|
-| 1.0 | SPEC-001 a 012, 015, 016, 017, 018, 019 con Flexo, Roto, Laminado y Depurado. Importación 2024–2026 | Arranque en enero 2027 |
+| 1.0 | SPEC-001 a 012, 015, 016, 017, 018, 019 con Flexo, Roto, Laminado y Depurado. Importación 2024–2026 | **Hecha** (v1.0.0, 8 dic 2026). Arranque en enero 2027 |
 | 1.1 | Tablero (SPEC-014), revisión de «Otro» (SPEC-013) | Febrero 2027 |
 | 1.2 | Refilado, Pegado, Revisado y Corte activados con sus catálogos | Conforme cada área los defina |
 | 1.3 | Ligas: OT de Mantenimiento desde la falla mecánica, auditores de calidad por turno desde Control de Procesos, personal programado desde el rol de turnos de RRHH | Por definir |
@@ -891,10 +945,14 @@ Sin semilla: se definen con cada área antes de activarlas.
 
 # Trabajo pendiente de definir
 
-- **Fórmulas con diferencias** (Anexo B): si laminado debe calcular su
-  disponibilidad real, si el tiempo de cambio de laminado lleva Entonación o
-  Falta de operador, y si productividad y velocidad llevan tope en el
-  cumplimiento. Mientras no se decida, se calcula igual que el Excel.
+- **Fórmulas con diferencias** (Anexo B): si el tiempo de cambio de laminado
+  lleva Entonación o Falta de operador, si el arranque descontado debe incluir
+  Tonalidad, y si productividad y velocidad llevan tope en el cumplimiento.
+  Mientras no se decida, se calcula igual que el Excel.
+- **Renglones del Excel 2026 que no se importan** hasta corregirlos: máquinas
+  FL5, FL6, FL7 (23 sep) y L1, L3, L4 (21 a 29 oct), y fechas «01/10//2026» y
+  27/01/1900. Si L1, L3 o L4 son máquinas de verdad, se dan de alta en
+  Catálogos antes de importar.
 - **Depurado:** objetivos (velocidad, disponibilidad, merma) y si se mide en
   metros depurados o recibidos.
 - **Refilado, Pegado, Revisado y Corte:** máquinas, unidad, conceptos y
@@ -905,7 +963,8 @@ Sin semilla: se definen con cada área antes de activarlas.
   se llene con la captura).
 - **Plazo de corrección** del supervisor (propuesto: hasta el final del día
   siguiente).
-- **Archivo 2024:** confirmar que tiene las mismas hojas.
+- **Archivo 2024:** confirmar que tiene las mismas hojas y los mismos
+  objetivos.
 - **Respaldo diario:** en qué cuenta de Google se instala.
 - **Cuenta dueña del proyecto `impredimex-produccion`:** propuesto
   `impredimexys@gmail.com`, la de la suite, para no sumar otro servicio a una

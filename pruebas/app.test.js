@@ -1,0 +1,279 @@
+// Pruebas de la app en navegador, con Firebase simulado y las reglas reales.
+//   NODE_PATH=$(npm root -g) node pruebas/app.test.js
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos} = require('./arnes.js');
+let fallas = 0, total = 0;
+const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
+const HOY = new Date(2026, 11, 8, 15, 0).getTime();          // martes 8 dic 2026, 15:00, turno 2
+const LIM = new Date(2026, 11, 10).getTime();
+
+async function llenarTramo(p, tid, d){
+  const f = async (campo, v) => { const s = `[data-t="${tid}"][data-f="${campo}"]`; await p.fill(s, v); await p.press(s, 'Tab'); };
+  for(const k of ['operadorNomina','inicio','fin','op','etiqueta','cantidad']) if(d[k] != null) await f(k, String(d[k]));
+  for(const [tipo, id, v, det] of (d.conceptos || [])){
+    const yaEsta = await p.$(`#cc-${tid}-${tipo}-${id}`);
+    if(!yaEsta){
+      const boton = await p.$(`[data-c="add"][data-t="${tid}"][data-tipo="${tipo}"][data-id="${id}"]`);
+      if(boton) await boton.click(); else await p.selectOption(`[data-c="addsel"][data-t="${tid}"][data-tipo="${tipo}"]`, id);
+    }
+    await p.fill(`#cc-${tid}-${tipo}-${id} [data-c="val"]`, String(v));
+    for(const [campo, x] of Object.entries(det || {})){
+      const sel = `#cc-${tid}-${tipo}-${id} [data-d="${campo}"]`;
+      const tag = await p.$eval(sel, e => e.tagName).catch(() => null);
+      if(tag === 'SELECT') await p.selectOption(sel, x);
+      else if(tag === 'BUTTON') await p.click(`${sel}[data-v="${x}"]`);
+      else await p.fill(sel, x);
+    }
+  }
+  await espera(p, 150);
+}
+const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
+async function abrirReporte(p, area, maq, fecha, turno){
+  await p.selectOption('#cap-area', area); await p.selectOption('#cap-maq', maq);
+  await p.fill('#cap-fecha', fecha); await p.selectOption('#cap-turno', String(turno));
+  await p.click('#cap-abrir'); await espera(p, 500);
+}
+const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a.prod.reportes[id.slice(0, 7)][id];
+
+(async () => {
+  const b = await chromium.launch();
+
+  // ── 1. Acceso (SPEC-001) ──
+  {
+    const p = await abrir(b, null, {sinSesion: true, fecha: HOY});
+    await espera(p, 300);
+    ok(!(await p.$('#login.hide')), 'sin sesión se ve la pantalla de entrada');
+    await p.fill('#in-nom', '1237'); await p.fill('#in-pwd', 'mala'); await p.click('#btn-entrar'); await espera(p, 300);
+    ok((await txt(p, '#login-err')) === 'Nómina o clave incorrecta.', 'clave equivocada: ' + await txt(p, '#login-err'));
+    await p.fill('#in-nom', '777'); await p.fill('#in-pwd', 'clave777'); await p.click('#btn-entrar'); await espera(p, 500);
+    ok((await txt(p, '#login-err')) === 'Tu cuenta no tiene acceso a Producción.', 'sin produccion en apps: ' + await txt(p, '#login-err'));
+    await p.fill('#in-nom', '555'); await p.fill('#in-pwd', 'clave555'); await p.click('#btn-entrar'); await espera(p, 500);
+    ok((await txt(p, '#login-err')) === 'Esta cuenta está dada de baja.', 'dado de baja: ' + await txt(p, '#login-err'));
+    await p.fill('#in-nom', '900'); await p.fill('#in-pwd', 'clave900'); await p.click('#btn-entrar'); await espera(p, 800);
+    const nav = await p.$$eval('#nav button', x => x.map(e => e.textContent));
+    ok(JSON.stringify(nav) === JSON.stringify(['Pendientes','Reportes','Acciones']), 'sin papel entra como Consulta: ' + nav);
+    ok((await txt(p, '#b-rol')) === 'Consulta', 'papel en el panel');
+    ok(p.errores.length === 0, 'sin errores de JavaScript ' + p.errores);
+    await p.close();
+  }
+  {
+    const p = await abrir(b, '1237', {fecha: HOY, workerCaido: true, noEsperar: true});
+    await espera(p, 800);
+    ok(/No se pudo abrir la base de Producción/.test(await txt(p, '#login-err') || ''), 'worker caído y sin credencial previa: avisa');
+    await p.close();
+  }
+
+  // ── 2. Captura completa (SPEC-006 a 009) ──
+  const sup = await abrir(b, '1237', {fecha: HOY});
+  {
+    const p = sup;
+    ok((await p.inputValue('#cap-fecha')) === '2026-12-08' && (await p.inputValue('#cap-turno')) === '2', 'propone fecha y turno por la hora');
+    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
+    let [t1] = await tramos(p);
+    // Botones: los 8 más usados; «Otro» no es botón
+    const botones = await p.$$eval(`[data-c="add"][data-t="${t1}"][data-tipo="paros"]`, x => x.map(e => e.dataset.id));
+    ok(botones.length === 8 && botones[0] === 'p_reajustes' && !botones.includes('p_otro'), 'ocho conceptos como botón, sin «Otro»: ' + botones.join(','));
+    await llenarTramo(p, t1, {operadorNomina: 489, inicio: '06:00', fin: '10:00', op: 52001, etiqueta: 30120, cantidad: 15000,
+      conceptos: [['paros','p_cambio_trabajo',40], ['paros','p_entonacion',30], ['paros','p_otro',20], ['merma','m_arranque',200], ['merma','m_tonalidad',50]]});
+    ok((await txt(p, '#pn-' + t1)) === 'ADRIAN GUADALUPE SOSA BAUTISTA', 'nombre del operador desde el padrón');
+    ok(/ETQ PEPINO/.test(await txt(p, '#etq-' + t1)) && (await p.inputValue(`[data-t="${t1}"][data-f="tipoEtiqueta"]`)) === 'M', 'etiqueta y tipo desde el catálogo');
+    // Segunda OP
+    await p.click('text=+ Agregar otra OP en este turno'); await espera(p, 200);
+    const t2 = (await tramos(p)).find(x => x !== t1);
+    ok((await p.inputValue(`[data-t="${t2}"][data-f="operadorNomina"]`)) === '489' && (await p.inputValue(`[data-t="${t2}"][data-f="inicio"]`)) === '10:00',
+      'la nueva OP hereda operador y empieza donde terminó la anterior');
+    await llenarTramo(p, t2, {fin: '14:00', op: 52002, etiqueta: 29745, cantidad: 9000,
+      conceptos: [['paros','p_comedor',30], ['paros','p_falla_mecanica',45, {que_fallo: 'Bomba de tinta'}], ['merma','m_registro',120]]});
+    // Borrador automático
+    await espera(p, 4600);
+    let a = await arbol(p);
+    ok(repDe(a, '2026-12-08_FL1_1') && repDe(a, '2026-12-08_FL1_1').estado === 'borrador', 'se guarda solo como borrador');
+    ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].estado === 'borrador', 'resumen del borrador');
+    // Cerrar: falta la descripción de «Otro»
+    await p.click('#b-cerrar'); await espera(p, 300);
+    ok(/Otro: falta «Describe la causa»/.test(await txt(p, '#err-' + t1)), '«Otro» sin descripción no cierra');
+    await p.fill(`#cc-${t1}-paros-p_otro [data-d="descripcion"]`, 'corto');
+    await p.click('#b-cerrar'); await espera(p, 300);
+    ok(/al menos 15 caracteres/.test(await txt(p, '#err-' + t1)), '«Otro» con menos de 15 caracteres no cierra');
+    await p.fill(`#cc-${t1}-paros-p_otro [data-d="descripcion"]`, 'Se esperó al montacargas para bajar la bobina');
+    // Indicadores del turno contra el cálculo propio
+    const calc = await p.evaluate(() => { const c = calcularReporte(REP.data, REP.id); return {tramos: c.porTramo, turno: c.turno, fuera: c.fuera.map(f => f.id)}; });
+    const c1 = calc.tramos[t1];
+    ok(c1.M === 240 && c1.P === 90 && Math.abs(c1.vel - 100) < 1e-9 && Math.abs(c1.disp - 0.625) < 1e-9, 'velocidad y disponibilidad del tramo');
+    ok(c1.cambio === 70, 'tiempo de cambio = cambio de trabajo + entonación (como el Excel): ' + c1.cambio);
+    ok(c1.arrDesc === 160 && Math.abs(c1.mermaPct - (250 - 160) / 15000) < 1e-9, 'arranque + tonalidad, tope 160 m: ' + c1.arrDesc);
+    ok(calc.turno.L === 24000 && calc.turno.M === 480 && calc.turno.P === 165, 'el turno suma los tramos');
+    ok(calc.fuera.includes('disponibilidad') === (calc.turno.disp < 0.5482), 'evaluación contra objetivo');
+    await p.click('#b-cerrar'); await espera(p, 400);
+    ok(!!(await p.$('#nc-exp')), 'debajo del objetivo: pide explicación');
+    const sugerida = await p.$eval('input[name="nc-principal"]:checked', e => e.value).catch(() => null);
+    ok(sugerida === 'mantenimiento', 'sugiere la categoría con más tiempo (falla mecánica 45 > cambio de trabajo 40; comedor no cuenta): ' + sugerida);
+    const primeras = await p.$$eval('#nc-ops > .opcion', x => x.map(e => e.dataset.causa));
+    ok(primeras[0] === 'mantenimiento' && primeras[1] === 'cambios', 'la sugerida va primero y luego las que tienen tiempo: ' + primeras.join(','));
+    await p.click('#nc-ok'); await espera(p, 200);
+    ok(/al menos 20 caracteres/.test(await txt(p, '#nc-err')), 'sin explicación no cierra');
+    await p.check('input[name="nc-principal"][value="cambios"]');
+    await p.check('.nc-sec[value="mantenimiento"]');
+    await p.fill('#nc-exp', 'La bomba de tinta falló y el cambio de la OP 52001 tardó más de lo normal.');
+    await p.check('#nc-acc'); await p.fill('#nc-acc-que', 'Revisar la bomba de tinta de FL1'); await p.fill('#nc-acc-resp', 'Mantenimiento');
+    await p.click('#nc-ok'); await espera(p, 700);
+    a = await arbol(p);
+    const r = repDe(a, '2026-12-08_FL1_1');
+    ok(r.estado === 'cerrado' && r.noCumplimiento.causaPrincipal === 'cambios' && r.noCumplimiento.causaSugerida === 'mantenimiento'
+       && Object.values(r.noCumplimiento.secundarias).join() === 'mantenimiento', 'se guardan la causa elegida y la sugerida');
+    const acc = Object.values(a.prod.acciones || {});
+    ok(acc.length === 1 && acc[0].reportes['2026-12-08_FL1_1'] === '2026-12' && r.noCumplimiento.acciones, 'la acción queda ligada al reporte');
+    ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].causa === 'cambios', 'el resumen lleva la causa');
+    ok(Object.keys(a.prod.ops['52001_FL1'].t).length === 1 && Object.keys(a.prod.ops['52002_FL1'].t).length === 1, 'acumulados por OP');
+    ok(a.prod.componentes.FL1 && Object.values(a.prod.componentes.FL1)[0].nombre === 'Bomba de tinta', '«¿Qué falló?» alimenta los componentes');
+    ok(!(await p.evaluate(() => localStorage.getItem('prod:rep:2026-12-08_FL1_1'))), 'sin copia local después de enviar');
+
+    // Corrección (SPEC-012)
+    ok((await txt(p, '#b-cerrar')) === 'Guardar corrección' && await p.$eval('#b-cerrar', e => e.disabled), 'cerrado: el botón es «Guardar corrección», apagado sin cambios');
+    await p.fill(`[data-t="${t2}"][data-f="cantidad"]`, '9500'); await espera(p, 100);
+    await p.click('#b-cerrar'); await espera(p, 300);
+    ok(!!(await p.$('#pt-txt')), 'la corrección pide motivo');
+    await p.fill('#pt-txt', 'El operador corrigió los metros del contador'); await p.click('#pt-si'); await espera(p, 400);
+    if(await p.$('#nc-exp')){ await p.click('#nc-ok'); await espera(p, 600); }
+    a = await arbol(p);
+    const h = Object.values(repDe(a, '2026-12-08_FL1_1').historial || {});
+    ok(h.length === 1 && h[0].motivo === 'El operador corrigió los metros del contador' && Object.values(h[0].cambios).some(c => /OP 2 · cantidad/.test(c.campo) && c.antes === 9000 && c.despues === 9500),
+      'la corrección queda en el historial: ' + JSON.stringify(h[0] && h[0].cambios));
+    ok(p.errores.length === 0, 'captura sin errores de JavaScript ' + p.errores);
+    await p.setViewportSize({width: 390, height: 844}); await espera(p, 200);
+    await p.screenshot({path: '/tmp/p-telefono.png'});
+    await p.setViewportSize({width: 1366, height: 900});
+  }
+
+  // ── 3. Otro supervisor y plazos (SPEC-012, reglas) ──
+  {
+    const db = baseConCatalogos();
+    const p0 = sup; const a = await arbol(p0);
+    const p = await abrir(b, '2432', {fecha: HOY, db: a});
+    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
+    ok(/solo lectura/.test(await txt(p, '#cap-reporte') || '') && await p.$eval('#barra', e => e.classList.contains('hide')), 'reporte de otro supervisor: solo lectura');
+    await p.close();
+    const tarde = await abrir(b, '1237', {fecha: new Date(2026, 11, 10, 7, 0).getTime(), db: a});
+    await abrirReporte(tarde, 'FLEXO', 'FL1', '2026-12-08', 1);
+    ok(/Ya pasó el plazo/.test(await txt(tarde, '#cap-reporte') || ''), 'pasado el plazo el supervisor ya no corrige');
+    await tarde.close();
+  }
+
+  // ── 4. Pendientes y no trabajados (SPEC-010) ──
+  {
+    const p = sup;
+    await p.click('#nav button:has-text("Pendientes")'); await espera(p, 500);
+    const celda = (m, t) => p.$eval(`.celda[onclick="clicCelda('2026-12-08','${m}',${t})"]`, e => e.className + '|' + e.textContent).catch(() => null);
+    ok(/debajo/.test(await celda('FL1', 1)), 'FL1 turno 1: debajo del objetivo');
+    ok(/espera\|por capturar/.test(await celda('FL2', 2)), 'turno en curso: por capturar');
+    ok(/espera\|por venir/.test(await celda('FL2', 3)), 'turno que no empieza: por venir');
+    ok(/falta/.test(await p.$eval(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`, e => e.className)), 'turno vencido sin registro: rojo');
+    ok(/na/.test(await celda('RT5', 1)), 'RT5 no tiene turnos esperados');
+    await p.click(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`); await espera(p, 200);
+    await p.click('text=No se trabajó'); await espera(p, 200);
+    await p.selectOption('#nt-causa', 'falta_personal'); await espera(p, 100);
+    await p.fill('.nt-det[data-d="persona_cubrir"]', 'Prensista de FL2'); await p.click('#nt-ok'); await espera(p, 500);
+    ok(/nt\|no trabajado/.test(await p.$eval(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`, e => e.className + '|' + e.textContent)), 'se marca no trabajado y la cuadrícula se actualiza');
+    const res = await txt(p, '#pend-resumen');
+    ok(/no trabajados/.test(res), 'resumen de pendientes: ' + res);
+    // Capturar un turno marcado como no trabajado quita la marca
+    await p.click(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`); await espera(p, 200);
+    await p.click('#modal .btn-2:has-text("Cancelar")'); await espera(p, 100);
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
+    await abrirReporte(p, 'FLEXO', 'FL2', '2026-12-07', 1);
+    ok(!!(await p.$('#cf-si')), 'avisa que el turno estaba marcado como no trabajado');
+    await p.click('#cf-si'); await espera(p, 400);
+    const [t] = await tramos(p);
+    await llenarTramo(p, t, {operadorNomina: 489, inicio: '06:00', fin: '14:00', op: 53000, etiqueta: 29745, cantidad: 40000,
+      conceptos: [['paros','p_comedor',30]]});
+    await p.click('#b-guardar'); await espera(p, 600);
+    const a = await arbol(p);
+    ok(!(a.prod.noTrabajados && a.prod.noTrabajados['2026-12'] && a.prod.noTrabajados['2026-12']['2026-12-07_FL2_1']) && repDe(a, '2026-12-07_FL2_1'),
+      'al guardar el reporte se quita la marca de no trabajado');
+    ok(JSON.stringify(await p.evaluate(() => window.__rechazos)) === '[]', 'ninguna escritura rechazada por las reglas');
+  }
+
+  // ── 5. Consulta: solo lectura ──
+  {
+    const a = await arbol(sup);
+    const p = await abrir(b, '900', {fecha: HOY, db: a});
+    await p.click('#nav button:has-text("Reportes")'); await espera(p, 500);
+    const filas = await p.$$eval('#rp-lista tr.clic', x => x.length);
+    ok(filas === 2, 'consulta ve los reportes del mes: ' + filas);
+    await p.click('#rp-lista tr.clic >> nth=0'); await espera(p, 500);
+    ok(/Por qué no se cumplió/.test(await txt(p, '#modal-box') || '') && !(await p.$('#modal-box .btn-red')), 'detalle sin botón de anular');
+    await p.click('#modal-box .btn-2'); await espera(p, 100);
+    await p.click('#nav button:has-text("Acciones")'); await espera(p, 400);
+    ok((await p.$$eval('#ac-lista .card', x => x.length)) === 1 && await p.$eval('#ac-nueva', e => e.classList.contains('hide')), 'consulta ve acciones pero no crea');
+    ok(p.errores.length === 0, 'consulta sin errores ' + p.errores);
+    await p.close();
+  }
+
+  // ── 6. Administrador: catálogos vacíos, semilla, objetivos, anular ──
+  {
+    const p = await abrir(b, '2058', {fecha: HOY, db: {prod: {}}});
+    await espera(p, 400);
+    ok(/carga los catálogos iniciales/.test(await txt(p, '#aviso-base') || ''), 'base vacía: avisa');
+    ok(await p.$eval('#nav button.on', e => e.textContent) === 'Catálogos', 'el admin entra directo a Catálogos');
+    await p.click('text=Cargar catálogos iniciales'); await espera(p, 200); await p.click('#cf-si'); await espera(p, 700);
+    let a = await arbol(p);
+    ok(Object.keys(a.prod.catalogos.conceptos).length === 46 && Object.keys(a.prod.catalogos.maquinas).length === 9, 'semilla cargada');
+    ok(a.prod.catalogos.areas.REFILADO.activa === false, 'Refilado nace inactiva');
+    await p.click('text=Máquinas y objetivos'); await espera(p, 200);
+    await p.click('#cat-cuerpo tr.clic >> nth=0'); await espera(p, 200);
+    await p.fill('#eo-vel', '100'); await p.click('text=Calcular de metros y velocidad'); await p.fill('#eo-desde', '2026-12-09');
+    await p.click('#em-ok'); await espera(p, 600);
+    a = await arbol(p);
+    const o = a.prod.catalogos.maquinas.FL1.objetivos;
+    ok(o['2024-01-01'].velocidadMin === 95 && o['2026-12-09'].velocidadMin === 100 && Math.abs(o['2026-12-09'].disp[1] - 25000 / (100 * 480)) < 1e-6,
+      'cambiar un objetivo crea una versión con fecha de inicio');
+    await p.click('text=Turnos esperados'); await espera(p, 200);
+    await p.click('button[onclick="alternarTurno(\'RT5\',1,1)"]'); await espera(p, 400);
+    a = await arbol(p);
+    ok(JSON.stringify(a.prod.catalogos.maquinas.RT5.esquema[1]) === JSON.stringify([1]) || JSON.stringify(a.prod.catalogos.maquinas.RT5.esquema[1]) === JSON.stringify({0: 1}), 'turnos esperados por máquina');
+    await p.click('text=Conceptos'); await espera(p, 200);
+    await p.click('text=Nuevo concepto'); await espera(p, 200);
+    await p.fill('#ec-nom', 'Espera de montacargas'); await p.check('.ec-area[value="FLEXO"]'); await p.selectOption('#ec-cat', 'operacion');
+    await p.click('#ec-ok'); await espera(p, 500);
+    a = await arbol(p);
+    ok(Object.values(a.prod.catalogos.conceptos).some(c => c.nombre === 'Espera de montacargas' && c.areas.FLEXO), 'concepto nuevo desde la app (SPEC-013)');
+    ok(p.errores.length === 0, 'admin sin errores ' + p.errores);
+    await p.close();
+  }
+  {
+    const a = await arbol(sup);
+    const p = await abrir(b, '2058', {fecha: HOY, db: a});
+    await p.click('#nav button:has-text("Reportes")'); await espera(p, 500);
+    await p.click('#rp-lista tr.clic >> nth=0'); await espera(p, 500);
+    await p.click('#modal-box .btn-red'); await espera(p, 200);
+    await p.fill('#pt-txt', 'Capturado dos veces por error'); await p.click('#pt-si'); await espera(p, 500);
+    const a2 = await arbol(p);
+    ok(repDe(a2, '2026-12-08_FL1_1').anulado.motivo === 'Capturado dos veces por error' && a2.prod.resumen['2026-12']['2026-12-08_FL1_1'].anulado === true, 'admin anula con motivo');
+    ok((await p.$$eval('#rp-lista tr.clic', x => x.length)) === 1, 'el anulado deja de aparecer en la lista');
+    // Exportar
+    await p.click('text=Exportar a Excel'); await espera(p, 200);
+    await p.check('#ex-anul');
+    const [descarga] = await Promise.all([p.waitForEvent('download', {timeout: 15000}), p.click('#ex-ok')]);
+    await descarga.saveAs('/tmp/export-prueba.xlsx');
+    ok(/Base_datos_produccion_2026-12\.xlsx/.test(descarga.suggestedFilename()), 'descarga el Excel: ' + descarga.suggestedFilename());
+    ok(p.errores.length === 0, 'anular y exportar sin errores ' + p.errores);
+    await p.close();
+  }
+
+  // ── 7. Teléfono ──
+  {
+    const a = await arbol(sup);
+    const p = await abrir(b, '1237', {fecha: HOY, db: a, viewport: {width: 390, height: 844}});
+    await abrirReporte(p, 'ROTO', 'RT7', '2026-12-08', 2);
+    const ancho = await p.evaluate(() => document.documentElement.scrollWidth);
+    ok(ancho <= 392, 'en el teléfono no hay desplazamiento lateral: ' + ancho);
+    await p.screenshot({path: '/tmp/p-telefono-nuevo.png'});
+    await p.click('#nav button:has-text("Pendientes")'); await espera(p, 500);
+    await p.screenshot({path: '/tmp/p-pendientes-tel.png', fullPage: true});
+    ok(p.errores.length === 0, 'teléfono sin errores ' + p.errores);
+    await p.close();
+  }
+  await sup.close();
+  await b.close();
+  console.log(`\napp: ${total - fallas} de ${total} bien`);
+  process.exit(fallas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

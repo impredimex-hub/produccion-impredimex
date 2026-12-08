@@ -1,0 +1,198 @@
+# HANDOVER — Producción
+
+Guía técnica para quien mantenga la aplicación.
+
+**Versión de la aplicación:** 1.0.0
+**Última actualización de este documento:** 8 de diciembre de 2026
+**Desarrollo original:** Victor Moreno
+
+---
+
+## Antes de modificar nada
+
+1. Lee este documento completo
+2. Lee [`README.md`](./README.md)
+3. Lee en [`SPECS.md`](./SPECS.md) las reglas transversales R1 a R6, SPEC-006,
+   SPEC-008, SPEC-009 y SPEC-017, y los anexos A y B
+4. Revisa las últimas entradas de [`CHANGELOG.md`](./CHANGELOG.md)
+
+La aplicación es parte de una suite. **Cualquier cambio que toque inicio de
+sesión, permisos o personal afecta también a RRHH, EPP, Ingeniería de
+Procesos, Control de Procesos y Mantenimiento.**
+
+---
+
+## Servicios externos
+
+Ninguna credencial vive en este repositorio.
+
+| Servicio | Qué contiene |
+|---|---|
+| GitHub `impredimex-hub` | Código y hospedaje (GitHub Pages) |
+| Firebase `impredimex-suite` | Inicio de sesión y padrón de personal de toda la suite |
+| Firebase `impredimex-produccion` | Realtime Database con los datos de esta app. Cuenta de Google: `impredimexys@gmail.com` |
+| Cloudflare, worker `mantoapp-push` | Ventanilla de credenciales (`/credencial`). Su código vive en el repositorio de Mantenimiento (`worker/worker.js`) |
+
+---
+
+## Identificadores y direcciones
+
+**GitHub**
+- Repositorio: https://github.com/impredimex-hub/produccion-impredimex
+- Aplicación: https://impredimex-hub.github.io/produccion-impredimex/
+- Rama publicada: `main`, carpeta raíz
+
+**Firebase — datos de esta app**
+- Proyecto: `impredimex-produccion` (plan Spark)
+- Realtime Database: `https://impredimex-produccion-default-rtdb.firebaseio.com`,
+  nodo raíz `prod`
+- Authentication: **sin proveedores habilitados**. La app entra con un custom
+  token que firma el worker. No se habilita el acceso anónimo.
+
+**Firebase — suite**
+- Proyecto: `impredimex-suite`, colección `colaboradores`, clave `roles.produccion`
+
+---
+
+## Cómo entra la gente (SPEC-001, SPEC-017)
+
+```
+Sesión de la suite (la misma del portal)
+   ↓  POST https://mantoapp-push…workers.dev/credencial {idToken, app: 'produccion'}
+Worker: verifica la sesión, lee colaboradores/<nómina>:
+   ACTIVO y con 'produccion' en apps → firma con SA_PRODUCCION
+   claims: app, nomina, rol (ADMIN | SUPERVISOR | CONSULTA; sin papel, CONSULTA), emitida
+   ↓
+signInWithCustomToken en impredimex-produccion
+   ↓
+database.rules.json: auth.token.app, .nomina, .rol, .emitida (vale 7 días)
+```
+
+El acceso y el papel se dan en **RRHH → Directorio → llave → Producción**.
+
+---
+
+## Puesta en marcha (una sola vez)
+
+En este orden; cada paso deja todo funcionando:
+
+1. **Cuenta de servicio.** Firebase → `impredimex-produccion` → Configuración
+   → Cuentas de servicio → **Generar nueva clave privada**. Se descarga un JSON.
+2. **Worker.** Cloudflare → Workers & Pages → `mantoapp-push`:
+   - **Edit code**: pegar el `worker/worker.js` vigente del repositorio de
+     Mantenimiento (desde el 8 dic 2026 acepta `app: 'produccion'`) y Deploy.
+   - **Settings → Variables and Secrets → Add**: tipo *Secret*, nombre
+     `SA_PRODUCCION`, valor: el contenido completo del JSON. Deploy.
+   - Borrar el JSON descargado de la computadora.
+3. **Reglas.** Firebase → Realtime Database → Reglas: pegar
+   `database.rules.json` → revisar en el simulador de la consola → Publicar.
+4. **GitHub Pages.** Repositorio → Settings → Pages → Deploy from a branch,
+   `main`, `/ (root)`.
+5. **Acceso.** En RRHH, darse **Administrador** en Producción.
+6. **Catálogos.** Entrar a la app → Catálogos → **Cargar catálogos iniciales**.
+   Después: Etiquetas (subir el Excel, hoja BASE DE DATOS), Turnos esperados
+   (qué turnos corre cada máquina), e Importar histórico (2024, 2025, 2026).
+7. **Supervisores.** En RRHH, papel **Supervisor** a quienes capturan y
+   **Consulta** a quienes solo revisan.
+
+---
+
+## Estructura del código
+
+Un solo `index.html`, sin compilación, con tres bloques de script:
+
+| Bloque | Qué contiene |
+|---|---|
+| `<script id="js-calculo">` | `Calculo`: las fórmulas del Excel (Anexo B). Funciones puras; las pruebas lo cargan sin navegador |
+| `<script id="js-semilla">` | `SEMILLA` (Anexo C) y `DETALLES` (los campos de detalle que puede pedir un concepto) |
+| `<script id="js-app">` | La app: acceso, captura, pendientes, reportes, acciones, catálogos, Excel |
+
+Los comentarios citan la spec que implementa cada parte (`SPEC-0XX`).
+
+La librería de Excel (`xlsx-js-style`) se carga solo al importar o exportar.
+
+---
+
+## Cómo se publica un cambio
+
+1. Actualizar primero `SPECS.md` (SDD).
+2. Cambiar `index.html`.
+3. Subir la versión en tres lugares iguales: `VERSION` en `index.html`, `CACHE`
+   en `sw.js` (`produccion-vX.Y.Z`) y la entrada nueva de `CHANGELOG.md`.
+4. Correr las pruebas (abajo).
+5. Commit a `main`. GitHub Pages publica en uno o dos minutos.
+
+Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
+`node herramientas/reglas.js > database.rules.json`, correr
+`node pruebas/reglas.test.js` y publicarlas en la consola.
+
+---
+
+## Pruebas
+
+| Archivo | Qué prueba | Cómo |
+|---|---|---|
+| `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
+| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (48 casos por papel) | `node pruebas/reglas.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, anular, exportar, teléfono (66 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/importar.test.js` | Etiquetas, importación de 2025 y 2026 y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
+
+Requieren Node 18+, Playwright con Chromium y `xlsx-js-style` instalados. Los
+Excel reales no se suben al repositorio (traen nombres de personas).
+
+El simulador de reglas cubre lo que estas reglas usan, no todo el lenguaje de
+Firebase. Por eso las reglas se revisan además en el simulador de la consola
+antes de publicarlas.
+
+---
+
+## Datos y consumo
+
+El modelo está en el Anexo A de `SPECS.md`. Lo esencial:
+
+- Reportes por mes: `prod/reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>`.
+- Cada reporte cerrado actualiza en la misma escritura su resumen
+  (`prod/resumen/…`), los acumulados de cada OP (`prod/ops/…`) y, si hubo
+  falla, la lista de componentes de la máquina.
+- La app nunca descarga el historial completo (R5). Pendientes escucha dos
+  días de resúmenes; Reportes lee los resúmenes de un mes; solo Exportar e
+  Importar leen reportes completos, mes por mes.
+- Con 2025 y 2026 importados la base pesa unos 21 MB. El plan gratuito da 1 GB
+  de almacenamiento y 10 GB de descarga al mes.
+
+---
+
+## Problemas comunes
+
+**«No se pudo abrir la base de Producción: Falta el secreto SA_PRODUCCION»** —
+Falta el paso 2 de la puesta en marcha, o se borró el secreto.
+
+**«…El servicio de credenciales respondió 400»** — El worker publicado es
+anterior al 8 dic 2026 y no conoce `app: 'produccion'`. Pegar el
+`worker/worker.js` vigente.
+
+**«Tu cuenta no tiene acceso a Producción»** — Falta darle la app en RRHH.
+
+**Un supervisor no puede corregir un reporte** — Pasó su plazo (fin del día
+siguiente al turno) o lo capturó otro supervisor. Lo corrige un administrador,
+con motivo (SPEC-012).
+
+**Un turno aparece «sin registro» y la máquina no corría ese turno** —
+Ajustar Catálogos → Turnos esperados, o marcarlo como no trabajado con su
+causa.
+
+**La importación avisa renglones con error** — Corregir la fecha, la máquina o
+el turno en el Excel y volver a importar el mismo archivo: lo que ya está se
+salta.
+
+**Después de publicar, un teléfono sigue con la versión anterior** — Cerrar la
+app y abrirla dos veces. Si no, revisar que `CACHE` de `sw.js` haya subido.
+
+---
+
+## Cuentas y traspaso
+
+El proyecto `impredimex-produccion` está en la cuenta de la suite
+(`impredimexys@gmail.com`), no en una personal. El worker vive en la cuenta de
+Cloudflare de Victor Moreno, igual que para Mantenimiento: su traspaso a TI
+está en el plan de traspaso de cuentas de la suite.

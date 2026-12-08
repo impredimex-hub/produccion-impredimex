@@ -1,0 +1,95 @@
+// Pruebas de database.rules.json con el simulador (SPEC-017).   node pruebas/reglas.test.js
+const Sim = require('./simulador-reglas.js');
+const reglas = require('../herramientas/reglas.js');
+const fs = require('fs');
+const publicado = JSON.parse(fs.readFileSync(__dirname + '/../database.rules.json', 'utf8'));
+let fallas = 0, total = 0;
+const ok = (c, m) => { total++; if(!c){ fallas++; console.log('FALLA ' + m); } else if(process.env.V) console.log('OK    ' + m); };
+ok(JSON.stringify(publicado) === JSON.stringify(reglas), 'database.rules.json está al día con herramientas/reglas.js');
+
+const s = new Sim(reglas);
+const AHORA = Date.UTC(2026, 11, 8, 15, 0);
+const tok = (rol, nomina, extra) => ({uid: 'n' + nomina, token: Object.assign({app: 'produccion', nomina, rol, emitida: Math.floor(AHORA / 1000) - 3600}, extra || {})});
+const ADM = tok('ADMIN', '2058'), SUP = tok('SUPERVISOR', '1237'), SUP2 = tok('SUPERVISOR', '2432'), CON = tok('CONSULTA', '900');
+const VIEJA = tok('SUPERVISOR', '1237', {emitida: Math.floor(AHORA / 1000) - 8 * 86400});
+const MANTO = {uid: 'n1237', token: {app: 'manto', nomina: '1237', rol: 'supervisor', emitida: Math.floor(AHORA / 1000)}};
+const LIM = Date.UTC(2026, 11, 10, 6);   // fin del día siguiente (hora de México)
+const rep = (extra) => Object.assign({area: 'FLEXO', maquina: 'FL1', fecha: '2026-12-08', turno: 1, estado: 'borrador', origen: 'app',
+  supervisorNomina: '1237', supervisorNombre: 'X', limite: LIM, tramos: {a: {creado: 1, op: '52001', cantidad: 100}}}, extra || {});
+const R = 'prod/reportes/2026-12/2026-12-08_FL1_1', RS = 'prod/resumen/2026-12/2026-12-08_FL1_1';
+const base = {prod: {catalogos: {maquinas: {FL1: {area: 'FLEXO'}}}}};
+const conRep = (extra) => Sim.utiles.poner(Sim.utiles.copiar(base), Sim.utiles.partes(R), rep(extra));
+const w = (arbol, esc, auth) => s.escribir(arbol, esc, auth, AHORA).ok;
+
+// Lectura
+ok(s.puedeLeer(base, 'prod/catalogos', CON, AHORA), 'consulta lee');
+ok(!s.puedeLeer(base, 'prod/catalogos', null, AHORA), 'sin credencial no lee');
+ok(!s.puedeLeer(base, 'prod/catalogos', MANTO, AHORA), 'la credencial de Mantenimiento no lee Producción');
+ok(!s.puedeLeer(base, 'prod/catalogos', VIEJA, AHORA), 'credencial de más de 7 días no lee');
+ok(!s.puedeLeer(base, '', ADM, AHORA), 'nadie lee la raíz');
+
+// Catálogos
+ok(w(base, {'prod/catalogos/maquinas/FL1/nombre': 'Flexo 1'}, ADM), 'admin cambia catálogos');
+ok(!w(base, {'prod/catalogos/maquinas/FL1/nombre': 'x'}, SUP), 'supervisor no cambia catálogos');
+ok(!w(base, {'prod/etiquetas/30120': {n: 'x'}}, SUP), 'supervisor no carga etiquetas');
+
+// Reporte: crear
+ok(w(base, {[R]: rep(), [RS]: {estado: 'borrador'}}, SUP), 'supervisor crea su reporte con su resumen');
+ok(!w(base, {[R]: rep({supervisorNomina: '2432'})}, SUP), 'supervisor no crea a nombre de otro');
+ok(!w(base, {[R]: rep({origen: 'excel'})}, SUP), 'supervisor no crea un reporte con origen excel');
+ok(!w(base, {[R]: rep({limite: AHORA + 10 * 86400000})}, SUP), 'supervisor no se da más plazo');
+ok(!w(base, {[R]: rep()}, CON), 'consulta no captura');
+ok(!w(base, {[R]: rep()}, VIEJA), 'credencial vencida no captura');
+ok(!w(base, {'prod/reportes/2026-12/2026-12-08_FL2_1': rep()}, SUP), 'la clave debe coincidir con fecha, máquina y turno');
+ok(!w(base, {'prod/reportes/2026-11/2026-12-08_FL1_1': rep()}, SUP), 'el mes de la ruta debe coincidir con la fecha');
+ok(!w(base, {[R]: rep({estado: 'otro'})}, SUP), 'estado inválido');
+ok(!w(base, {[R]: rep({tramos: null})}, SUP), 'reporte sin tramos');
+ok(!w(base, {[RS]: {estado: 'cerrado'}}, SUP), 'resumen sin su reporte');
+
+// Reporte: corregir
+const a1 = conRep();
+ok(w(a1, {[R]: rep({estado: 'cerrado'}), [RS]: {estado: 'cerrado'}}, SUP), 'supervisor corrige su reporte dentro del plazo');
+ok(!w(a1, {[R]: rep({estado: 'cerrado', supervisorNomina: '2432'})}, SUP2), 'otro supervisor no lo corrige');
+ok(!w(a1, {[R]: rep({limite: LIM + 86400000})}, SUP), 'no se cambia el límite');
+ok(!w(a1, {[R]: null}, SUP), 'supervisor no borra su reporte');
+ok(!w(a1, {[R + '/anulado']: {motivo: 'x'}}, SUP), 'supervisor no anula');
+ok(w(a1, {[R + '/anulado']: {motivo: 'x'}, [RS + '/anulado']: true}, ADM), 'admin anula');
+const vencido = conRep({limite: AHORA - 1000});
+ok(!w(vencido, {[R]: rep({limite: AHORA - 1000, estado: 'cerrado'})}, SUP), 'fuera de plazo el supervisor no corrige');
+ok(w(vencido, {[R]: rep({limite: AHORA - 1000, estado: 'cerrado'})}, ADM), 'fuera de plazo el admin sí corrige');
+const excel = conRep({origen: 'excel', supervisorNomina: '1237'});
+ok(!w(excel, {[R]: rep({origen: 'excel'})}, SUP), 'supervisor no corrige lo importado');
+ok(!w(base, {[R]: rep({origen: 'excel', supervisorNomina: null})}, SUP), 'supervisor no importa');
+ok(w(base, {[R]: rep({origen: 'excel', supervisorNomina: null})}, ADM), 'admin importa');
+
+// Ops y componentes
+ok(w(base, {'prod/ops/52001_FL1/t/2026-12-08_FL1_1_a': {cant: 1}}, SUP), 'supervisor escribe acumulado de OP');
+ok(!w(base, {'prod/ops/52001_FL1/t/x': {cant: 1}}, CON), 'consulta no escribe acumulado');
+ok(w(base, {'prod/componentes/FL1/rodillo': {nombre: 'Rodillo', porNomina: '1237'}}, SUP), 'supervisor agrega componente');
+const conComp = Sim.utiles.poner(Sim.utiles.copiar(base), ['prod', 'componentes', 'FL1', 'rodillo'], {nombre: 'Rodillo', porNomina: '1237'});
+ok(!w(conComp, {'prod/componentes/FL1/rodillo': {nombre: 'Otro', porNomina: '1237'}}, SUP), 'supervisor no cambia un componente existente');
+
+// No trabajados
+const NT = 'prod/noTrabajados/2026-12/2026-12-08_FL1_1';
+const nt = (extra) => Object.assign({causa: 'falta_personal', fecha: '2026-12-08', maquina: 'FL1', turno: 1, porNomina: '1237', limite: LIM}, extra || {});
+ok(w(base, {[NT]: nt()}, SUP), 'supervisor marca no trabajado');
+ok(!w(base, {[NT]: nt({porNomina: '2432'})}, SUP), 'no a nombre de otro');
+ok(!w(base, {[NT]: nt({causa: null})}, SUP), 'no trabajado sin causa');
+const conNT = Sim.utiles.poner(Sim.utiles.copiar(base), Sim.utiles.partes(NT), nt({porNomina: '2432'}));
+ok(!w(conNT, {[NT]: null}, SUP), 'supervisor no quita la marca de otro');
+ok(w(conNT, {[NT]: null, [R]: rep(), [RS]: {estado: 'borrador'}}, SUP), 'capturar el reporte quita la marca de otro');
+ok(w(conNT, {[NT]: null}, ADM), 'admin quita cualquier marca');
+
+// Acciones
+const AC = 'prod/acciones/-a1';
+ok(w(base, {[AC]: {que: 'Revisar rodillo', estado: 'abierta', creadaPorNomina: '1237'}}, SUP), 'supervisor propone acción');
+ok(!w(base, {[AC]: {que: 'x', estado: 'abierta', creadaPorNomina: '2432'}}, SUP), 'no a nombre de otro');
+const conAC = Sim.utiles.poner(Sim.utiles.copiar(base), Sim.utiles.partes(AC), {que: 'Revisar', estado: 'abierta', creadaPorNomina: '2432'});
+ok(!w(conAC, {[AC + '/estado']: 'cerrada'}, SUP), 'supervisor no cierra acción ajena');
+ok(w(conAC, {[AC + '/estado']: 'cerrada', [AC + '/cierre']: {resultado: 'ok'}}, SUP2), 'quien la propuso la cierra');
+ok(w(conAC, {[AC + '/estado']: 'cerrada'}, ADM), 'admin cierra cualquiera');
+ok(!w(conAC, {[AC]: null}, SUP2), 'supervisor no borra acciones');
+ok(!w(base, {[AC]: {que: 'x', estado: 'abierta', creadaPorNomina: '900'}}, CON), 'consulta no propone acciones');
+
+console.log(`reglas: ${total - fallas} de ${total} bien`);
+process.exit(fallas ? 1 : 0);
