@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.2.2
+**Versión vigente:** 1.3.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -476,7 +476,7 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
 
 # SPEC-007 — Captura rápida en teléfono
 
-**Estado:** implementado (v1.2.1)
+**Estado:** implementado (v1.3.0)
 
 ### Por qué
 La captura es de 20 a 25 reportes al día. Si toma más que el Excel, se deja de
@@ -491,6 +491,16 @@ hacer.
   lugar (`n`) y lo conserva al volver a abrir el reporte. Los importados del
   Excel, que no tienen orden, van en el del catálogo.
 - Campos numéricos con teclado numérico.
+- **Guardar máquina** (antes «Guardar borrador») guarda y **pliega cada OP en
+  una pestaña** con solo máquina, OP y etiqueta; un clic la despliega y
+  «Plegar» la vuelve a cerrar. Al agregar otra OP, las anteriores se pliegan y
+  solo la nueva queda abierta. Un reporte que ya existe abre con sus OP
+  plegadas. Si a una OP le falta algo para cerrar el turno, su pestaña lo dice,
+  y al cerrar el turno se despliega sola. Decisión del 8 de diciembre de 2026
+  (v1.3.0): que no haya tanta información abierta a la vez.
+- Los indicadores se ven **solo en la barra fija de abajo**, la del turno; la
+  tarjeta de la OP ya no los repite. En Reportes, el detalle sí los muestra
+  por OP.
 - Un tramo cabe en una pantalla de teléfono sin perder el resumen de
   indicadores, que queda fijo abajo. Los seis campos de sustrato van plegados
   («6 campos de sustrato y material») y se abren solos si tienen dato.

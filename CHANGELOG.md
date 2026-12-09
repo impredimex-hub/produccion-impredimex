@@ -7,6 +7,20 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.3.0] — 2026-12-08
+
+### Cambiado
+
+- **«Guardar borrador» ahora es «Guardar máquina»** y, al guardar, cada OP se
+  pliega en una pestaña con máquina, OP y etiqueta. Un clic la despliega
+  (SPEC-007). Al agregar otra OP, las anteriores se pliegan; un reporte que ya
+  existe abre plegado; la pestaña avisa si a la OP le falta algo y, al cerrar
+  el turno, se despliega sola.
+- La tarjeta de la OP ya no repite los indicadores: quedan solo en la barra
+  del turno, junto a los botones.
+
+---
+
 ## [1.2.2] — 2026-12-08
 
 ### Corregido

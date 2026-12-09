@@ -27,10 +27,16 @@ async function llenarTramo(p, tid, d){
   await espera(p, 150);
 }
 const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
-async function abrirReporte(p, area, maq, fecha, turno){
+async function abrirReporte(p, area, maq, fecha, turno, op){
   await p.selectOption('#cap-area', area); await p.selectOption('#cap-maq', maq);
   await p.fill('#cap-fecha', fecha); await p.selectOption('#cap-turno', String(turno));
   await p.click('#cap-abrir'); await espera(p, 500);
+  if(!(op && op.plegadas)) await desplegarTodo(p);
+}
+// Un reporte que ya existe abre con sus OP plegadas (SPEC-007); las pruebas
+// que capturan las despliegan.
+async function desplegarTodo(p){
+  for(let i = 0; i < 20; i++){ const x = await p.$('.tramo.plegado'); if(!x) break; await x.click(); await espera(p, 120); }
 }
 const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a.prod.reportes[id.slice(0, 7)][id];
 
@@ -309,6 +315,47 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p2.close();
   }
 
+  // ── 6e. Guardar máquina pliega las OP en pestañas (SPEC-007) ──
+  {
+    const p = await abrir(b, '1237', {fecha: HOY});
+    await abrirReporte(p, 'FLEXO', 'FL3', '2026-12-08', 2);
+    ok(await p.$eval('#b-guardar', e => e.textContent.trim()) === 'Guardar máquina', 'el botón dice «Guardar máquina»');
+    const [t1] = await tramos(p);
+    await llenarTramo(p, t1, {operadorNomina: 20, inicio: '14:00', fin: '17:00', op: 50210, etiqueta: 30210, cantidad: 8000});
+    ok(!(await p.$('.ind-tramo')), 'sin indicadores repetidos en la tarjeta');
+    await p.click('#b-guardar'); await espera(p, 600);
+    let tab = await txt(p, '#tr-' + t1);
+    ok(await p.$('#tr-' + t1 + '.plegado') && /FL3 · OP 50210 · Etiqueta 30210/.test(tab) && !(await p.$(`#tr-${t1} [data-f="cantidad"]`)), 'guardada, la OP queda en una pestaña con máquina, OP y etiqueta: ' + tab);
+    ok(/Máquina guardada/.test(await txt(p, '#toast') || ''), 'avisa «Máquina guardada»');
+    await p.click('#tr-' + t1); await espera(p, 200);
+    ok(await p.inputValue(`[data-t="${t1}"][data-f="cantidad"]`) === '8000', 'un clic la despliega con lo capturado');
+    // Otra OP: la anterior se pliega y la nueva queda abierta
+    await p.click('text=+ Agregar otra OP en este turno'); await espera(p, 300);
+    const ts = await p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '') + (e.classList.contains('plegado') ? ':p' : ':a')));
+    ok(ts.length === 2 && ts[0] === t1 + ':p' && /:a$/.test(ts[1]), 'al agregar otra OP, la anterior se pliega: ' + ts);
+    const t2 = ts[1].split(':')[0];
+    await llenarTramo(p, t2, {operadorNomina: 20, inicio: '17:00', fin: '21:30', op: 50211, etiqueta: 30120});
+    await p.click('#b-guardar'); await espera(p, 600);
+    ok((await p.$$eval('.tramo.plegado', x => x.length)) === 2 && /falta 1 dato/.test(await txt(p, '#tr-' + t2)), 'la pestaña avisa si a la OP le falta algo');
+    // Plegar a mano
+    await p.click('#tr-' + t2); await espera(p, 200);
+    await p.click(`#tr-${t2} [data-c="plegar"]`); await espera(p, 200);
+    ok(!!(await p.$('#tr-' + t2 + '.plegado')), 'también se pliega a mano');
+    // Cerrar con datos faltantes despliega la OP con el problema
+    await p.click('#b-cerrar'); await espera(p, 400);
+    ok(!(await p.$('#tr-' + t2 + '.plegado')) && /Falta la cantidad/.test(await txt(p, '#err-' + t2) || '') && !!(await p.$('#tr-' + t1 + '.plegado')), 'al cerrar, se despliega solo la OP con datos faltantes');
+    await p.fill(`[data-t="${t2}"][data-f="cantidad"]`, '9000'); await p.press(`[data-t="${t2}"][data-f="cantidad"]`, 'Tab');
+    await p.click('#b-guardar'); await espera(p, 600);
+    const guardado = await arbol(p);
+    ok(p.errores.length === 0, 'pestañas sin errores ' + p.errores);
+    await p.close();
+    // Al volver a abrir, sus OP están plegadas
+    const p2 = await abrir(b, '1237', {fecha: HOY, db: guardado});
+    await abrirReporte(p2, 'FLEXO', 'FL3', '2026-12-08', 2, {plegadas: true});
+    ok((await p2.$$eval('.tramo', x => x.filter(e => e.classList.contains('plegado')).length)) === 2, 'un reporte guardado abre con sus OP plegadas');
+    await p2.close();
+  }
+
   // ── 6c. Anulados de la versión anterior (en su lugar con la marca) ──
   {
     const viejo = baseConCatalogos();
@@ -360,7 +407,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.check(`[data-t="${t}"][data-f="prueba"]`); await espera(p, 200);
     const barra = await txt(p, '#barra-ind');
     ok(/Producido 12,000/.test(barra) && /Paros 30/.test(barra) && /solo hubo corrida de prueba/.test(barra), 'turno solo de prueba: muestra metros y paros: ' + barra);
-    ok(/corrida de prueba · no cuenta/.test(await txt(p, '#ind-' + t)) && !(await p.$(`#ind-${t} .ind.bien, #ind-${t} .ind.mal`)), 'el tramo de prueba se ve sin verde ni rojo');
+    ok(!(await p.$('#tr-' + t + ' .ind-tramo')), 'la tarjeta de la OP ya no repite los indicadores; quedan solo en la barra');
     ok(/Corrida de prueba/.test(await p.$eval(`[data-t="${t}"][data-f="prueba"]`, e => e.closest('label').textContent)), 'la casilla dice «Corrida de prueba»');
     await espera(p, 4600);
     const r = (await arbol(p)).prod.resumen['2026-12']['2026-12-08_RT6_2'];
