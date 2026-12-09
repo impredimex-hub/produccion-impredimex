@@ -154,6 +154,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (63 casos por papel) | `node pruebas/reglas.test.js` |
 | `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (144 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
 | `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, cobertura, papeles con las reglas reales, sin librería de gráficas y teléfono (56 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
+| `pruebas/deshacer.test.js` | Deshacer una importación con dos Excel armados en la prueba: solo se borra lo de ese archivo, lo de la app queda idéntico (reportes, resúmenes, acumulados de OP, no trabajados, acciones), se conservan los turnos tocados en la app, revisar y cancelar no borran, se recupera reimportando, cargas viejas sin meses (27 casos) | `NODE_PATH=$(npm root -g) node pruebas/deshacer.test.js` |
 | `pruebas/importar.test.js` | Importación de 2025 y 2026 (con LAM → LAM1) y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
 
 Requieren Node 18+, Playwright con Chromium, `xlsx-js-style` y `chart.js@4.4.7` instalados. Los

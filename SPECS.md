@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.5.0
+**Versión vigente:** 1.5.1
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -888,6 +888,41 @@ sin doble captura.
 - Lo importado lleva `origen: excel` y el nombre del archivo.
 - Un año importado cuenta en el tablero y en la comparación anual, pero no
   genera pendientes ni pide explicaciones.
+
+### Deshacer una importación (v1.5.1)
+Decisión del 9 de diciembre de 2026: si lo cargado se ve raro, el
+administrador lo quita completo, y **lo capturado en la app siempre
+prevalece**.
+
+1. Catálogos → Importar histórico → «Cargas hechas»: cada carga con su
+   archivo, fecha, quién y cuántos renglones. «Deshacer» actúa sobre el
+   **archivo** (todas sus cargas).
+2. Primero revisa, sin borrar nada: cuántos turnos y renglones se borrarían,
+   de qué meses, cuáles se conservan y por qué, y cuántos turnos de la app hay
+   (que no se tocan).
+3. El administrador confirma; se borra mes por mes.
+
+Reglas:
+- Solo se borra un turno con `origen: excel` **y** `archivo` igual al que se
+  deshace. Un turno de la app (`origen` distinto de `excel`, o sin `origen`)
+  nunca se escribe, ni su resumen, ni sus acumulados de OP.
+- De cada turno borrado se quitan su reporte, su resumen y sus acumulados de
+  OP; nada más.
+- Se **conserva** (y se lista) un turno importado de ese archivo que:
+  se corrigió en la app (tiene historial), se explicó en la app (tiene «por
+  qué no se cumplió»), tiene acciones ligadas, está anulado, o mezcla
+  renglones de otro archivo. Si se quiere quitar, se anula desde Reportes.
+- Antes de borrar cada mes se vuelve a leer y a revisar: si algo cambió desde
+  la revisión, ese turno no se borra.
+- Los indicadores ya guardados de los turnos de la app no se recalculan (por
+  ejemplo, la merma acumulada de una OP que también tenía renglones del Excel):
+  se quedan como se capturaron.
+- La carga queda marcada como deshecha en `importaciones` (cuándo, quién,
+  cuántos turnos y renglones, cuántos se conservaron).
+- Se recupera volviendo a importar el mismo archivo.
+- Desde la v1.5.1 cada renglón importado guarda su `archivo` y la carga guarda
+  sus meses, para revisar solo esos meses; las cargas anteriores revisan
+  todos los meses desde enero de 2024.
 
 ### Volumen
 | Año | Impresión | Laminado | Depurado |

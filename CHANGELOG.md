@@ -7,6 +7,20 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.1] — 2026-12-09
+
+### Agregado
+
+- **Deshacer una importación** (SPEC-016): Catálogos → Importar histórico →
+  «Cargas hechas». Quita todo lo importado de un archivo (reporte, resumen y
+  acumulados de OP) y **nunca toca lo capturado en la app**. Primero muestra
+  qué se borraría y qué se conserva; conserva los turnos importados que ya se
+  corrigieron, explicaron o tienen acciones en la app. Se recupera volviendo a
+  importar el archivo.
+- Cada renglón importado guarda su archivo y cada carga sus meses.
+
+---
+
 ## [1.5.0] — 2026-12-09
 
 ### Agregado
