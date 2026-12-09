@@ -7,6 +7,18 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.2.2] — 2026-12-08
+
+### Corregido
+
+- Si un anulado de la versión anterior no se podía mover (reglas sin
+  publicar), Captura abría el turno en blanco y el reporte nuevo lo pisaba.
+  Ahora no lo abre y dice por qué.
+- «Permiso denegado» al anular o al mover anulados ahora explica que faltan
+  publicar las reglas nuevas.
+
+---
+
 ## [1.2.1] — 2026-12-08
 
 ### Cambiado

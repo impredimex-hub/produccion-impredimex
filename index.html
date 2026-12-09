@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.2.1';
+  const VERSION = '1.2.2';
 </script>
 
 <style>
@@ -1457,7 +1457,12 @@ async function abrirReporte(fecha, maq, turno, op){
   let data = snap.val(), existe = !!data;
   // SPEC-012: un anulado de la versión anterior que seguía en su lugar
   if(data && data.anulado){
-    if(sesion.rol === 'ADMIN'){ await moverAnuladosViejos(mes, [id]); data = null; existe = false; }
+    if(sesion.rol === 'ADMIN'){
+      const mv = await moverAnuladosViejos(mes, [id]);
+      // Si no se pudo mover, no se abre en blanco: el nuevo lo pisaría
+      if(mv.error){ $('cap-reporte').innerHTML = `<div class="aviso aviso-red">Este turno tiene un reporte anulado que no se pudo quitar. ${esc(textoError(mv.error))}</div>`; return; }
+      data = null; existe = false;
+    }
     else { $('cap-reporte').innerHTML = '<div class="aviso">Este turno tiene un reporte anulado con la versión anterior de la app. Cuando el administrador abra Reportes de ese mes desaparece y se podrá capturar.</div>'; return; }
   }
   if(!existe){
@@ -2372,7 +2377,9 @@ async function cargarReportesMes(){
     const viejos = Object.entries(RP.lista).filter(([, r]) => r.anulado).map(([id]) => id);
     viejos.forEach(id => delete RP.lista[id]);                 // nunca se muestran
     pintarReportes();
-    if(await moverAnuladosViejos(mes, viejos)) pintarReportes();
+    const mv = await moverAnuladosViejos(mes, viejos);
+    if(mv.movidos) pintarReportes();
+    if(mv.error) toast('No se pudieron quitar los anulados anteriores. ' + textoError(mv.error), true);
   }
   catch(e){ $('rp-lista').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; }
 }
@@ -2478,7 +2485,7 @@ async function anularReporte(id, mes){
     await R('').update(escrituraAnular(id, mes, d, an));
     olvidarReporte(id, d);
     cerrarModal(); toast('Reporte anulado. Ya no aparece y el turno se puede capturar de nuevo.'); pintarReportes();
-  }catch(e){ toast('No se pudo anular: ' + e.message, true); }
+  }catch(e){ toast('No se pudo anular. ' + textoError(e), true); }
 }
 /**
  * Los anulados de la v1.1.1 y anteriores se quedaban en su lugar con la marca
@@ -2486,16 +2493,24 @@ async function anularReporte(id, mes){
  * abrir el turno), los mueve como los de ahora, con su mismo motivo.
  */
 async function moverAnuladosViejos(mes, ids){
-  if(sesion.rol !== 'ADMIN' || !ids.length) return 0;
-  let n = 0;
+  const r = {movidos: 0, error: null};
+  if(sesion.rol !== 'ADMIN' || !ids.length) return r;
   for(const id of ids){
     try{
       const d = (await R(`reportes/${mes}/${id}`).once('value')).val();
-      if(d && d.anulado){ await R('').update(escrituraAnular(id, mes, d, d.anulado)); olvidarReporte(id, d); n++; }
+      if(d && d.anulado){ await R('').update(escrituraAnular(id, mes, d, d.anulado)); olvidarReporte(id, d); r.movidos++; }
       else if(!d){ await R(`resumen/${mes}/${id}`).remove(); delete RP.lista[id]; }
-    }catch(e){ console.warn('Anulado viejo', id, e); }
+    }catch(e){ console.warn('Anulado viejo', id, e); r.error = r.error || e; }
   }
-  return n;
+  return r;
+}
+/** Texto para un error al escribir; el permiso negado casi siempre es que
+ *  faltan publicar las reglas de la versión instalada. */
+function textoError(e){
+  const m = (e && (e.message || e.code)) || String(e);
+  return /permission/i.test(m)
+    ? 'Firebase negó el permiso. Si la app se actualizó hace poco, faltan publicar sus reglas nuevas (database.rules.json del repositorio) en la consola de Firebase de impredimex-produccion.'
+    : m;
 }
 
 /* ═══════════════ ACCIONES (SPEC-011) ═══════════════ */

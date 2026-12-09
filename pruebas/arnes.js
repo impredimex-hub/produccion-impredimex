@@ -94,7 +94,7 @@ async function abrir(navegador, nomina, opciones){
     const tipo = f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'application/javascript' : f.endsWith('.json') ? 'application/json' : 'image/png';
     r.fulfill({contentType: tipo, body: fs.readFileSync(ruta)});
   });
-  const datos = {padron: PADRON, claves: CLAVES, reglas, db: opciones.db || baseConCatalogos(), desfase: opciones.desfase || 0,
+  const datos = {padron: PADRON, claves: CLAVES, reglas: opciones.reglas || reglas, db: opciones.db || baseConCatalogos(), desfase: opciones.desfase || 0,
     manto: opciones.manto || MANTO, reglasManto: REGLAS_MANTO, calidad: opciones.calidad || CALIDAD, reglasCalidad: REGLAS_CALIDAD,
     calidadCae: !!opciones.calidadCaida};
   await ctx.addInitScript(([d, nom]) => {

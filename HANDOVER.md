@@ -151,7 +151,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (63 casos por papel) | `node pruebas/reglas.test.js` |
-| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (115 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (117 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
 | `pruebas/importar.test.js` | Importación de 2025 y 2026 (con LAM → LAM1) y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
 
 Requieren Node 18+, Playwright con Chromium y `xlsx-js-style` instalados. Los
@@ -189,6 +189,11 @@ anterior al 8 dic 2026 y no conoce `app: 'produccion'`. Pegar el
 `worker/worker.js` vigente.
 
 **«Tu cuenta no tiene acceso a Producción»** — Falta darle la app en RRHH.
+
+**«Firebase negó el permiso» al anular** — Faltan publicar las reglas de la
+versión instalada: pegar `database.rules.json` en impredimex-produccion →
+Realtime Database → Reglas → Publicar. Cada versión que cambia reglas lo dice
+en el CHANGELOG.
 
 **«No se pudo leer el catálogo de máquinas de Mantenimiento»** — Si dice
 «respondió 400», el worker publicado es anterior a Mantenimiento 2.20.1: pegar

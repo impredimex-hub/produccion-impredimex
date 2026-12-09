@@ -334,6 +334,21 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(p.errores.length === 0, 'anulados viejos sin errores ' + p.errores);
     await p.close();
   }
+  {
+    // Reglas de la 1.1 (sin anulados/) todavía publicadas: no se pisa nada y se dice qué falta
+    const viejas = JSON.parse(JSON.stringify(require('../herramientas/reglas.js')));
+    delete viejas.rules.prod.anulados;
+    const viejo = baseConCatalogos();
+    viejo.prod.reportes = {'2026-12': {'2026-12-08_FL2_2': {area: 'FLEXO', maquina: 'FL2', fecha: '2026-12-08', turno: 2, estado: 'cerrado', origen: 'app',
+      supervisorNomina: '1237', supervisorNombre: 'X', limite: Date.now() + 86400000, tramos: {a: {op: '50127', cantidad: 5000}},
+      anulado: {en: 1, porNomina: '2058', motivo: 'pruebas de trabajo'}}}};
+    const p = await abrir(b, '2058', {fecha: HOY, db: viejo, reglas: viejas});
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
+    await abrirReporte(p, 'FLEXO', 'FL2', '2026-12-08', 2);
+    ok(/no se pudo quitar.*faltan publicar sus reglas nuevas/.test(await txt(p, '#cap-reporte') || '') && !(await p.$('.tramo')), 'sin las reglas nuevas no abre en blanco encima del anulado');
+    ok(repDe(await arbol(p), '2026-12-08_FL2_2').anulado.motivo === 'pruebas de trabajo', 'el anulado queda intacto');
+    await p.close();
+  }
 
   // ── 6a. Corrida de prueba: se ve en el turno, no cuenta en indicadores (SPEC-006) ──
   {
