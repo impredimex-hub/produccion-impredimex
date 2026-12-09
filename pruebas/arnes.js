@@ -53,7 +53,9 @@ const REGLAS_MANTO = {rules: {manto_db: {maquinas: {'.read':
 const CALIDAD = {cal: {etiquetas: {
   '30120': {Etiq: '30120', Nombre_etiq: 'ETQ PEPINO 1 L', Cliente: 'ALEN DEL NORTE', Tipo: 'M', Med_des: 21.9, Med_eje: 10.5, Repeticiones: 4, Estatus: 'ACTIVA'},
   '29745': {Etiq: '29745', Nombre_etiq: 'SQUIRT 1.5 L', Cliente: 'REFRESQUERA', Tipo: 'e ', Estatus: 'ACTIVA'},
-  '00812': {Etiq: '00812', Nombre_etiq: 'ETIQUETA CORTA', Cliente: 'X', Tipo: 'A', Med_des: '', Estatus: 'ACTIVA'}
+  '00812': {Etiq: '00812', Nombre_etiq: 'ETIQUETA CORTA', Cliente: 'X', Tipo: 'A', Med_des: '', Estatus: 'ACTIVA'},
+  '30210': {Etiq: '30210', Nombre_etiq: 'CABALLITOS CERV DE RAIZ 1.5L', Cliente: 'CABALLITOS', Tipo: 'Envolvente', Estatus: 'ACTIVA'},
+  '30211': {Etiq: '30211', Nombre_etiq: 'SIN TIPO EN GALERIA', Cliente: 'Y', Tipo: 0, Estatus: 'ACTIVA'}
 }}};
 const REGLAS_CALIDAD = {rules: {cal: {'.read': 'auth != null'}}};
 

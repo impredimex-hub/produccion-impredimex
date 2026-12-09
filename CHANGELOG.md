@@ -7,6 +7,24 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.2.1] — 2026-12-08
+
+### Cambiado
+
+- **El tipo de etiqueta se pone solo** a partir del número (SPEC-006), con lo
+  que diga la galería de Calidad: la letra o el nombre («Envolvente» → E). El
+  campo queda fijo y marcado «de la galería». Si la galería no lo dice, se
+  elige a mano y la app avisa qué trae la galería.
+- **Paros y merma se apilan en el orden en que se escogen** (SPEC-007), no en
+  el del catálogo, y lo conservan al volver a abrir el reporte.
+
+### Corregido
+
+- Si la galería decía el tipo con nombre, el campo quedaba en blanco y el
+  objetivo de merma tomaba el de envolvente.
+
+---
+
 ## [1.2.0] — 2026-12-08
 
 ### Cambiado

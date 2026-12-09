@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.2.0
+**Versión vigente:** 1.2.1
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -455,11 +455,20 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
   cerrados. Sustituye al catálogo propio de la 1.0.0 (decisión del 8 de
   diciembre de 2026). Cuando Calidad pase a credencial del worker, cambia la
   forma de entrar, no el resto.
+- **El tipo de etiqueta es automático** (v1.2.1): sale de la galería y el
+  campo queda fijo, marcado «de la galería» (`tipoAuto`). La galería puede
+  decirlo con la letra o con el nombre («Envolvente», «MANGA TERMOENCOGIBLE»,
+  «Autoadherible»); la app lo traduce a E, M o A. Si cambia la etiqueta,
+  cambia el tipo. Al abrir un borrador se vuelve a tomar de la galería; un
+  reporte cerrado conserva el que tenía.
 
 ### Flujos alternativos
 - La etiqueta no está en la galería: se graba con número y nombre escrito, el
   tipo de etiqueta se pide a mano para calcular el objetivo de merma, y la app
   sugiere avisar a Calidad para darla de alta.
+- La galería tiene la etiqueta pero su tipo no es E, M ni A (vacío, «0»): el
+  tipo se pide a mano, la app dice qué trae la galería y sugiere avisar a
+  Calidad para corregirla.
 - La galería no responde (sin red, Calidad caída): lo mismo, con un aviso
   distinto. El reporte se guarda igual.
 
@@ -467,7 +476,7 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
 
 # SPEC-007 — Captura rápida en teléfono
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.2.1)
 
 ### Por qué
 La captura es de 20 a 25 reportes al día. Si toma más que el Excel, se deja de
@@ -477,6 +486,10 @@ hacer.
 - Los conceptos de paro y de merma se muestran como **lista de los usados en
   esa área**, ordenada por frecuencia en la máquina; los raros quedan en
   «Más conceptos». En 2026, ocho conceptos de paro cubren el 80% del tiempo.
+- **Los conceptos escogidos se apilan en el orden en que se escogen**, no en el
+  del catálogo: el último queda abajo, junto a los botones. Cada uno guarda su
+  lugar (`n`) y lo conserva al volver a abrir el reporte. Los importados del
+  Excel, que no tienen orden, van en el del catálogo.
 - Campos numéricos con teclado numérico.
 - Un tramo cabe en una pantalla de teléfono sin perder el resumen de
   indicadores, que queda fijo abajo. Los seis campos de sustrato van plegados

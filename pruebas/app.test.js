@@ -275,6 +275,40 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.close();
   }
 
+  // ── 6d. Tipo de etiqueta automático y conceptos en el orden en que se escogen (SPEC-006, SPEC-007) ──
+  {
+    const p = await abrir(b, '1237', {fecha: HOY});
+    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 2);
+    const [t] = await tramos(p);
+    const sel = `[data-t="${t}"][data-f="tipoEtiqueta"]`;
+    await llenarTramo(p, t, {operadorNomina: 20, inicio: '17:00', fin: '18:00', op: 50210, etiqueta: 30210, cantidad: 10000});
+    ok(await p.inputValue(sel) === 'E' && await p.$eval(sel, e => e.disabled) && /de la galería/.test(await txt(p, '#tr-' + t)), 'tipo «Envolvente» de la galería → E, fijo');
+    await p.fill(`[data-t="${t}"][data-f="etiqueta"]`, '30211'); await p.press(`[data-t="${t}"][data-f="etiqueta"]`, 'Tab'); await espera(p, 400);
+    ok(await p.inputValue(sel) === '' && !(await p.$eval(sel, e => e.disabled)) && /no dice si es envolvente, manga o autoadherible \(dice «0»\)/.test(await txt(p, '#etq-' + t)),
+      'la galería no dice el tipo: se pide a mano y se dice por qué');
+    await p.fill(`[data-t="${t}"][data-f="etiqueta"]`, '30120'); await p.press(`[data-t="${t}"][data-f="etiqueta"]`, 'Tab'); await espera(p, 400);
+    ok(await p.inputValue(sel) === 'M' && await p.$eval(sel, e => e.disabled), 'otra etiqueta cambia el tipo solo');
+    // Paros y merma en el orden en que se escogen, no en el del catálogo
+    const orden = [['paros', 'p_junta', 10], ['paros', 'p_reajustes', 12], ['paros', 'p_cambio_trabajo', 50], ['merma', 'm_rayas', 20], ['merma', 'm_cambio_cinta', 30]];
+    for(const [tipo, id, v] of orden){
+      const boton = await p.$(`[data-c="add"][data-t="${t}"][data-tipo="${tipo}"][data-id="${id}"]`);
+      if(boton) await boton.click(); else await p.selectOption(`[data-c="addsel"][data-t="${t}"][data-tipo="${tipo}"]`, id);
+      await espera(p, 100); await p.fill(`#cc-${t}-${tipo}-${id} [data-c="val"]`, String(v)); await espera(p, 50);
+    }
+    const vistos = async tipo => p.$$eval(`#tr-${t} [id^="cc-${t}-${tipo}-"]`, x => x.map(e => e.id.split('-').slice(3).join('-')));
+    ok((await vistos('paros')).join() === 'p_junta,p_reajustes,p_cambio_trabajo' && (await vistos('merma')).join() === 'm_rayas,m_cambio_cinta', 'se apilan como se escogieron: ' + await vistos('paros'));
+    await espera(p, 4600);
+    const a = await arbol(p), tr = Object.values(repDe(a, '2026-12-08_FL1_2').tramos)[0];
+    ok(tr.tipoEtiqueta === 'M' && tr.tipoAuto === true && tr.paros.p_junta.n === 1 && tr.paros.p_cambio_trabajo.n === 3, 'se guardan el tipo de la galería y el orden');
+    await p.close();
+    const p2 = await abrir(b, '1237', {fecha: HOY, db: a});
+    await abrirReporte(p2, 'FLEXO', 'FL1', '2026-12-08', 2);
+    const [t2] = await tramos(p2);
+    ok((await p2.$$eval(`#tr-${t2} [id^="cc-${t2}-paros-"]`, x => x.map(e => e.id.split('-').slice(3).join('-')))).join() === 'p_junta,p_reajustes,p_cambio_trabajo', 'al volver a abrir conserva el orden');
+    ok(p2.errores.length === 0 && p.errores.length === 0, 'tipo y orden sin errores ' + p.errores + p2.errores);
+    await p2.close();
+  }
+
   // ── 6c. Anulados de la versión anterior (en su lugar con la marca) ──
   {
     const viejo = baseConCatalogos();

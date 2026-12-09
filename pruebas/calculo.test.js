@@ -51,6 +51,11 @@ ok(tr.prueba && tr.prueba.tramos === 1 && tr.prueba.L === 15000 && tr.prueba.P =
 const soloPrueba = Calculo.turno([cs[1]], [lista[1]]);
 ok(soloPrueba.tramos === 0 && soloPrueba.L === 0 && soloPrueba.prueba.L === 15000 && soloPrueba.vel == null && soloPrueba.prod == null && soloPrueba.mermaPct == null, 'turno solo de prueba: no se evalúa, pero conserva sus metros');
 ok(Calculo.turno([cs[0]], [lista[0]]).prueba === null, 'sin prueba, prueba es null');
+const T = Calculo.tipoEtiqueta;
+ok(['E','e ','Envolvente','ENVOLVENTE','E - Envolvente'].every(x => T(x) === 'E'), 'envolvente como venga');
+ok(['M','Manga','MANGA TERMOENCOGIBLE','Termoencogible','Sleeve'].every(x => T(x) === 'M'), 'manga como venga');
+ok(['A','Autoadherible','AUTOADHERIBLE','Adherible','Pressure sensitive'].every(x => T(x) === 'A'), 'autoadherible como venga');
+ok(['', null, 0, '0', 'ETIQUETA', 'X', 'EM'].every(x => T(x) === ''), 'lo que no es tipo no se adivina');
 const fuera = Calculo.incumplidos(tr, SEMILLA.areas.FLEXO.indicadores).map(f => f.id);
 ok(fuera.includes('productividad') === (tr.prod < 1) && fuera.includes('velocidad') === (tr.vel < 95), 'incumplidos según objetivo');
 const cat = Calculo.porCategoria([{paros: {p_comedor: {min: 90}, p_falla_mecanica: {min: 30}}, merma: {}}], con);

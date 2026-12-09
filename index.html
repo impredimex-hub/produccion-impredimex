@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
 </script>
 
 <style>
@@ -612,7 +612,7 @@ const Calculo = (function(){
       r.objDisp = obj.disp ? (num(obj.disp[turno]) || null) : null;
       r.objProd = (r.objVel && r.objDisp && M) ? r.objVel * M * r.objDisp : null;
       r.prod    = r.objProd ? L / r.objProd : null;
-      const tipo = String(t.tipoEtiqueta || '').trim().toUpperCase();
+      const tipo = tipoEtiqueta(t.tipoEtiqueta);
       r.objMerma = obj.merma ? (tipo === 'M' ? num(obj.merma.M) : num(obj.merma[tipo] != null ? obj.merma[tipo] : obj.merma.E)) : null;
       r.objCambio = num(obj.tiempoCambio) || null;
     }
@@ -766,9 +766,25 @@ const Calculo = (function(){
     return mejor;
   }
 
+  /**
+   * Tipo de etiqueta como lo usan los objetivos de merma: E (envolvente),
+   * M (manga) o A (autoadherible). Acepta la letra o el nombre como venga de
+   * la galería de Calidad («Envolvente», «MANGA TERMOENCOGIBLE», «E - …»).
+   * Cualquier otra cosa («0», vacío) es '' : no se sabe.
+   */
+  function tipoEtiqueta(v){
+    const s = String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+    if(!s) return '';
+    if(/ADHER|AUTOAD|PRESSURE/.test(s)) return 'A';
+    if(/MANGA|SLEEVE|TERMOENC|SHRINK/.test(s)) return 'M';
+    if(/ENVOLV|WRAP/.test(s)) return 'E';
+    const m = s.match(/^([EMA])(?![A-Z0-9])/);
+    return m ? m[1] : '';
+  }
+
   return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida,
            arranqueDescontado, tiempoCambio, mermaArranque, sumaParos, sumaMerma,
-           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn };
+           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta };
 })();
 if(typeof module !== 'undefined') module.exports = Calculo;
 </script>
@@ -1370,7 +1386,7 @@ function etiquetaDe(numero){
     const s = await calidadDb.ref('cal/etiquetas/' + clave).once('value');
     const e = s.val(); if(!e) return null;
     const n = x => { const v = Number(x); return isFinite(v) && x !== '' && x != null ? v : undefined; };
-    const o = {clave, n: e.Nombre_etiq || '', c: e.Cliente || '', t: String(e.Tipo || '').trim().toUpperCase(), s: e.Estatus || ''};
+    const o = {clave, n: e.Nombre_etiq || '', c: e.Cliente || '', t: Calculo.tipoEtiqueta(e.Tipo), tTexto: String(e.Tipo == null ? '' : e.Tipo).trim(), s: e.Estatus || ''};
     if(n(e.Med_des) !== undefined) o.d = n(e.Med_des);
     if(n(e.Med_eje) !== undefined) o.e = n(e.Med_eje);
     if(n(e.Repeticiones) !== undefined) o.r = n(e.Repeticiones);
@@ -1470,6 +1486,9 @@ async function abrirReporte(fecha, maq, turno, op){
   await Promise.all(Object.values(REP.data.tramos || {}).map(t => cargarOP(t.op, maq)));
   cargarComponentes(maq);
   pintarReporte();
+  // SPEC-006: en un borrador, el tipo de etiqueta se vuelve a tomar de la galería
+  if(REP.editable && REP.data.estado !== 'cerrado')
+    Object.entries(REP.data.tramos || {}).forEach(([tid, t]) => { if(t.etiqueta && !(t.tipoAuto && /^[EMA]$/.test(t.tipoEtiqueta || ''))) buscarEtiqueta(tid); });
   if(op.scroll !== false) $('cap-reporte').scrollIntoView({behavior:'smooth', block:'start'});
 }
 
@@ -1572,10 +1591,10 @@ function htmlTramo(tid, t, i, area){
       <div><label>Orden de producción</label><input data-c="tramo" ${T} data-f="op" value="${esc(t.op || '')}"></div>
       <div><label>Etiqueta</label><input data-c="tramo" ${T} data-f="etiqueta" value="${esc(t.etiqueta || '')}"></div>
       <div><label>${esc(area.campoProduccion || 'Cantidad')}</label><input inputmode="decimal" data-c="tramo" ${T} data-f="cantidad" value="${t.cantidad ?? ''}"></div>
-      <div><label>Tipo de etiqueta</label><select data-c="tramo" ${T} data-f="tipoEtiqueta">
+      <div><label>Tipo de etiqueta <span class="mini tipo-nota">${t.tipoAuto ? '(de la galería)' : ''}</span></label><select data-c="tramo" ${T} data-f="tipoEtiqueta" ${t.tipoAuto ? 'disabled title="Sale de la galería de etiquetas de Control de Procesos"' : ''}>
         ${['','E','M','A'].map(v => `<option value="${v}" ${String(t.tipoEtiqueta || '') === v ? 'selected' : ''}>${{'':'—',E:'E · Envolvente',M:'M · Manga',A:'A · Autoadherible'}[v]}</option>`).join('')}</select></div>
     </div>
-    <div id="etq-${tid}">${htmlEtiqueta(t)}</div>
+    <div id="etq-${tid}">${htmlEtiqueta(t, tid)}</div>
     ${!extra ? '' : (area.camposExtra || []).length > 2
       ? `<details class="extra" ${Object.keys(t.extra || {}).length ? 'open' : ''}><summary>${esc((area.camposExtra || []).length + ' campos de sustrato y material')}</summary><div class="row c4">${extra}</div></details>`
       : `<div class="row c4">${extra}</div>`}
@@ -1592,9 +1611,11 @@ function htmlTramo(tid, t, i, area){
     <div class="errores" id="err-${tid}"></div>
   </div>`;
 }
-function htmlEtiqueta(t){
+function htmlEtiqueta(t, tid){
   if(!t.etiqueta) return '';
-  if(t.etiquetaNombre) return `<div class="etq-info"><b>${esc(t.etiquetaNombre)}</b>${t.cliente ? ' · ' + esc(t.cliente) : ''}${t.tipoEtiqueta ? ' · tipo ' + esc(t.tipoEtiqueta) : ''}</div>`;
+  const sinTipo = tid && TIPO_GALERIA[tid] != null && !t.tipoAuto;
+  if(t.etiquetaNombre) return `<div class="etq-info"><b>${esc(t.etiquetaNombre)}</b>${t.cliente ? ' · ' + esc(t.cliente) : ''}${t.tipoEtiqueta ? ' · tipo ' + esc(t.tipoEtiqueta) : ''}</div>`
+    + (sinTipo ? `<div class="etq-info no">La galería no dice si es envolvente, manga o autoadherible (dice «${esc(TIPO_GALERIA[tid])}»). Elige el tipo a mano y avisa a Calidad para corregirla.</div>` : '');
   if(t.etiquetaNoEncontrada) return '<div class="etq-info no">No está en la galería de etiquetas de Control de Procesos. Elige el tipo a mano para calcular el objetivo de merma, y avisa a Calidad para darla de alta.</div>';
   if(t.etiquetaSinConsulta) return '<div class="etq-info no">No se pudo consultar la galería de etiquetas de Control de Procesos. Elige el tipo a mano; el reporte se guarda igual.</div>';
   return '';
@@ -1609,9 +1630,11 @@ function htmlBloque(tid, t, tipo, area){
   const resto = libres.filter(x => !botones.includes(x));
   const unidad = tipo === 'paros' ? 'min' : (area.unidad === 'metros' ? 'm' : area.unidad || '');
   const total = Object.values(usados).reduce((s, v) => s + (Number(tipo === 'paros' ? v.min : v.cant) || 0), 0);
-  const filas = lista.filter(([id]) => usados[id]).map(([id, c]) => htmlConcepto(tid, tipo, id, c, usados[id], unidad))
-    .concat(Object.keys(usados).filter(id => !lista.find(x => x[0] === id))
-      .map(id => htmlConcepto(tid, tipo, id, CAT.conceptos[id] || {nombre:id, pide:[]}, usados[id], unidad)));
+  // Apilados en el orden en que se escogieron (`n`); los que no lo tienen
+  // (importados o de antes de la 1.2.1) van primero, en el orden del catálogo.
+  const pos = id => { const i = lista.findIndex(x => x[0] === id); return i < 0 ? 1e6 : i; };
+  const filas = Object.keys(usados).sort((a, b) => (Number(usados[a].n) || 0) - (Number(usados[b].n) || 0) || pos(a) - pos(b))
+    .map(id => htmlConcepto(tid, tipo, id, CAT.conceptos[id] || {nombre:id, pide:[]}, usados[id], unidad));
   return `<div class="bloque">
     <div class="bloque-t">${tipo === 'paros' ? 'Paros (minutos)' : 'Merma (' + esc(area.unidad || 'metros') + ')'}<span class="tot" id="tot-${tipo}-${tid}">${total ? n0(total) + ' ' + unidad : ''}</span></div>
     <div>${filas.join('')}</div>
@@ -1694,7 +1717,9 @@ function alClic(e){
 }
 function agregarConcepto(tid, tipo, id){
   const t = REP.data.tramos[tid]; t[tipo] = t[tipo] || {};
-  if(!t[tipo][id]) t[tipo][id] = tipo === 'paros' ? {min:null} : {cant:null};
+  // `n`: orden en que se escogió; así se apilan en pantalla (SPEC-007)
+  const n = Object.values(t[tipo]).reduce((m, v) => Math.max(m, Number(v.n) || 0), 0) + 1;
+  if(!t[tipo][id]) t[tipo][id] = tipo === 'paros' ? {min:null, n} : {cant:null, n};
   marcarCambio(); repintarTramo(tid);
   const inp = document.querySelector(`#cc-${tid}-${tipo}-${id} [data-c="val"]`); if(inp) inp.focus();
 }
@@ -1734,22 +1759,42 @@ async function buscarOperador(tid){
   el.classList.toggle('no', !p);
   marcarCambio();
 }
-async function buscarEtiqueta(tid){
+/**
+ * SPEC-006: el nombre, el cliente y el tipo de etiqueta salen de la galería de
+ * Calidad. Si la galería dice el tipo, se pone solo y no se puede cambiar
+ * (`tipoAuto`); si no lo dice o no tiene la etiqueta, se elige a mano.
+ */
+const TIPO_GALERIA = {};          // tid → lo que dice la galería cuando no es E, M ni A
+async function buscarEtiqueta(tid, opciones){
   const t = REP.data.tramos[tid];
+  const antes = JSON.stringify(t);
   ['etiquetaNombre','cliente','etiquetaNoEncontrada','etiquetaSinConsulta','desarrollo','repeticiones'].forEach(k => delete t[k]);
+  if(t.tipoAuto){ delete t.tipoAuto; delete t.tipoEtiqueta; }          // el que puso la galería cambia con la etiqueta
+  delete TIPO_GALERIA[tid];
   if(t.etiqueta){
     const e = await etiquetaDe(t.etiqueta);
-    if(!REP.data.tramos[tid]) return;
+    if(!REP || !REP.data.tramos[tid]) return;
     if(e && e.error) t.etiquetaSinConsulta = true;
     else if(e){
       t.etiquetaNombre = e.n || ''; t.cliente = e.c || '';
-      if(e.t) t.tipoEtiqueta = String(e.t).trim().toUpperCase();
+      if(e.t){ t.tipoEtiqueta = e.t; t.tipoAuto = true; }
+      else TIPO_GALERIA[tid] = e.tTexto || '(vacío)';
       if(e.d) t.desarrollo = e.d; if(e.r) t.repeticiones = e.r;
     } else t.etiquetaNoEncontrada = true;
   }
-  $('etq-' + tid).innerHTML = htmlEtiqueta(t);
-  const sel = document.querySelector(`#tr-${tid} [data-f="tipoEtiqueta"]`); if(sel) sel.value = t.tipoEtiqueta || '';
-  marcarCambio(); recalcular();
+  if(t.tipoEtiqueta && !/^[EMA]$/.test(t.tipoEtiqueta)) t.tipoEtiqueta = Calculo.tipoEtiqueta(t.tipoEtiqueta);
+  if(!t.tipoEtiqueta) delete t.tipoEtiqueta;
+  const etq = $('etq-' + tid); if(etq) etq.innerHTML = htmlEtiqueta(t, tid);
+  pintarTipo(tid);
+  if(JSON.stringify(t) !== antes) marcarCambio();
+  if(!(opciones && opciones.sinCalcular)) recalcular();
+}
+function pintarTipo(tid){
+  const t = REP.data.tramos[tid], sel = document.querySelector(`#tr-${tid} [data-f="tipoEtiqueta"]`); if(!sel) return;
+  sel.value = t.tipoEtiqueta || '';
+  sel.disabled = !REP.editable || !!t.tipoAuto;
+  sel.title = t.tipoAuto ? 'Sale de la galería de etiquetas de Control de Procesos' : '';
+  const nota = document.querySelector(`#tr-${tid} .tipo-nota`); if(nota) nota.textContent = t.tipoAuto ? '(de la galería)' : '';
 }
 
 /* ── Indicadores en pantalla ── */
@@ -1931,7 +1976,8 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto'].includes(k) && !p.includes('.det')) return;
+      if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
     else if(o !== undefined && o !== null && o !== '') out[p] = o;
