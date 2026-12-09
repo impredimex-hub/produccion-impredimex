@@ -7,6 +7,26 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.4.0] — 2026-12-08
+
+### Agregado
+
+- **Horario del turno** (SPEC-006): la hora de inicio no puede ser antes ni
+  la de fin después del turno que se captura (el 3 cruza la medianoche). Se
+  avisa al escribir, la hora se marca en rojo y el turno no se cierra.
+- **Resultados imposibles** (SPEC-006): velocidad del doble del objetivo o
+  más y productividad de más de 250% no se capturan; de 150% a 250%, al cerrar
+  se pregunta si es real y queda quién lo confirmó.
+- **Acciones** (SPEC-011): el responsable se captura por nómina y su nombre
+  sale del padrón; se pueden proponer varias acciones a la vez, desde el
+  turno o desde la página de Acciones.
+
+### Cambiado
+
+- Los errores de una OP se ven mientras se captura, no hasta cerrar el turno.
+
+---
+
 ## [1.3.0] — 2026-12-08
 
 ### Cambiado

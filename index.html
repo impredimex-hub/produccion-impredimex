@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
 </script>
 
 <style>
@@ -196,6 +196,9 @@ textarea{min-height:64px;resize:vertical}
 .btn-sm{width:auto;display:inline-block;padding:7px 13px;font-size:12.5px;margin:0}
 .btn-link{background:none;border:none;color:var(--navy);font-weight:600;cursor:pointer;padding:6px 0;font-size:12.5px}
 .btn-quitar{background:none;border:none;color:var(--red);font-weight:600;cursor:pointer;font-size:12px;padding:6px}
+.inp-mal{border-color:var(--red)!important;background:#FFF5F5!important}
+.accion-fila{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}
+.accion-fila:first-child{border-top:0;margin-top:0}
 .acciones-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
 .pill{display:inline-block;padding:2px 8px;border-radius:5px;font-size:10.5px;font-weight:700;white-space:nowrap}
@@ -240,6 +243,7 @@ table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums
 .plegado-abrir{margin-left:auto;font-size:12px;font-weight:600;color:var(--navy)}
 @media (max-width:520px){.plegado-abrir .txt{display:none}.tramo.plegado{flex-wrap:nowrap}.plegado-txt{font-size:13px}}
 .persona-nom{font-size:12px;color:var(--navy-dark);font-weight:600;margin-top:4px;min-height:17px}
+.persona-nom.mal{color:var(--red)}
 .persona-nom.no{color:var(--amber)}
 .etq-info{margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--navy-light);font-size:12px;color:var(--text2);line-height:1.4}
 .etq-info b{color:var(--navy-dark)}
@@ -746,6 +750,27 @@ const Calculo = (function(){
     return mejor;
   }
 
+  /**
+   * SPEC-004: horario de cada turno, en minutos desde las 00:00. El 3 cruza la
+   * medianoche: de 21:30 a 06:00 del día siguiente.
+   */
+  const HORARIO = {1: {ini: 360, fin: 840, txt: '06:00 a 14:00'}, 2: {ini: 840, fin: 1290, txt: '14:00 a 21:30'}, 3: {ini: 1290, fin: 1800, txt: '21:30 a 06:00'}};
+  /**
+   * Si la hora de inicio o de fin de un tramo cae fuera de su turno, dice qué
+   * está mal; si cabe, null. Se mide desde el inicio del turno, así el turno 3
+   * acepta de 21:30 a 06:00.
+   */
+  function fueraDeTurno(turno, inicio, fin){
+    const h = HORARIO[+turno], a = hm(inicio), b = hm(fin);
+    if(!h || a == null || b == null) return null;
+    const dur = h.fin - h.ini, rel = x => ((x - h.ini) % 1440 + 1440) % 1440;
+    const ra = rel(a), rb = rel(b);
+    if(ra > dur) return `La hora de inicio (${inicio}) está fuera del turno ${turno}, que es de ${h.txt}.`;
+    if(rb > dur || (rb === 0 && ra > 0)) return `La hora de fin (${fin}) está fuera del turno ${turno}, que es de ${h.txt}.`;
+    if(rb < ra) return `La hora de fin (${fin}) es anterior a la de inicio (${inicio}).`;
+    return null;
+  }
+
   /** Turno y fecha que se proponen por la hora (SPEC-004, R4). */
   function turnoDeHora(fecha){
     const d = fecha || new Date();
@@ -792,7 +817,7 @@ const Calculo = (function(){
 
   return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida,
            arranqueDescontado, tiempoCambio, mermaArranque, sumaParos, sumaMerma,
-           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta };
+           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO };
 })();
 if(typeof module !== 'undefined') module.exports = Calculo;
 </script>
@@ -1872,6 +1897,8 @@ function recalcular(){
       const e2 = $(`tot-${tipo}-${tid}`); if(e2) e2.textContent = tot ? n0(tot) + ' ' + (tipo === 'paros' ? 'min' : unidad) : '';
     });
   });
+  // SPEC-006: lo imposible se avisa mientras se captura, no hasta cerrar
+  mostrarValidacion(validarReporte(d, calc, !!REP.validarParaCerrar));
   const r = calc.turno;
   $('barra-ind').innerHTML = `<b style="font-size:12px;color:var(--navy-dark)">Turno</b> ` + htmlIndicadores(
       Object.assign({}, r, {cambio: r.cambios.length ? Math.max(...r.cambios) : null}), calc.ind, unidad)
@@ -1889,6 +1916,12 @@ function pintarEstadoGuardado(txt){
 }
 
 /* ── Validación (SPEC-006) ── */
+// Límites de lo creíble (decisión del 8 de diciembre de 2026): la velocidad
+// del doble del objetivo o más y la productividad de más de 250% no se
+// capturan; de 150% a 250% se pregunta si es real.
+const LIMITE = {velocidad: 2, prodMax: 2.5, prodPregunta: 1.5};
+const redondeaProd = x => Math.round(x * 1000) / 1000;
+function prodConfirmada(t, prod){ return !!(t.prodConfirmada && t.prodConfirmada.valor === redondeaProd(prod)); }
 function validarReporte(d, calc, paraCerrar){
   const errores = {}, avisos = {}; let n = 0;
   const add = (tid, m, aviso) => { const o = aviso ? avisos : errores; (o[tid] = o[tid] || []).push(m); if(!aviso) n++; };
@@ -1900,12 +1933,15 @@ function validarReporte(d, calc, paraCerrar){
     if(paraCerrar){
       if(!t.operadorNomina) add(tid, 'Falta la nómina del operador.');
       if(!t.inicio || !t.fin) add(tid, 'Faltan la hora de inicio o de fin.');
-      else if(!M) add(tid, 'El tramo dura 0 minutos.');
+      else if(!M && !Calculo.fueraDeTurno(d.turno, t.inicio, t.fin)) add(tid, 'El tramo dura 0 minutos.');
       if(!t.op) add(tid, 'Falta la orden de producción.');
       if(!t.etiqueta) add(tid, 'Falta la etiqueta.');
       if(t.cantidad == null) add(tid, 'Falta la cantidad producida (puede ser 0).');
       if(t.etiqueta && !t.tipoEtiqueta && (CAT.areas[d.area] || {}).indicadores && CAT.areas[d.area].indicadores.merma) add(tid, 'Elige el tipo de etiqueta para el objetivo de merma.');
     }
+    // SPEC-006: las horas no salen del turno en que se captura
+    const fuera = t.inicio && t.fin ? Calculo.fueraDeTurno(d.turno, t.inicio, t.fin) : null;
+    if(fuera) add(tid, fuera);
     const P = Calculo.sumaParos(t);
     if(M && P > M) add(tid, `Los paros suman ${n0(P)} min y el tramo dura ${M}.`);
     ['paros','merma'].forEach(tipo => Object.entries(t[tipo] || {}).forEach(([cid, v]) => {
@@ -1921,7 +1957,13 @@ function validarReporte(d, calc, paraCerrar){
     }));
     if(t.inicio && t.fin && M){ const a = tsTramo(d, t); rangos.push([tid, a, a + M * 60000]); }
     const c = calc && calc.porTramo[tid];
-    if(c && c.vel && c.objVel && c.vel > 2 * c.objVel) add(tid, `Velocidad de ${n0(c.vel)} por minuto: más del doble del objetivo. ¿Error de captura?`, true);
+    // SPEC-006: resultados imposibles no se capturan; los muy altos se preguntan al cerrar
+    if(!fuera && c && c.vel && c.objVel && c.vel >= LIMITE.velocidad * c.objVel)
+      add(tid, `Velocidad de ${n1(c.vel)} por minuto: el doble o más del objetivo (${n0(c.objVel)}). Es imposible; revisa la cantidad, las horas y los paros.`);
+    if(!fuera && c && c.prod != null && c.prod > LIMITE.prodMax + 1e-9)
+      add(tid, `Productividad de ${pct(c.prod)}: más de ${pct(LIMITE.prodMax, 0)}. Es imposible; revisa la cantidad, las horas y los paros.`);
+    else if(!fuera && c && c.prod != null && c.prod >= LIMITE.prodPregunta - 1e-9 && !prodConfirmada(t, c.prod))
+      add(tid, `Productividad de ${pct(c.prod)}: al cerrar el turno se te preguntará si es real.`, true);
     if(t.cantidad === 0 && !P) add(tid, 'Producción en cero sin paros que lo expliquen.', true);
     if(t.etiquetaNoEncontrada) add(tid, 'La etiqueta no está en la galería de Calidad.', true);
   });
@@ -1930,6 +1972,10 @@ function validarReporte(d, calc, paraCerrar){
   return {n, errores, avisos};
 }
 function mostrarValidacion(v){
+  Object.entries(REP.data.tramos).forEach(([tid, t]) => {
+    const fuera = t.inicio && t.fin && Calculo.fueraDeTurno(REP.data.turno, t.inicio, t.fin);
+    document.querySelectorAll(`#tr-${tid} [data-f="inicio"], #tr-${tid} [data-f="fin"]`).forEach(x => x.classList.toggle('inp-mal', !!fuera));
+  });
   Object.keys(REP.data.tramos).forEach(tid => {
     const el = $('err-' + tid); if(!el) return;
     el.innerHTML = (v.errores[tid] || []).map(m => `<div>${esc(m)}</div>`).join('')
@@ -2022,7 +2068,7 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada'].includes(k) && !p.includes('.det')) return;
       if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
@@ -2111,12 +2157,26 @@ async function cerrarTurno(){
   const v = validarReporte(REP.data, calc, true);
   const conError = Object.keys(v.errores).filter(tid => REP.plegados.has(tid));
   if(conError.length){ conError.forEach(tid => REP.plegados.delete(tid)); pintarReporte(); }
+  REP.validarParaCerrar = true;                 // de aquí en adelante se ve todo lo que falta
   mostrarValidacion(v);
   if(v.n){
     const primero = Object.keys(v.errores)[0];
     toast(v.n === 1 ? 'Falta 1 dato para cerrar el turno.' : `Faltan ${v.n} datos para cerrar el turno.`, true);
     const el = primero && $('tr-' + primero); if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
     return;
+  }
+  // SPEC-006: productividad de 150% a 250%: ¿es real?
+  const altas = tramosOrdenados(REP.data).map(([tid, t], i) => ({tid, t, i, c: calc.porTramo[tid]}))
+    .filter(x => x.c && x.c.prod != null && x.c.prod >= LIMITE.prodPregunta - 1e-9 && x.c.prod <= LIMITE.prodMax + 1e-9 && !prodConfirmada(x.t, x.c.prod));
+  if(altas.length){
+    const unidad = (CAT.areas[REP.data.area] || {}).unidad === 'metros' ? 'm' : (CAT.areas[REP.data.area] || {}).unidad;
+    const si = await confirmar('¿La productividad es real?',
+      `Es muy alta para lo que esta máquina hace normalmente. Revisa la cantidad, las horas y los paros antes de cerrar.<ul style="margin:10px 0 0 18px">${altas.map(x =>
+        `<li><b>OP ${x.i + 1}${x.t.op ? ' · ' + esc(x.t.op) : ''}</b>: ${pct(x.c.prod)} — produjo ${n0(x.t.cantidad)} ${esc(unidad)} y el objetivo para ese tiempo era ${n0(x.c.objProd)} ${esc(unidad)}</li>`).join('')}</ul>`,
+      'Sí, es real');
+    if(!si){ const el = $('tr-' + altas[0].tid); if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
+    altas.forEach(x => { x.t.prodConfirmada = {valor: redondeaProd(x.c.prod), porNomina: sesion.nomina, porNombre: sesion.nombre, en: Date.now()}; });
+    marcarCambio();
   }
   let motivo = null;
   if(correccion){
@@ -2179,17 +2239,14 @@ function modalNoCumplimiento(calc, motivo, correccion){
     <label>Otras causas que también influyeron</label><div>${secs}</div>
     <label for="nc-exp">Qué pasó (al menos 20 caracteres)</label>
     <textarea id="nc-exp" placeholder="Ejemplo: la RT7 paró 95 min por el rodillo de impresión; se levantó la OT 000412 y se corrió más lento el resto del turno.">${esc(previa.explicacion || '')}</textarea>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto" id="nc-acc"> Proponer una acción</label>
-    <div id="nc-acc-campos" class="hide">
-      <label>Qué se hará</label><input id="nc-acc-que">
-      <div class="row"><div><label>Responsable</label><input id="nc-acc-resp" placeholder="Nombre o área"></div>
-      <div><label>Fecha compromiso</label><input type="date" id="nc-acc-fecha"></div></div>
-    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto" id="nc-acc"> Proponer acciones</label>
+    <div id="nc-acc-campos" class="hide"></div>
     <div class="errores" id="nc-err"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Volver al reporte</button>
       <button class="btn" id="nc-ok">${correccion ? 'Guardar corrección' : 'Cerrar turno'}</button></div>`, {ancho:true, fijo:true});
   $('nc-ops').addEventListener('change', () => document.querySelectorAll('#nc-ops .opcion').forEach(o => o.classList.toggle('sel', o.querySelector('input').checked)));
-  $('nc-acc').onchange = () => $('nc-acc-campos').classList.toggle('hide', !$('nc-acc').checked);
+  montarAcciones($('nc-acc-campos'));
+  $('nc-acc').onchange = () => { $('nc-acc-campos').classList.toggle('hide', !$('nc-acc').checked); if($('nc-acc').checked) $('nc-acc-campos').querySelector('.ac-que').focus(); };
   $('nc-ok').onclick = async () => {
     const p = (document.querySelector('input[name="nc-principal"]:checked') || {}).value;
     const exp = $('nc-exp').value.trim();
@@ -2197,7 +2254,8 @@ function modalNoCumplimiento(calc, motivo, correccion){
     if(!p) err.push('Elige la causa principal.');
     if(exp.length < 20) err.push('Explica qué pasó con al menos 20 caracteres.');
     const conAcc = $('nc-acc').checked;
-    if(conAcc && $('nc-acc-que').value.trim().length < 5) err.push('Escribe qué se hará en la acción.');
+    const acc = conAcc ? await leerAcciones($('nc-acc-campos')) : {acciones: [], errores: []};
+    err.push(...acc.errores);
     if(err.length){ $('nc-err').innerHTML = err.map(m => `<div>${esc(m)}</div>`).join(''); return; }
     $('nc-ok').disabled = true;
     const nc = { indicadores: calc.fuera.map(f => ({id: f.id, nombre: f.nombre, valor: f.valor, objetivo: f.objetivo})),
@@ -2205,13 +2263,12 @@ function modalNoCumplimiento(calc, motivo, correccion){
                  secundarias: [...document.querySelectorAll('.nc-sec:checked')].map(x => x.value).filter(x => x !== p),
                  explicacion: exp, en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre,
                  acciones: previa.acciones || null };
-    if(conAcc){
+    for(const a of acc.acciones){
       const aid = R('acciones').push().key;
       try{
-        await R('acciones/' + aid).set({ que: $('nc-acc-que').value.trim(), causa: p, area: d.area, maquina: d.maquina,
-          responsable: $('nc-acc-resp').value.trim() || null, fechaCompromiso: $('nc-acc-fecha').value || null,
+        await R('acciones/' + aid).set(Object.assign({}, a, { causa: p, area: d.area, maquina: d.maquina,
           estado:'abierta', creadaPorNomina: sesion.nomina, creadaPorNombre: sesion.nombre, creadaEn: Date.now(),
-          reportes: {[REP.id]: REP.mes} });
+          reportes: {[REP.id]: REP.mes} }));
         nc.acciones = Object.assign({}, nc.acciones || {}, {[aid]: true});
       }catch(e){ toast('No se pudo crear la acción: ' + e.message, true); }
     }
@@ -2558,6 +2615,62 @@ function textoError(e){
 }
 
 /* ═══════════════ ACCIONES (SPEC-011) ═══════════════ */
+/**
+ * Filas de acciones: qué se hará, nómina del responsable (el nombre sale
+ * solo del padrón) y fecha compromiso. Se pueden poner varias.
+ */
+function htmlFilaAccion(){
+  return `<div class="accion-fila">
+    <div class="row">
+      <div style="flex:3 1 240px"><label>Qué se hará</label><input class="ac-que"></div>
+      <div style="flex:1 1 140px"><label>Nómina del responsable</label><input class="ac-nom" inputmode="numeric" autocomplete="off"><div class="persona-nom ac-nombre"></div></div>
+      <div style="flex:1 1 150px"><label>Fecha compromiso</label><input type="date" class="ac-fecha"></div>
+      <div style="flex:0 0 auto"><label>&nbsp;</label><button type="button" class="btn-quitar ac-quitar">Quitar</button></div>
+    </div></div>`;
+}
+function montarAcciones(cont){
+  cont.innerHTML = `<div class="ac-filas">${htmlFilaAccion()}</div>
+    <button type="button" class="btn btn-2 btn-sm ac-otra" style="margin-top:8px">+ Agregar otra acción</button>`;
+  const filas = cont.querySelector('.ac-filas');
+  const quitarVisibles = () => filas.querySelectorAll('.ac-quitar').forEach(b => b.classList.toggle('hide', filas.children.length < 2));
+  quitarVisibles();
+  cont.querySelector('.ac-otra').onclick = () => { filas.insertAdjacentHTML('beforeend', htmlFilaAccion()); quitarVisibles(); filas.lastElementChild.querySelector('.ac-que').focus(); };
+  cont.addEventListener('click', e => { const b = e.target.closest('.ac-quitar'); if(b){ b.closest('.accion-fila').remove(); quitarVisibles(); } });
+  let espera = null;
+  cont.addEventListener('input', e => {
+    const inp = e.target.closest('.ac-nom'); if(!inp) return;
+    const el = inp.parentNode.querySelector('.ac-nombre'); el.textContent = ''; el.classList.remove('mal');
+    clearTimeout(espera);
+    espera = setTimeout(async () => {
+      const v = inp.value.trim(); if(!v) return;
+      const p = await personaDe(v); if(inp.value.trim() !== v) return;
+      el.textContent = p ? p.nombre + (p.estatus && p.estatus !== 'ACTIVO' ? ' (dado de baja)' : '') : 'Nómina no encontrada en el padrón';
+      el.classList.toggle('mal', !p || (p.estatus && p.estatus !== 'ACTIVO'));
+    }, 250);
+  });
+}
+/** Lee y revisa las filas: {acciones: [...], errores: [...]}. */
+async function leerAcciones(cont){
+  const acciones = [], errores = [];
+  const filas = [...cont.querySelectorAll('.accion-fila')];
+  for(const [i, f] of filas.entries()){
+    const que = f.querySelector('.ac-que').value.trim(), nom = f.querySelector('.ac-nom').value.trim(), fecha = f.querySelector('.ac-fecha').value;
+    if(!que && !nom && !fecha && filas.length > 1) continue;                     // fila vacía
+    const n = filas.length > 1 ? `Acción ${i + 1}: ` : '';
+    if(que.length < 5) errores.push(n + 'escribe qué se hará.');
+    let p = null;
+    if(!nom) errores.push(n + 'falta la nómina del responsable.');
+    else{
+      p = await personaDe(nom);
+      if(!p) errores.push(n + `la nómina ${nom} no está en el padrón.`);
+      else if(p.estatus && p.estatus !== 'ACTIVO') errores.push(n + `${p.nombre} está dado de baja.`);
+    }
+    acciones.push({que, responsableNomina: nom || null, responsable: p ? p.nombre : null, fechaCompromiso: fecha || null});
+  }
+  if(!acciones.length) errores.push('Escribe al menos una acción.');
+  return {acciones, errores};
+}
+const textoResponsable = a => a.responsable ? a.responsable + (a.responsableNomina ? ` (${a.responsableNomina})` : '') : (a.responsableNomina || '');
 let ACC = {}, escuchaAcc = null;
 function prepararAcciones(){
   $('ac-nueva').classList.toggle('hide', sesion.rol === 'CONSULTA');
@@ -2578,7 +2691,7 @@ function pintarAcciones(){
   $('ac-lista').innerHTML = lista.map(([id, a]) => `<div class="card">
     <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
       <div style="flex:1 1 280px"><b style="color:var(--navy-dark)">${esc(a.que)}</b>
-        <div class="mini">${esc(nombreCausa(a.causa))}${a.maquina ? ' · ' + esc(a.maquina) : ''} · responsable: ${esc(a.responsable || '—')}
+        <div class="mini">${esc(nombreCausa(a.causa))}${a.maquina ? ' · ' + esc(a.maquina) : ''} · responsable: ${esc(textoResponsable(a) || '—')}
           · compromiso: ${a.fechaCompromiso ? esc(fechaCorta(a.fechaCompromiso)) : '—'} · propuso ${esc(a.creadaPorNombre || '')}</div>
         ${a.cierre ? `<div class="mini" style="margin-top:4px">Cerrada por ${esc(a.cierre.porNombre || '')}: ${esc(a.cierre.resultado || '')}</div>` : ''}</div>
       <div>${a.estado === 'cerrada' ? '<span class="pill p-green">cerrada</span>' : vencida(a) ? '<span class="pill p-red">vencida</span>' : '<span class="pill p-amber">abierta</span>'}
@@ -2586,23 +2699,24 @@ function pintarAcciones(){
     </div></div>`).join('');
 }
 function nuevaAccion(){
-  abrirModal(`<div class="modal-t">Nueva acción</div>
-    <label>Qué se hará</label><textarea id="na-que" autofocus></textarea>
+  abrirModal(`<div class="modal-t">Nuevas acciones</div>
     <div class="row"><div><label>Causa</label><select id="na-causa">${causasActivas().map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select></div>
       <div><label>Máquina (opcional)</label><select id="na-maq"><option value=""></option>${Object.keys(CAT.maquinas).sort().map(k => `<option>${esc(k)}</option>`).join('')}</select></div></div>
-    <div class="row"><div><label>Responsable</label><input id="na-resp" placeholder="Nombre o área"></div><div><label>Fecha compromiso</label><input type="date" id="na-fecha"></div></div>
+    <div id="na-acciones"></div>
     <div class="errores" id="na-err"></div>
-    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="na-ok">Guardar</button></div>`);
+    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="na-ok">Guardar</button></div>`, {ancho:true});
+  montarAcciones($('na-acciones'));
+  $('na-acciones').querySelector('.ac-que').focus();
   $('na-ok').onclick = async () => {
-    const que = $('na-que').value.trim();
-    if(que.length < 5){ $('na-err').textContent = 'Escribe qué se hará.'; return; }
+    const {acciones, errores} = await leerAcciones($('na-acciones'));
+    if(errores.length){ $('na-err').innerHTML = errores.map(m => `<div>${esc(m)}</div>`).join(''); return; }
     const maq = $('na-maq').value;
+    $('na-ok').disabled = true;
     try{
-      await R('acciones').push({que, causa: $('na-causa').value, maquina: maq || null, area: maq ? CAT.maquinas[maq].area : null,
-        responsable: $('na-resp').value.trim() || null, fechaCompromiso: $('na-fecha').value || null, estado:'abierta',
-        creadaPorNomina: sesion.nomina, creadaPorNombre: sesion.nombre, creadaEn: Date.now()});
-      cerrarModal(); toast('Acción registrada.');
-    }catch(e){ $('na-err').textContent = 'No se pudo guardar: ' + e.message; }
+      for(const a of acciones) await R('acciones').push(Object.assign({}, a, {causa: $('na-causa').value, maquina: maq || null, area: maq ? CAT.maquinas[maq].area : null,
+        estado:'abierta', creadaPorNomina: sesion.nomina, creadaPorNombre: sesion.nombre, creadaEn: Date.now()}));
+      cerrarModal(); toast(acciones.length === 1 ? 'Acción registrada.' : `${acciones.length} acciones registradas.`);
+    }catch(e){ $('na-err').textContent = 'No se pudo guardar: ' + e.message; $('na-ok').disabled = false; }
   };
 }
 async function cerrarAccion(id){
@@ -3264,7 +3378,7 @@ function construirLibro(reps, nts, acc){
     .concat(nts.sort((a, b) => a.fecha < b.fecha ? -1 : 1).map(n => [n.fecha, n.turno, n.maquina, (CAT.noTrabajado[n.causa] || {}).nombre || n.causa, n.cuentaEnContra ? 'sí' : 'no',
       Object.entries(n.det || {}).map(([f, x]) => ((DETALLES[f] || {}).et || f) + ': ' + x).join(' | '), n.comentario || '', n.porNombre || n.porNomina]))), 'TURNOS NO TRABAJADOS');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Estado','Qué se hará','Causa','Máquina','Responsable','Fecha compromiso','Propuso','Creada','Resultado']]
-    .concat(Object.values(acc).map(a => [a.estado, a.que, nombreCausa(a.causa), a.maquina || '', a.responsable || '', a.fechaCompromiso || '', a.creadaPorNombre || '',
+    .concat(Object.values(acc).map(a => [a.estado, a.que, nombreCausa(a.causa), a.maquina || '', textoResponsable(a), a.fechaCompromiso || '', a.creadaPorNombre || '',
       a.creadaEn ? new Date(a.creadaEn).toLocaleDateString('es-MX') : '', a.cierre ? a.cierre.resultado : '']))), 'ACCIONES');
   return wb;
 }

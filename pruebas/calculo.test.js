@@ -51,6 +51,12 @@ ok(tr.prueba && tr.prueba.tramos === 1 && tr.prueba.L === 15000 && tr.prueba.P =
 const soloPrueba = Calculo.turno([cs[1]], [lista[1]]);
 ok(soloPrueba.tramos === 0 && soloPrueba.L === 0 && soloPrueba.prueba.L === 15000 && soloPrueba.vel == null && soloPrueba.prod == null && soloPrueba.mermaPct == null, 'turno solo de prueba: no se evalúa, pero conserva sus metros');
 ok(Calculo.turno([cs[0]], [lista[0]]).prueba === null, 'sin prueba, prueba es null');
+const F = Calculo.fueraDeTurno;
+ok(F(1, '06:00', '14:00') === null && F(2, '14:00', '21:30') === null && F(3, '21:30', '06:00') === null && F(3, '23:00', '02:15') === null && F(3, '00:30', '05:00') === null, 'dentro del turno, también el 3 que cruza la medianoche');
+ok(/fin \(15:00\) está fuera del turno 1, que es de 06:00 a 14:00/.test(F(1, '06:00', '15:00')), 'fin después del turno 1');
+ok(/inicio \(05:30\) está fuera del turno 1/.test(F(1, '05:30', '08:00')), 'inicio antes del turno 1');
+ok(/inicio \(21:00\)/.test(F(3, '21:00', '23:00')) && /fin \(06:30\)/.test(F(3, '22:00', '06:30')) && /fin \(14:30\)/.test(F(2, '14:00', '14:30') || 'x') === false, 'turno 3: antes de 21:30 o después de 06:00 no');
+ok(/anterior a la de inicio/.test(F(2, '18:00', '16:00')) && /fuera del turno 1/.test(F(1, '13:00', '01:00')), 'fin antes que inicio');
 const T = Calculo.tipoEtiqueta;
 ok(['E','e ','Envolvente','ENVOLVENTE','E - Envolvente'].every(x => T(x) === 'E'), 'envolvente como venga');
 ok(['M','Manga','MANGA TERMOENCOGIBLE','Termoencogible','Sleeve'].every(x => T(x) === 'M'), 'manga como venga');

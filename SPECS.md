@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.3.0
+**Versión vigente:** 1.4.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -387,7 +387,7 @@ El administrador cambia esta tabla desde la app (R1).
 
 # SPEC-006 — Reporte de turno
 
-**Estado:** implementado (v1.1.0)
+**Estado:** implementado (v1.4.0)
 
 ### Actor
 `SUPERVISOR` o `ADMIN`.
@@ -433,8 +433,24 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
   - Tramos que se enciman en la misma máquina.
   - Producción en cero sin paros que lo expliquen.
   - Etiqueta que no está en la galería de Calidad (avisa, no impide).
-  - Velocidad fuera de lo posible (más del doble del objetivo), probable error
-    de dedo.
+- **Horario del turno** (v1.4.0): la hora de inicio no puede ser antes ni la
+  de fin después del horario del turno que se captura (1: 06:00 a 14:00;
+  2: 14:00 a 21:30; 3: 21:30 a 06:00 del día siguiente). Se avisa en cuanto se
+  escribe, la hora se marca en rojo y el turno no se cierra. En el Excel 2026,
+  61 de 5,362 renglones (1%) tenían horas fuera de su turno; entre ellos, 5 de
+  06:00 a 18:00 en turno 1. Un turno de 12 horas se captura como dos.
+- **Resultados imposibles** (v1.4.0, decisión del 8 de diciembre de 2026). Se
+  revisan por OP, también en corridas de prueba, y se avisan en cuanto se
+  escriben:
+  - Velocidad del **doble del objetivo o más**: no se captura.
+  - Productividad de **más de 250%**: no se captura.
+  - Productividad **de 150% a 250%**: al cerrar el turno la app pregunta si es
+    real. Si el supervisor confirma, el tramo guarda el valor confirmado, quién
+    y cuándo (`prodConfirmada`); si la cantidad cambia después, vuelve a
+    preguntar.
+  Sustituye al aviso de «más del doble» de la v1.0.0, que no impedía cerrar.
+  La importación del Excel no pasa por estas reglas: el histórico entra como
+  está.
 - **Corrida de prueba**: el tramo marcado como corrida de prueba (hoy
   «PRUEBA = X» en comentarios) se excluye del tiempo de cambio y de los
   indicadores, como hoy. **Sus metros y paros sí se ven**: el turno los suma a
@@ -639,20 +655,24 @@ programados con registro.
 
 # SPEC-011 — Acciones
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.4.0)
 
 ### Alcance
 Lo que se va a hacer con una causa que se repite.
 
 ### Campos
 Qué se hará, causa (categoría y, si aplica, concepto y máquina), responsable
-(persona del padrón o área), fecha compromiso, estado (`abierta`, `cerrada`),
-quién la cerró, cuándo y con qué resultado. Puede ligarse a uno o varios
-reportes.
+(**nómina**; el nombre sale solo del padrón: `responsableNomina` y
+`responsable`), fecha compromiso, estado (`abierta`, `cerrada`), quién la
+cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
 
 ### Reglas de negocio
 - La crea un supervisor o un administrador, desde la explicación de un turno
-  o desde el tablero.
+  («Proponer acciones») o desde la página de Acciones. **Se pueden poner
+  varias a la vez**, cada una con su responsable y su fecha.
+- El responsable debe estar en el padrón y activo; si la nómina no existe o
+  está dada de baja, no se guarda (v1.4.0). Las acciones anteriores, con el
+  responsable escrito a mano, se siguen mostrando igual.
 - La cierra quien la creó o un administrador, con comentario.
 - Las acciones vencidas se marcan en el tablero.
 - El plan de acción del diagnóstico (14 acciones) puede cargarse aquí como
