@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
 </script>
 
 <style>
@@ -197,6 +197,26 @@ textarea{min-height:64px;resize:vertical}
 .btn-link{background:none;border:none;color:var(--navy);font-weight:600;cursor:pointer;padding:6px 0;font-size:12.5px}
 .btn-quitar{background:none;border:none;color:var(--red);font-weight:600;cursor:pointer;font-size:12px;padding:6px}
 .inp-mal{border-color:var(--red)!important;background:#FFF5F5!important}
+/* Tablero (SPEC-014) */
+.tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.kpi-t{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text2)}
+.kpi-v{font-size:25px;font-weight:600;color:var(--text);margin-top:4px;line-height:1.15;white-space:nowrap}
+.kpi-v.largo{font-size:20px}
+.kpi-o{font-size:12px;color:var(--text2);margin-top:2px}
+.kpi-e{font-size:12px;font-weight:700;margin-top:6px}
+.kpi-e.si,.tb-si{color:#006c10}.kpi-e.no,.tb-no{color:#C42B2C}
+.kpi-a{font-size:11.5px;color:var(--text2);margin-top:6px}
+.tb-graf{position:relative;height:300px}
+.tb-segs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tb-seg{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer}
+.tb-seg.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.tb-dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tb-dos>.card{margin-bottom:0}
+@media(max-width:900px){.tb-dos{grid-template-columns:1fr}}
+#pg-tablero.cargando .tb-cuerpo{opacity:.45;transition:opacity .2s}
+.tb-tabla td.num,.tb-tabla th.num{font-variant-numeric:tabular-nums}
+.tb-tabla tr.clic:hover td{background:var(--navy-light)}
+details.tb-det>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--navy);margin-top:10px}
 .accion-fila{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}
 .accion-fila:first-child{border-top:0;margin-top:0}
 .acciones-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -440,6 +460,57 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
       <div class="nota">Si ya existe el reporte de esa máquina, fecha y turno, se abre; no se duplica.</div>
     </div>
     <div id="cap-reporte"></div>
+  </section>
+
+  <!-- ── Tablero (SPEC-014) ── -->
+  <section id="pg-tablero" class="hide">
+    <div class="card">
+      <div class="card-t">Tablero de indicadores <span class="der mini" id="tb-estado"></span></div>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:1 1 150px"><label for="tb-periodo">Periodo</label>
+          <select id="tb-periodo"><option value="semana">Esta semana</option><option value="mes">Este mes</option><option value="mes_ant">Mes anterior</option>
+            <option value="3m">Últimos 3 meses</option><option value="anio">Este año</option><option value="anio_ant">Año anterior</option><option value="personal">Personalizado</option></select></div>
+        <div style="flex:1 1 140px"><label for="tb-desde">Desde</label><input id="tb-desde" type="date"></div>
+        <div style="flex:1 1 140px"><label for="tb-hasta">Hasta</label><input id="tb-hasta" type="date"></div>
+        <div style="flex:1 1 140px"><label for="tb-area">Área</label><select id="tb-area"></select></div>
+        <div style="flex:1 1 120px"><label for="tb-maq">Máquina</label><select id="tb-maq"></select></div>
+        <div style="flex:0 0 auto"><label style="display:flex;gap:6px;align-items:center;color:var(--text);margin-bottom:10px"><input type="checkbox" id="tb-comp" style="width:auto" checked> Comparar con el año anterior</label></div>
+        <div style="flex:0 0 auto"><button class="btn btn-2 btn-sm" id="tb-act" style="margin-bottom:6px">Actualizar</button></div>
+      </div>
+    </div>
+    <div class="tb-cuerpo">
+      <div id="tb-aviso"></div>
+      <div class="tb-kpis" id="tb-kpis"></div>
+      <div class="tb-kpis" id="tb-kpis2"></div>
+      <div class="card">
+        <div class="card-t">Tendencia <span class="der mini" id="tb-tend-nota"></span></div>
+        <div class="tb-segs" id="tb-inds" role="group" aria-label="Indicador"></div>
+        <div class="tb-graf"><canvas id="tb-tend" role="img" aria-label="Tendencia del indicador"></canvas></div>
+        <details class="tb-det"><summary>Ver en tabla</summary><div class="tabla-wrap" id="tb-tend-tabla"></div></details>
+      </div>
+      <div class="card">
+        <div class="card-t">Por máquina <span class="der mini" id="tb-maq-nota"></span></div>
+        <div id="tb-maqs-caja"><div class="tb-graf" id="tb-maqs-alto"><canvas id="tb-maqs" role="img" aria-label="Máquinas contra su objetivo"></canvas></div></div>
+        <div class="tabla-wrap" id="tb-maq-tabla" style="margin-top:10px"></div>
+      </div>
+      <div class="tb-dos">
+        <div class="card">
+          <div class="card-t">¿Dónde se pierde el tiempo?</div>
+          <div class="tb-segs" id="tb-par-por"><button class="tb-seg on" data-por="concepto">Por concepto</button><button class="tb-seg" data-por="categoria">Por categoría</button></div>
+          <div class="tb-graf" id="tb-par-alto"><canvas id="tb-par" role="img" aria-label="Pareto de tiempo perdido"></canvas></div>
+          <div class="mini" id="tb-par-nota" style="margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <div class="card-t">¿Por qué no se cumplió?</div>
+          <div class="tb-graf" id="tb-cau-alto"><canvas id="tb-cau" role="img" aria-label="Turnos debajo del objetivo por causa"></canvas></div>
+          <div class="mini" id="tb-cau-nota" style="margin-top:6px"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="card-t">Cobertura de turnos</div>
+        <div id="tb-cob"></div>
+      </div>
+    </div>
   </section>
 
   <!-- ── Pendientes (SPEC-010) ── -->
@@ -820,6 +891,113 @@ const Calculo = (function(){
            turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO };
 })();
 if(typeof module !== 'undefined') module.exports = Calculo;
+</script>
+<script id="js-tablero">
+/**
+ * SPEC-014: lo que hace el tablero con los resúmenes de turno, sin pantalla.
+ * Suma, no promedia porcentajes (SPEC-008), y pondera cada objetivo por lo
+ * que pesa cada turno.
+ */
+const Tablero = (() => {
+  const IND = {
+    prod:   {nombre: 'Productividad',   menor: false},
+    vel:    {nombre: 'Velocidad',       menor: false},
+    disp:   {nombre: 'Disponibilidad',  menor: false},
+    merma:  {nombre: 'Merma',           menor: true},
+    cambio: {nombre: 'Tiempo de cambio', menor: true},
+    cumpl:  {nombre: 'Cumplimiento',    menor: false}
+  };
+  const suma = (xs, f) => xs.reduce((a, x) => a + (f(x) || 0), 0);
+
+  /** Un resumen de turno → lo que se suma. Los anteriores a la v1.5.0 no
+   *  traen objProd, arrDesc ni cambios: se deducen de sus indicadores. */
+  function deResumen(r){
+    const i = r.ind || {}, L = +r.L || 0, M = +r.M || 0, P = +r.P || 0;
+    let objProd = r.objProd != null ? +r.objProd : (i.objVel && i.objDisp != null ? i.objVel * M * i.objDisp : null);
+    if(!(objProd > 0)) objProd = null;
+    const mermaNeta = r.arrDesc != null ? Math.max(0, (+r.merma || 0) - r.arrDesc)
+      : (i.mermaPct != null && L > 0 ? i.mermaPct * L : (+r.merma || 0));
+    const cambios = (Array.isArray(r.cambios) ? r.cambios : (i.cambioMax != null ? [i.cambioMax] : [])).filter(x => x != null && isFinite(x));
+    return { area: r.area, maquina: r.maquina, fecha: r.fecha, turno: +r.turno,
+      cerrado: r.estado === 'cerrado' && !r.anulado, L, M, P, Mef: Math.max(0, M - P),
+      objVel: i.objVel || null, objDisp: i.objDisp != null ? i.objDisp : null, objProd,
+      mermaNeta, objMerma: i.objMerma != null ? i.objMerma : null, cambios, objCambio: i.objCambio || null,
+      fuera: r.fuera || [], debajo: (r.fuera || []).length > 0, causa: r.causa || null, paros: r.paros || {} };
+  }
+
+  /** Indicadores de un conjunto de turnos cerrados. Cada indicador usa los
+   *  turnos que tienen su objetivo; si ninguno lo tiene, todos, sin objetivo. */
+  function agregar(ts){
+    const out = {turnos: ts.length, debajo: ts.filter(t => t.debajo).length,
+      L: suma(ts, t => t.L), M: suma(ts, t => t.M), P: suma(ts, t => t.P), ind: {}};
+    const conSin = (f, g) => { const a = ts.filter(t => f(t) && g(t)); return [a.length ? a : ts.filter(f), a.length > 0]; };
+    let [b, tiene] = conSin(t => t.Mef > 0, t => t.objVel);
+    let den = suma(b, t => t.Mef);
+    out.ind.vel = {v: den ? suma(b, t => t.L) / den : null, obj: tiene ? suma(b, t => t.objVel * t.Mef) / den : null};
+    [b, tiene] = conSin(t => t.M > 0, t => t.objDisp != null);
+    den = suma(b, t => t.M);
+    out.ind.disp = {v: den ? suma(b, t => t.Mef) / den : null, obj: tiene ? suma(b, t => t.objDisp * t.M) / den : null};
+    b = ts.filter(t => t.objProd);
+    const esperado = suma(b, t => t.objProd);
+    out.ind.prod = {v: esperado ? suma(b, t => t.L) / esperado : null, obj: esperado ? 1 : null, esperado};
+    [b, tiene] = conSin(t => t.L > 0, t => t.objMerma != null);
+    den = suma(b, t => t.L);
+    out.ind.merma = {v: den ? suma(b, t => t.mermaNeta) / den : null, obj: tiene ? suma(b, t => t.objMerma * t.L) / den : null};
+    const cs = []; ts.forEach(t => t.cambios.forEach(c => cs.push([c, t.objCambio])));
+    const cc = cs.filter(x => x[1]), bc = cc.length ? cc : cs;
+    out.ind.cambio = {v: bc.length ? suma(bc, x => x[0]) / bc.length : null, obj: cc.length ? suma(cc, x => x[1]) / cc.length : null,
+      n: bc.length, dentro: cc.length ? cc.filter(x => x[0] <= x[1]).length / cc.length : null};
+    const r = {vel: out.ind.vel.v, objVel: out.ind.vel.obj, disp: out.ind.disp.v, objDisp: out.ind.disp.obj,
+      prod: out.ind.prod.v, objProd: esperado || null, mermaPct: out.ind.merma.v, objMerma: out.ind.merma.obj};
+    out.ind.cumpl = {v: Calculo.cumplimiento(r), obj: 1};
+    return out;
+  }
+  /** ¿Cumple? true, false o null si no hay con qué comparar. */
+  function cumple(ind, x){
+    if(!x || x.v == null || x.obj == null) return null;
+    return IND[ind].menor ? x.v <= x.obj + 1e-9 : x.v >= x.obj - 1e-9;
+  }
+  /** Valor como fracción de su objetivo (1 = el objetivo). */
+  function contraObjetivo(x){ return x && x.v != null && x.obj ? x.v / x.obj : null; }
+
+  /* ── Periodos ── */
+  function lunes(f){ const d = Calculo.deFecha(f); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return Calculo.aFecha(d); }
+  function rango(preset, hoy){
+    const d = Calculo.deFecha(hoy), a = d.getFullYear(), m = d.getMonth();
+    const f = (y, mm, dd) => Calculo.aFecha(new Date(y, mm, dd));
+    switch(preset){
+      case 'semana':  return {desde: lunes(hoy), hasta: hoy};
+      case 'mes':     return {desde: f(a, m, 1), hasta: hoy};
+      case 'mes_ant': return {desde: f(a, m - 1, 1), hasta: f(a, m, 0)};
+      case '3m':      return {desde: f(a, m - 2, 1), hasta: hoy};
+      case 'anio':    return {desde: f(a, 0, 1), hasta: hoy};
+      case 'anio_ant':return {desde: f(a - 1, 0, 1), hasta: f(a - 1, 11, 31)};
+    }
+    return null;
+  }
+  const dias = (desde, hasta) => Math.round((Calculo.deFecha(hasta) - Calculo.deFecha(desde)) / 864e5) + 1;
+  function granularidad(desde, hasta){ const n = dias(desde, hasta); return n <= 31 ? 'dia' : n <= 190 ? 'semana' : 'mes'; }
+  function clave(f, gran){ return gran === 'dia' ? f : gran === 'semana' ? lunes(f) : f.slice(0, 7); }
+  /** Todas las claves del periodo, en orden, aunque no tengan datos. */
+  function claves(desde, hasta, gran){
+    const out = [];
+    for(let f = desde; f <= hasta; f = Calculo.sumarDias(f, 1)){ const k = clave(f, gran); if(out[out.length - 1] !== k) out.push(k); }
+    return out;
+  }
+  function meses(desde, hasta){ const out = []; claves(desde, hasta, 'mes').forEach(m => out.push(m)); return out; }
+  /** El mismo periodo un año antes (29 de febrero → 28). */
+  function anioAntes(f){ const [a, m, d] = f.split('-').map(Number); const x = new Date(a - 1, m - 1, d); if(x.getMonth() !== m - 1) x.setDate(0); return Calculo.aFecha(x); }
+
+  /** Minutos de paro sumados por grupo (concepto o categoría), de mayor a menor. */
+  function pareto(ts, grupoDe){
+    const g = {};
+    ts.forEach(t => Object.entries(t.paros).forEach(([id, min]) => { const k = grupoDe(id); g[k] = (g[k] || 0) + (+min || 0); }));
+    return Object.entries(g).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]);
+  }
+
+  return { IND, deResumen, agregar, cumple, contraObjetivo, rango, granularidad, clave, claves, meses, lunes, anioAntes, dias, pareto };
+})();
+if(typeof module !== 'undefined') module.exports = Tablero;
 </script>
 <script id="js-semilla">
 /* ═══════════════ SEMILLA DE CATÁLOGOS (Anexo C) ═══════════════
@@ -1354,6 +1532,7 @@ function esquemaDe(maq, fecha){
 /* ═══════════════ NAVEGACIÓN POR PAPEL (SPEC-002) ═══════════════ */
 const PAGINAS = [
   {id:'captura',    nom:'Captura',    roles:['SUPERVISOR','ADMIN']},
+  {id:'tablero',    nom:'Tablero',    roles:['ADMIN','CONSULTA']},
   {id:'pendientes', nom:'Pendientes', roles:['SUPERVISOR','ADMIN','CONSULTA']},
   {id:'reportes',   nom:'Reportes',   roles:['SUPERVISOR','ADMIN','CONSULTA']},
   {id:'acciones',   nom:'Acciones',   roles:['SUPERVISOR','ADMIN','CONSULTA']},
@@ -1376,6 +1555,7 @@ function verPagina(id){
   if(id === 'captura') prepararCaptura();
   if(id === 'pendientes') prepararPendientes();
   if(id === 'reportes') prepararReportes();
+  if(id === 'tablero') prepararTablero();
   if(id === 'acciones') prepararAcciones();
   if(id === 'catalogos') pintarCatalogos();
   window.scrollTo(0, 0);
@@ -2034,6 +2214,8 @@ function resumenDe(d, calc){
     supervisorNomina: d.supervisorNomina || null, supervisorNombre: d.supervisorNombre || null,
     anulado: d.anulado ? true : null, tramos: r.tramos, L: r.L, M: r.M, P: r.P, merma: r.merma,
     prueba: r.prueba || null,                       // corridas de prueba: se muestran, no cuentan
+    // SPEC-014: para sumar en el tablero sin deducir
+    objProd: redondo(r.objProd), arrDesc: redondo(r.arrDesc), cambios: r.cambios.length ? r.cambios : null,
     paros, mermas,
     ind: {vel: redondo(r.vel), disp: redondo(r.disp), prod: redondo(r.prod), mermaPct: redondo(r.mermaPct),
           cumplimiento: redondo(r.cumplimiento), objVel: r.objVel, objDisp: redondo(r.objDisp), objMerma: redondo(r.objMerma),
@@ -2456,6 +2638,10 @@ function mesesDisponibles(){
   return out;
 }
 function prepararReportes(){
+  filtrosReportes();
+  cargarReportesMes();
+}
+function filtrosReportes(){
   if(sesion.rol !== 'ADMIN'){ const o = $('rp-estado').querySelector('option[value="anulado"]'); if(o) o.remove(); }
   if(!$('rp-mes').options.length){
     $('rp-mes').innerHTML = mesesDisponibles().map(m => `<option value="${m}">${nombreMes(m)}</option>`).join('');
@@ -2463,7 +2649,6 @@ function prepararReportes(){
     $('rp-area').onchange = () => { llenarMaqReportes(); pintarReportes(); };
     llenarMaqReportes();
   }
-  cargarReportesMes();
 }
 function llenarMaqReportes(){
   const a = $('rp-area').value;
@@ -2612,6 +2797,420 @@ function textoError(e){
   return /permission/i.test(m)
     ? 'Firebase negó el permiso. Si la app se actualizó hace poco, faltan publicar sus reglas nuevas (database.rules.json del repositorio) en la consola de Firebase de impredimex-produccion.'
     : m;
+}
+
+/* ═══════════════ TABLERO (SPEC-014) ═══════════════ */
+// Paleta: ocho tonos categóricos en orden fijo (validados para daltonismo) y
+// los de estado, que solo dicen cumple / no cumple y van con ✓/✗.
+const SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const ESTADO = {si: '#0aac23', no: '#dc3c3d'};
+const TINTA = {p: '#191919', s: '#666666', rejilla: '#e7e7e7', eje: '#c2c2c2'};
+const TB = {cache: {}, graf: {}, ind: 'prod', paretoPor: 'concepto', acciones: null, listo: false, turno: 0, sinGraficas: null};
+const TB_FMT = {prod: v => pct(v, 1), vel: v => n1(v) + ' m/min', disp: v => pct(v, 1), merma: v => pct(v, 2), cambio: v => n0(v) + ' min', cumpl: v => pct(v, 1)};
+const TB_ORDEN = ['prod', 'vel', 'disp', 'merma', 'cambio', 'cumpl'];
+const enEje = (ind, v) => v == null || !isFinite(v) ? null : (ind === 'vel' || ind === 'cambio' ? Math.round(v * 10) / 10 : Math.round(v * 1000) / 10);
+const unidadEje = ind => ind === 'vel' ? 'm/min' : ind === 'cambio' ? 'minutos' : '%';
+const deEje = (ind, y) => ind === 'vel' ? n1(y) + ' m/min' : ind === 'cambio' ? n0(y) + ' min' : (Math.round(y * 10) / 10).toLocaleString('es-MX') + '%';
+// Cada área y cada máquina tiene siempre el mismo color, aunque se filtre.
+const colorArea = id => SERIE[(((CAT.areas[id] || {}).orden || 1) - 1) % SERIE.length];
+function colorMaquina(k){ const m = CAT.maquinas[k]; if(!m) return TINTA.s; const i = maquinasDe(m.area, true).findIndex(x => x[0] === k); return SERIE[Math.max(0, i) % SERIE.length]; }
+
+let cargaChart = null;
+function cargarChart(){
+  if(window.Chart) return Promise.resolve();
+  if(!cargaChart) cargaChart = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js';
+    s.onload = () => res(); s.onerror = () => { cargaChart = null; rej(new Error('No se pudo cargar la librería de gráficas. Revisa la conexión.')); };
+    document.head.appendChild(s);
+  });
+  return cargaChart;
+}
+
+function prepararTablero(){
+  if(!TB.listo){
+    TB.listo = true;
+    $('tb-area').innerHTML = '<option value="">Todas</option>' + areasActivas().map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('');
+    llenarMaqTablero();
+    $('tb-periodo').value = '3m'; aplicarPeriodo();
+    $('tb-periodo').onchange = () => { if($('tb-periodo').value !== 'personal') aplicarPeriodo(); actualizarTablero(); };
+    ['tb-desde', 'tb-hasta'].forEach(id => $(id).onchange = () => { $('tb-periodo').value = 'personal'; actualizarTablero(); });
+    $('tb-area').onchange = () => { llenarMaqTablero(); pintarTablero(); };
+    $('tb-maq').onchange = () => pintarTablero();
+    $('tb-comp').onchange = () => actualizarTablero();
+    $('tb-act').onclick = () => { TB.cache = {}; TB.acciones = null; actualizarTablero(); };
+    $('tb-inds').innerHTML = TB_ORDEN.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(Tablero.IND[k].nombre)}</button>`).join('');
+    $('tb-inds').onclick = e => { const b = e.target.closest('[data-ind]'); if(!b) return; TB.ind = b.dataset.ind; marcarSeg('tb-inds', 'ind', TB.ind); pintarTablero(); };
+    $('tb-par-por').onclick = e => { const b = e.target.closest('[data-por]'); if(!b) return; TB.paretoPor = b.dataset.por; marcarSeg('tb-par-por', 'por', TB.paretoPor); pintarTablero(); };
+  }
+  actualizarTablero();
+}
+function marcarSeg(id, attr, v){ document.querySelectorAll(`#${id} [data-${attr}]`).forEach(b => b.classList.toggle('on', b.dataset[attr] === v)); }
+function llenarMaqTablero(){
+  const a = $('tb-area').value, antes = $('tb-maq').value;
+  const maqs = Object.entries(CAT.maquinas).filter(([, m]) => (CAT.areas[m.area] || {}).activa && (!a || m.area === a))
+    .sort((x, y) => ((CAT.areas[x[1].area] || {}).orden || 99) - ((CAT.areas[y[1].area] || {}).orden || 99) || x[1].orden - y[1].orden);
+  $('tb-maq').innerHTML = '<option value="">Todas</option>' + maqs.map(([k]) => `<option value="${k}" ${k === antes ? 'selected' : ''}>${esc(k)}</option>`).join('');
+}
+function aplicarPeriodo(){
+  const r = Tablero.rango($('tb-periodo').value, Calculo.aFecha(new Date()));
+  if(r){ $('tb-desde').value = r.desde; $('tb-hasta').value = r.hasta; }
+}
+function filtrosTablero(){
+  let desde = $('tb-desde').value, hasta = $('tb-hasta').value;
+  if(desde && hasta && desde > hasta) [desde, hasta] = [hasta, desde];
+  return {desde, hasta, area: $('tb-area').value, maq: $('tb-maq').value, comp: $('tb-comp').checked};
+}
+/** Los meses que hacen falta, sin pasar del mes en curso. */
+function mesesTablero(f){
+  const tope = Calculo.aFecha(new Date()).slice(0, 7);
+  const ms = Tablero.meses(Calculo.sumarDias(f.desde.slice(0, 7) + '-01', -1), f.hasta);
+  if(f.comp) Tablero.meses(Tablero.anioAntes(f.desde), Tablero.anioAntes(f.hasta)).forEach(m => ms.push(m));
+  return [...new Set(ms)].filter(m => m <= tope && m >= '2024-01');
+}
+async function leerMesTablero(mes){
+  if(TB.cache[mes]) return;
+  const [r, n] = await Promise.all([R('resumen/' + mes).once('value'), R('noTrabajados/' + mes).once('value')]);
+  TB.cache[mes] = {resumen: r.val() || {}, nt: n.val() || {}};
+}
+async function actualizarTablero(){
+  const f = filtrosTablero();
+  if(!f.desde || !f.hasta){ $('tb-aviso').innerHTML = '<div class="aviso">Elige el periodo.</div>'; return; }
+  const yo = ++TB.turno;
+  $('pg-tablero').classList.add('cargando');
+  const faltan = mesesTablero(f).filter(m => !TB.cache[m]);
+  $('tb-estado').textContent = faltan.length ? `Leyendo ${faltan.length} mes${faltan.length === 1 ? '' : 'es'}…` : '';
+  try{
+    await Promise.all([
+      ...faltan.map(leerMesTablero),
+      TB.acciones ? null : R('acciones').once('value').then(s => { TB.acciones = s.val() || {}; }),
+      cargarChart().then(() => { TB.sinGraficas = null; prepararChart(); }).catch(e => { TB.sinGraficas = e.message; })
+    ]);
+  }catch(e){
+    if(yo !== TB.turno) return;
+    $('pg-tablero').classList.remove('cargando'); $('tb-estado').textContent = '';
+    $('tb-aviso').innerHTML = `<div class="aviso aviso-red">No se pudieron leer los datos: ${esc(e.message)}</div>`;
+    return;
+  }
+  if(yo !== TB.turno) return;
+  $('pg-tablero').classList.remove('cargando');
+  $('tb-estado').textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit'})}`;
+  pintarTablero();
+}
+function prepararChart(){
+  if(!window.Chart || prepararChart.hecho) return;
+  prepararChart.hecho = true;
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = TINTA.s;
+}
+
+/** Turnos del periodo y del filtro, ya listos para sumar. */
+function turnosTablero(desde, hasta, f){
+  const out = [];
+  Tablero.meses(desde, hasta).forEach(m => {
+    const c = TB.cache[m]; if(!c) return;
+    Object.values(c.resumen).forEach(r => {
+      if(!r || r.anulado || r.fecha < desde || r.fecha > hasta) return;
+      if(f.area && r.area !== f.area) return;
+      if(f.maq && r.maquina !== f.maq) return;
+      out.push(Tablero.deResumen(r));
+    });
+  });
+  return out;
+}
+function pintarTablero(){
+  if(!TB.listo) return;
+  const f = filtrosTablero();
+  if(!f.desde || !f.hasta) return;
+  const todos = turnosTablero(f.desde, f.hasta, f), cerrados = todos.filter(t => t.cerrado);
+  const agg = Tablero.agregar(cerrados);
+  let ant = null;
+  if(f.comp){ const a = turnosTablero(Tablero.anioAntes(f.desde), Tablero.anioAntes(f.hasta), f).filter(t => t.cerrado); if(a.length) ant = Tablero.agregar(a); }
+  const avisos = [];
+  if(TB.sinGraficas) avisos.push(`<div class="aviso aviso-amber">${esc(TB.sinGraficas)} Los números y las tablas sí se muestran.</div>`);
+  if(!cerrados.length) avisos.push('<div class="aviso">No hay turnos cerrados en este periodo con este filtro.</div>');
+  $('tb-aviso').innerHTML = avisos.join('');
+  pintarTarjetas(agg, ant, cerrados, f);
+  pintarTendencia(cerrados, f);
+  pintarMaquinasTablero(cerrados, f);
+  pintarPareto(cerrados);
+  pintarCausasTablero(cerrados);
+}
+
+/* ── Tarjetas ── */
+function deltaTexto(ind, x, a){
+  if(!a || a.v == null || x.v == null) return '';
+  const d = x.v - a.v;
+  if(Math.abs(d) < 1e-9) return ' · igual';
+  const mejor = Tablero.IND[ind].menor ? d < 0 : d > 0;
+  const t = ind === 'vel' ? n1(Math.abs(d)) + ' m/min' : ind === 'cambio' ? n0(Math.abs(d)) + ' min' : (Math.abs(d) * 100).toLocaleString('es-MX', {maximumFractionDigits: ind === 'merma' ? 2 : 1}) + ' pts';
+  return ` <span class="${mejor ? 'tb-si' : 'tb-no'}">${d > 0 ? '▲' : '▼'} ${t}</span>`;
+}
+function tarjeta(ind, x, a){
+  const c = Tablero.cumple(ind, x);
+  return `<div class="kpi" data-kpi="${ind}"><div class="kpi-t">${esc(Tablero.IND[ind].nombre)}</div>
+    <div class="kpi-v">${x.v == null ? '—' : TB_FMT[ind](x.v)}</div>
+    <div class="kpi-o">${x.obj != null ? 'objetivo ' + TB_FMT[ind](x.obj) : 'sin objetivo'}${ind === 'cambio' && x.dentro != null ? ` · ${pct(x.dentro, 0)} de ${n0(x.n)} cambios a tiempo` : ''}</div>
+    ${c == null ? '' : `<div class="kpi-e ${c ? 'si' : 'no'}">${c ? '✓ cumple' : '✗ no cumple'}</div>`}
+    ${a ? `<div class="kpi-a">año anterior: ${a.ind[ind].v == null ? '—' : TB_FMT[ind](a.ind[ind].v)}${deltaTexto(ind, x, a.ind[ind])}</div>` : ''}</div>`;
+}
+const tarjetaSimple = (id, t, v, o) => `<div class="kpi" data-kpi="${id}"><div class="kpi-t">${esc(t)}</div><div class="kpi-v ${String(v).replace(/<[^>]*>/g, '').length > 10 ? 'largo' : ''}">${v}</div><div class="kpi-o">${o}</div></div>`;
+function pintarTarjetas(agg, ant, cerrados, f){
+  $('tb-kpis').innerHTML = TB_ORDEN.map(k => tarjeta(k, agg.ind[k], ant)).join('');
+  const P = agg.P, otro = cerrados.reduce((s, t) => s + (+t.paros.p_otro || 0), 0);
+  const cob = coberturaTablero(f);
+  const hoy = Calculo.aFecha(new Date());
+  const acc = Object.values(TB.acciones || {}).filter(a => (!f.area || a.area === f.area) && (!f.maq || a.maquina === f.maq));
+  const abiertas = acc.filter(a => a.estado !== 'cerrada'), vencidas = abiertas.filter(a => a.fechaCompromiso && a.fechaCompromiso < hoy);
+  $('tb-kpis2').innerHTML = [
+    tarjetaSimple('produccion', 'Producción', n0(agg.L) + ' m', ant ? `año anterior: ${n0(ant.L)} m` : 'metros de turnos cerrados'),
+    tarjetaSimple('turnos', 'Turnos cerrados', n0(agg.turnos), `${n0(agg.debajo)} debajo del objetivo${agg.turnos ? ' (' + pct(agg.debajo / agg.turnos, 0) + ')' : ''}`),
+    tarjetaSimple('cobertura', 'Cobertura de turnos', cob.base ? pct(cob.registrados / cob.base, 0) : '—',
+      cob.sinDatos ? 'sin captura en la app en este periodo' : `${n0(cob.sinRegistro)} sin registro de ${n0(cob.base)} esperados${cob.desde ? ' (desde el ' + fechaCorta(cob.desde) + ')' : ''}`),
+    tarjetaSimple('perdido', 'Tiempo de paro', n1(P / 60) + ' h', `${P ? pct(otro / P, 1) : '—'} en «Otro»`),
+    tarjetaSimple('acciones', 'Acciones', n0(abiertas.length) + (abiertas.length === 1 ? ' abierta' : ' abiertas'),
+      `<span class="${vencidas.length ? 'tb-no' : ''}">${vencidas.length ? '✗ ' : ''}${n0(vencidas.length)} vencida${vencidas.length === 1 ? '' : 's'}</span>`)
+  ].join('');
+  pintarCobertura(cob);
+}
+
+/* ── Cobertura (SPEC-010, con el esquema que hoy tiene cada máquina) ── */
+// Lo importado del Excel no trae los turnos no trabajados: la cobertura se mide
+// desde el primer turno registrado en la app (reporte o no trabajado).
+function inicioCaptura(){
+  let ini = null;
+  Object.values(TB.cache).forEach(c => {
+    Object.values(c.resumen).forEach(r => { if(r && r.origen !== 'excel' && r.fecha && (!ini || r.fecha < ini)) ini = r.fecha; });
+    Object.keys(c.nt).forEach(id => { const d = id.slice(0, 10); if(!ini || d < ini) ini = d; });
+  });
+  return ini;
+}
+function coberturaTablero(f){
+  const hoy = Calculo.aFecha(new Date()), hasta = f.hasta < hoy ? f.hasta : hoy, ahora = Date.now();
+  const c = {esperados: 0, conReporte: 0, noTrabajados: 0, sinRegistro: 0, porCapturar: 0, causas: {}, registrados: 0, base: 0};
+  const ini = inicioCaptura();
+  if(!ini || ini > hasta){ c.sinDatos = true; return c; }
+  const desde = ini > f.desde ? ini : f.desde;
+  if(desde > f.desde) c.desde = desde;
+  const maqs = Object.entries(CAT.maquinas).filter(([k, m]) => m.activa && (CAT.areas[m.area] || {}).activa && (!f.area || m.area === f.area) && (!f.maq || k === f.maq));
+  for(let d = desde; d <= hasta; d = Calculo.sumarDias(d, 1)){
+    const mc = TB.cache[d.slice(0, 7)]; if(!mc) continue;
+    maqs.forEach(([k]) => esquemaDe(k, d).forEach(t => {
+      if(ahora < empiezaEn(d, t)) return;
+      const id = idReporte(d, k, t), r = mc.resumen[id], n = mc.nt[id];
+      c.esperados++;
+      if(r && !r.anulado) c.conReporte++;
+      else if(n){ c.noTrabajados++; c.causas[n.causa] = (c.causas[n.causa] || 0) + 1; }
+      else if(ahora > venceEn(d, t)) c.sinRegistro++;
+      else c.porCapturar++;
+    }));
+  }
+  c.registrados = c.conReporte + c.noTrabajados;
+  c.base = c.esperados - c.porCapturar;
+  return c;
+}
+function pintarCobertura(c){
+  if(c.sinDatos){ $('tb-cob').innerHTML = '<div class="nota">En este periodo no hay turnos registrados en la app. Lo importado del Excel no dice qué turnos no se trabajaron, así que la cobertura se mide desde que se captura en la app.</div>'; return; }
+  const causas = Object.entries(c.causas).sort((a, b) => b[1] - a[1]);
+  $('tb-cob').innerHTML = `${c.desde ? `<div class="nota" style="margin-bottom:8px">Desde el ${esc(fechaCorta(c.desde))}, primer turno registrado en la app. Lo importado del Excel no dice qué turnos no se trabajaron.</div>` : ''}<div class="tb-kpis" style="margin-bottom:8px">
+      ${tarjetaSimple('esperados', 'Esperados', n0(c.esperados), 'según los turnos programados')}
+      ${tarjetaSimple('con-reporte', 'Con reporte', n0(c.conReporte), c.esperados ? pct(c.conReporte / c.esperados, 0) + ' de los esperados' : '')}
+      ${tarjetaSimple('no-trabajados', 'No trabajados', n0(c.noTrabajados), 'con su causa')}
+      ${tarjetaSimple('sin-registro', 'Sin registro', `<span class="${c.sinRegistro ? 'tb-no' : ''}">${n0(c.sinRegistro)}</span>`, c.porCapturar ? `y ${n0(c.porCapturar)} todavía en plazo` : 'ni reporte ni marca')}
+    </div>
+    ${causas.length ? `<div class="tabla-wrap"><table class="t tb-tabla"><tr><th>No trabajados por causa</th><th class="num">Turnos</th><th>¿Cuenta en contra?</th></tr>
+      ${causas.map(([k, n]) => `<tr><td>${esc((CAT.noTrabajado[k] || {}).nombre || k)}</td><td class="num">${n0(n)}</td><td>${(CAT.noTrabajado[k] || {}).cuentaEnContra ? 'Sí' : 'No'}</td></tr>`).join('')}</table></div>` : ''}
+    <div class="nota" style="margin-top:6px">Los turnos esperados salen del esquema que hoy tiene cada máquina (Catálogos → Turnos esperados); en periodos pasados es aproximado.</div>`;
+}
+
+/* ── Gráficas ── */
+function nuevaGrafica(nombre, canvasId, config){
+  if(TB.graf[nombre]){ TB.graf[nombre].destroy(); delete TB.graf[nombre]; }
+  if(!window.Chart) return null;
+  const previa = Chart.getChart($(canvasId)); if(previa) previa.destroy();
+  TB.graf[nombre] = new Chart($(canvasId), config);
+  return TB.graf[nombre];
+}
+// Nombre de cada serie al final de su línea (hasta cuatro series), con su color de clave
+const pluginFinDeLinea = {id: 'finDeLinea', afterDatasetsDraw(ch, args, op){
+  if(!op || !op.activo) return;
+  const items = [];
+  ch.data.datasets.forEach((ds, i) => {
+    if(ds.esObjetivo || !ch.isDatasetVisible(i)) return;
+    const meta = ch.getDatasetMeta(i);
+    for(let j = ds.data.length - 1; j >= 0; j--) if(ds.data[j] != null){ items.push({y: meta.data[j].y, t: ds.label, c: ds.borderColor}); break; }
+  });
+  items.sort((a, b) => a.y - b.y);
+  for(let k = 1; k < items.length; k++) if(items[k].y - items[k - 1].y < 14) items[k].y = items[k - 1].y + 14;
+  const abajo = ch.chartArea.bottom;
+  if(items.length && items[items.length - 1].y > abajo){
+    items[items.length - 1].y = abajo;
+    for(let k = items.length - 2; k >= 0; k--) if(items[k + 1].y - items[k].y < 14) items[k].y = items[k + 1].y - 14;
+  }
+  const {ctx} = ch, x = ch.chartArea.right + 8;
+  ctx.save(); ctx.font = `600 11.5px ${Chart.defaults.font.family}`; ctx.textBaseline = 'middle';
+  items.forEach(it => { ctx.strokeStyle = it.c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, it.y); ctx.lineTo(x + 10, it.y); ctx.stroke(); ctx.fillStyle = TINTA.p; ctx.fillText(it.t, x + 14, it.y); });
+  ctx.restore();
+}};
+// Texto al final de cada barra horizontal
+const pluginEtiquetaBarra = {id: 'etiquetaBarra', afterDatasetsDraw(ch, args, op){
+  if(!op || typeof op.texto !== 'function') return;
+  const {ctx} = ch;
+  ctx.save(); ctx.font = `600 11.5px ${Chart.defaults.font.family}`; ctx.textBaseline = 'middle'; ctx.fillStyle = TINTA.p;
+  ch.getDatasetMeta(0).data.forEach((b, i) => { const t = op.texto(i); if(t) ctx.fillText(t, Math.max(b.x, b.base) + 6, b.y); });
+  ctx.restore();
+}};
+// Línea de referencia vertical (100% = el objetivo)
+const pluginReferencia = {id: 'referencia', afterDatasetsDraw(ch, args, op){
+  if(!op || op.valor == null) return;
+  const x = ch.scales.x.getPixelForValue(op.valor), {top, bottom} = ch.chartArea, {ctx} = ch;
+  ctx.save(); ctx.strokeStyle = TINTA.s; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font = `11px ${Chart.defaults.font.family}`; ctx.fillStyle = TINTA.s; ctx.textBaseline = 'bottom'; ctx.textAlign = 'center'; ctx.fillText(op.texto, x, top - 3);
+  ctx.restore();
+}};
+function anchoTexto(textos){
+  const c = anchoTexto.c || (anchoTexto.c = document.createElement('canvas').getContext('2d'));
+  c.font = `600 11.5px ${window.Chart ? Chart.defaults.font.family : 'sans-serif'}`;
+  return Math.ceil(Math.max(0, ...textos.map(t => c.measureText(t).width)));
+}
+const ejeComun = (titulo) => ({grid: {color: TINTA.rejilla}, border: {display: false}, ticks: {color: TINTA.s}, title: titulo ? {display: true, text: titulo, color: TINTA.s} : undefined});
+function etiquetaClave(k, gran){
+  if(gran === 'mes') return nombreMes(k).replace(/^(\w{3})\w*/, '$1');
+  if(gran === 'semana'){ const d = Calculo.deFecha(k); return `sem. ${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`; }
+  return fechaCorta(k);
+}
+
+/* ── Tendencia ── */
+function seriesTablero(cerrados, f){
+  if(f.maq) return [{id: f.maq, nombre: f.maq, color: colorMaquina(f.maq), es: t => t.maquina === f.maq}];
+  if(f.area) return maquinasDe(f.area, true).filter(([k]) => cerrados.some(t => t.maquina === k))
+    .map(([k]) => ({id: k, nombre: k, color: colorMaquina(k), es: t => t.maquina === k}));
+  return areasActivas().filter(([a]) => cerrados.some(t => t.area === a))
+    .map(([a, x]) => ({id: a, nombre: x.nombre, color: colorArea(a), es: t => t.area === a}));
+}
+function pintarTendencia(cerrados, f){
+  const ind = TB.ind, gran = Tablero.granularidad(f.desde, f.hasta), ks = Tablero.claves(f.desde, f.hasta, gran);
+  const series = seriesTablero(cerrados, f);
+  const grupo = {}; cerrados.forEach(t => { const k = Tablero.clave(t.fecha, gran); (grupo[k] = grupo[k] || []).push(t); });
+  const datos = series.map(s => ks.map(k => { const ts = (grupo[k] || []).filter(s.es); return ts.length ? Tablero.agregar(ts).ind[ind] : null; }));
+  const objComun = ind === 'prod' || ind === 'cumpl' ? ks.map(() => 100)
+    : series.length === 1 ? datos[0].map(x => x && x.obj != null ? enEje(ind, x.obj) : null) : null;
+  $('tb-tend-nota').textContent = `${Tablero.IND[ind].nombre} por ${gran === 'dia' ? 'día' : gran}${series.length > 1 ? (f.area ? ', por máquina' : ', por área') : ''}`;
+  const etiquetas = ks.map(k => etiquetaClave(k, gran));
+  const sets = series.map((s, i) => ({label: s.nombre, data: datos[i].map(x => x ? enEje(ind, x.v) : null), objs: datos[i].map(x => x ? x.obj : null),
+    borderColor: s.color, backgroundColor: s.color, borderWidth: 2, pointRadius: ks.length > 45 ? 0 : 3, pointHoverRadius: 5, spanGaps: true, tension: 0}));
+  if(objComun) sets.push({label: 'Objetivo', esObjetivo: true, data: objComun, borderColor: TINTA.s, backgroundColor: TINTA.s, borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, spanGaps: true});
+  const finales = series.length >= 2 && series.length <= 4 && $('tb-tend').parentElement.clientWidth >= 520;
+  nuevaGrafica('tend', 'tb-tend', {type: 'line', data: {labels: etiquetas, datasets: sets}, plugins: [pluginFinDeLinea],
+    options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
+      layout: {padding: {right: finales ? anchoTexto(series.map(x => x.nombre)) + 30 : 8}},
+      plugins: {finDeLinea: {activo: finales},
+        legend: {display: sets.length > 1, position: 'top', align: 'start', labels: {usePointStyle: true, pointStyle: 'line', boxWidth: 22, color: TINTA.s}},
+        tooltip: {callbacks: {label: c => {
+          const ds = c.dataset; if(c.parsed.y == null) return null;
+          const o = ds.objs && ds.objs[c.dataIndex] != null ? ` (objetivo ${TB_FMT[ind](ds.objs[c.dataIndex])})` : '';
+          return ` ${ds.label}: ${deEje(ind, c.parsed.y)}${ds.esObjetivo ? '' : o}`; }}}},
+      scales: {x: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.s, maxRotation: 0, autoSkip: true, autoSkipPadding: 12}},
+               y: Object.assign(ejeComun(unidadEje(ind)), {ticks: {color: TINTA.s, callback: v => unidadEje(ind) === '%' ? v + '%' : v}})}}});
+  // Tabla
+  $('tb-tend-tabla').innerHTML = `<table class="t tb-tabla"><tr><th>${gran === 'dia' ? 'Día' : gran === 'semana' ? 'Semana' : 'Mes'}</th>
+    ${series.map(s => `<th class="num">${esc(s.nombre)}</th>`).join('')}${series.length === 1 ? '<th class="num">Objetivo</th>' : ''}</tr>
+    ${ks.map((k, j) => `<tr><td>${esc(etiquetas[j])}</td>${datos.map(d => `<td class="num">${d[j] && d[j].v != null ? TB_FMT[ind](d[j].v) : '—'}</td>`).join('')}
+      ${series.length === 1 ? `<td class="num">${datos[0][j] && datos[0][j].obj != null ? TB_FMT[ind](datos[0][j].obj) : '—'}</td>` : ''}</tr>`).join('')}</table>`;
+}
+
+/* ── Por máquina ── */
+function pintarMaquinasTablero(cerrados, f){
+  const ind = TB.ind, menor = Tablero.IND[ind].menor;
+  const maqs = [...new Set(cerrados.map(t => t.maquina))].sort((a, b) => {
+    const ma = CAT.maquinas[a] || {}, mb = CAT.maquinas[b] || {};
+    return ((CAT.areas[ma.area] || {}).orden || 99) - ((CAT.areas[mb.area] || {}).orden || 99) || (ma.orden || 99) - (mb.orden || 99) || a.localeCompare(b);
+  });
+  const aggs = maqs.map(k => ({k, a: Tablero.agregar(cerrados.filter(t => t.maquina === k))}));
+  const conObj = aggs.filter(x => Tablero.contraObjetivo(x.a.ind[ind]) != null)
+    .sort((x, y) => (Tablero.contraObjetivo(x.a.ind[ind]) - Tablero.contraObjetivo(y.a.ind[ind])) * (menor ? -1 : 1));
+  $('tb-maq-nota').textContent = `${Tablero.IND[ind].nombre} como % de su objetivo${menor ? ' · menos es mejor' : ''}`;
+  const unaSola = !!f.maq || conObj.length < 2;
+  $('tb-maqs-caja').classList.toggle('hide', unaSola);
+  if(!unaSola){
+    $('tb-maqs-alto').style.height = (48 + 32 * conObj.length) + 'px';
+    const val = conObj.map(x => Math.round(Tablero.contraObjetivo(x.a.ind[ind]) * 1000) / 10);
+    const ok = conObj.map(x => Tablero.cumple(ind, x.a.ind[ind]));
+    const textos = conObj.map((x, i) => (ind === 'prod' || ind === 'cumpl' ? '' : TB_FMT[ind](x.a.ind[ind].v) + ' · ') + `${ok[i] ? '✓' : '✗'} ${val[i].toLocaleString('es-MX')}%`);
+    nuevaGrafica('maqs', 'tb-maqs', {type: 'bar', data: {labels: conObj.map(x => x.k),
+      datasets: [{data: val, backgroundColor: ok.map(c => c ? ESTADO.si : ESTADO.no), borderRadius: 4, borderSkipped: 'start', barThickness: 18}]},
+      plugins: [pluginEtiquetaBarra, pluginReferencia],
+      options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false, layout: {padding: {right: anchoTexto(textos) + 12, top: 14}},
+        plugins: {legend: {display: false}, referencia: {valor: 100, texto: 'objetivo'},
+          etiquetaBarra: {texto: i => textos[i]},
+          tooltip: {callbacks: {label: c => { const x = conObj[c.dataIndex].a.ind[ind];
+            return ` ${TB_FMT[ind](x.v)} · objetivo ${TB_FMT[ind](x.obj)} · ${c.parsed.x.toLocaleString('es-MX')}% del objetivo`; }}}},
+        scales: {x: Object.assign(ejeComun('% de su objetivo'), {beginAtZero: true, suggestedMax: 110, ticks: {color: TINTA.s, callback: v => v + '%'}}),
+                 y: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.p, font: {weight: 600}}}}}});
+  } else if(TB.graf.maqs){ TB.graf.maqs.destroy(); delete TB.graf.maqs; }
+  // Tabla con todos los indicadores
+  const celda = (k, x) => {
+    if(!x || x.v == null) return '<td class="num">—</td>';
+    const c = Tablero.cumple(k, x);
+    return `<td class="num" title="${x.obj != null ? 'objetivo ' + esc(TB_FMT[k](x.obj)) : 'sin objetivo'}">${TB_FMT[k](x.v)}${c == null ? '' : ` <span class="${c ? 'tb-si' : 'tb-no'}">${c ? '✓' : '✗'}</span>`}</td>`;
+  };
+  const mes = f.hasta.slice(0, 7);
+  $('tb-maq-tabla').innerHTML = aggs.length ? `<table class="t tb-tabla"><tr><th>Máquina</th><th class="num">Turnos</th><th class="num">Debajo</th><th class="num">Producido</th>
+      ${TB_ORDEN.map(k => `<th class="num">${esc(Tablero.IND[k].nombre)}</th>`).join('')}<th></th></tr>
+    ${aggs.map(({k, a}) => `<tr class="clic" data-maq="${esc(k)}" title="Ver solo ${esc(k)}"><td><b>${esc(k)}</b></td><td class="num">${n0(a.turnos)}</td>
+      <td class="num">${n0(a.debajo)}</td><td class="num">${n0(a.L)}</td>${TB_ORDEN.map(i => celda(i, a.ind[i])).join('')}
+      <td><button class="btn btn-2 btn-sm" data-rep="${esc(k)}">Ver reportes</button></td></tr>`).join('')}</table>
+    <div class="nota">Un clic en una máquina filtra el tablero; «Ver reportes» abre sus reportes de ${esc(nombreMes(mes))}.</div>` : '';
+  $('tb-maq-tabla').onclick = e => {
+    const b = e.target.closest('[data-rep]'); if(b){ irAReportes(b.dataset.rep, mes); return; }
+    const tr = e.target.closest('tr[data-maq]'); if(!tr) return;
+    const m = CAT.maquinas[tr.dataset.maq]; if(m){ $('tb-area').value = m.area; llenarMaqTablero(); }
+    $('tb-maq').value = tr.dataset.maq; pintarTablero();
+  };
+}
+function irAReportes(maq, mes){
+  filtrosReportes();
+  if([...$('rp-mes').options].some(o => o.value === mes)) $('rp-mes').value = mes;
+  const m = CAT.maquinas[maq];
+  $('rp-area').value = m ? m.area : ''; llenarMaqReportes(); $('rp-maq').value = maq; $('rp-estado').value = '';
+  verPagina('reportes');
+}
+
+/* ── Pareto de tiempo perdido y causas ── */
+function barrasHorizontales(nombre, canvasId, altoId, filas, texto, tooltip, entero){
+  $(altoId).style.height = (40 + 30 * Math.max(1, filas.length)) + 'px';
+  const textos = filas.map((x, i) => texto(i)), corto = $(altoId).clientWidth < 420;
+  return nuevaGrafica(nombre, canvasId, {type: 'bar', data: {labels: filas.map(x => x[0]), datasets: [{data: filas.map(x => x[1]), backgroundColor: SERIE[0], borderRadius: 4, borderSkipped: 'start', barThickness: 16}]},
+    plugins: [pluginEtiquetaBarra],
+    options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false, layout: {padding: {right: anchoTexto(textos) + 12}},
+      plugins: {legend: {display: false}, etiquetaBarra: {texto: i => textos[i]}, tooltip: {callbacks: {title: c => filas[c[0].dataIndex][0], label: tooltip}}},
+      scales: {x: Object.assign(ejeComun(), {beginAtZero: true, ticks: {color: TINTA.s, precision: entero ? 0 : undefined}}),
+               y: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.p, autoSkip: false,
+                 callback: (v, i) => { const t = filas[i][0], max = corto ? 16 : 30; return t.length > max ? t.slice(0, max - 1) + '…' : t; }}}}}});
+}
+function pintarPareto(cerrados){
+  const porCat = TB.paretoPor === 'categoria';
+  const grupo = id => porCat ? nombreCausa((CAT.conceptos[id] || {}).categoria || 'otra') : ((CAT.conceptos[id] || {}).nombre || id);
+  let filas = Tablero.pareto(cerrados, grupo);
+  const total = filas.reduce((s, x) => s + x[1], 0);
+  if(filas.length > 10){ const resto = filas.slice(9); filas = filas.slice(0, 9).concat([[`Resto (${resto.length})`, resto.reduce((s, x) => s + x[1], 0)]]); }
+  const horas = filas.map(([n, m]) => [n, Math.round(m / 6) / 10]);
+  let acum = 0; const acumulado = filas.map(x => (acum += x[1]) / (total || 1));
+  barrasHorizontales('par', 'tb-par', 'tb-par-alto', horas,
+    i => `${n1(horas[i][1])} h · ${pct(filas[i][1] / (total || 1), 0)}`,
+    c => ` ${n1(c.parsed.x)} h · ${pct(filas[c.dataIndex][1] / (total || 1), 1)} del paro · acumulado ${pct(acumulado[c.dataIndex], 0)}`);
+  $('tb-par-nota').textContent = total ? `${n1(total / 60)} h de paro en ${n0(cerrados.length)} turnos cerrados. Incluye comedor y limpiezas.` : 'Sin paros en el periodo.';
+}
+function pintarCausasTablero(cerrados){
+  const debajo = cerrados.filter(t => t.debajo), g = {};
+  debajo.forEach(t => { const k = t.causa ? nombreCausa(t.causa) : 'Sin explicar'; g[k] = (g[k] || 0) + 1; });
+  const filas = Object.entries(g).sort((a, b) => b[1] - a[1]);
+  barrasHorizontales('cau', 'tb-cau', 'tb-cau-alto', filas,
+    i => `${n0(filas[i][1])} · ${pct(filas[i][1] / (debajo.length || 1), 0)}`,
+    c => ` ${n0(c.parsed.x)} turno${c.parsed.x === 1 ? '' : 's'} · ${pct(c.parsed.x / (debajo.length || 1), 1)}`, true);
+  $('tb-cau-nota').textContent = debajo.length ? `${n0(debajo.length)} turnos debajo del objetivo, por su causa principal. Los importados del Excel no tienen causa: salen como «Sin explicar».` : 'Ningún turno debajo del objetivo.';
 }
 
 /* ═══════════════ ACCIONES (SPEC-011) ═══════════════ */

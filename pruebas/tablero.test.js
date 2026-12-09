@@ -1,0 +1,187 @@
+// Tablero (SPEC-014): primero la suma de indicadores sin navegador, luego la
+// pantalla con datos sembrados.   NODE_PATH=$(npm root -g) node pruebas/tablero.test.js
+// Requiere chart.js@4.4.7 instalado (npm i chart.js@4.4.7) para las gráficas.
+const fs = require('fs'), path = require('path');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const fuente = id => new RegExp(`<script id="${id}">([\\s\\S]*?)</script>`).exec(html)[1];
+const carga = (id, ...glob) => { const m = {exports: {}}; new Function('module', ...glob.map(g => g[0]), fuente(id))(m, ...glob.map(g => g[1])); return m.exports; };
+const Calculo = carga('js-calculo'), {SEMILLA} = carga('js-semilla');
+const Tablero = carga('js-tablero', ['Calculo', Calculo]);
+let fallas = 0, total = 0;
+const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
+const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-9);
+
+/* ── 1. Cuentas ── */
+{
+  const con = SEMILLA.conceptos, obj = Calculo.objetivosEn(SEMILLA.maquinas.FL1, '2026-06-01');
+  const tramos = [
+    {cantidad: 15000, minutos: 240, tipoEtiqueta: 'M', paros: {p_cambio_trabajo: {min: 40}, p_entonacion: {min: 30}, p_otro: {min: 20}}, merma: {m_arranque: {cant: 200}, m_tonalidad: {cant: 50}}},
+    {cantidad: 9000, minutos: 240, tipoEtiqueta: 'E', paros: {p_cambio_trabajo: {min: 50}, p_comedor: {min: 30}}, merma: {m_arranque: {cant: 100}, m_manchas: {cant: 80}}}
+  ];
+  const cs = tramos.map(t => Calculo.tramo(t, {con, area: 'FLEXO', obj, turno: 1}));
+  const r = Calculo.turno(cs, tramos);
+  // Igual que resumenDe de la app
+  const red = v => v == null || !isFinite(v) ? null : Math.round(v * 1e6) / 1e6;
+  const paros = {}; tramos.forEach(t => Object.entries(t.paros).forEach(([k, v]) => paros[k] = (paros[k] || 0) + v.min));
+  const res = {area: 'FLEXO', maquina: 'FL1', fecha: '2026-12-07', turno: 1, estado: 'cerrado', L: r.L, M: r.M, P: r.P, merma: r.merma,
+    objProd: red(r.objProd), arrDesc: red(r.arrDesc), cambios: r.cambios, paros,
+    ind: {vel: red(r.vel), disp: red(r.disp), prod: red(r.prod), mermaPct: red(r.mermaPct), objVel: r.objVel, objDisp: red(r.objDisp), objMerma: red(r.objMerma),
+      cambioMax: Math.max(...r.cambios), objCambio: r.objCambio}, fuera: []};
+  const t = Tablero.deResumen(res), a = Tablero.agregar([t]);
+  ok(t.cerrado && t.Mef === r.M - r.P && t.mermaNeta === r.merma - r.arrDesc && t.cambios.length === 2, 'un resumen se vuelve turno para sumar');
+  ok(cerca(a.ind.prod.v, r.prod, 1e-6) && cerca(a.ind.vel.v, r.vel, 1e-6) && cerca(a.ind.disp.v, r.disp, 1e-6) && cerca(a.ind.merma.v, r.mermaPct, 1e-6),
+    'un solo turno da los mismos indicadores que el reporte');
+  ok(cerca(a.ind.vel.obj, r.objVel) && cerca(a.ind.disp.obj, r.objDisp, 1e-6) && cerca(a.ind.merma.obj, r.objMerma, 1e-6) && a.ind.prod.obj === 1, 'y los mismos objetivos');
+  ok(cerca(a.ind.cumpl.v, r.cumplimiento, 1e-6), 'cumplimiento igual al del turno');
+  ok(a.ind.cambio.n === 2 && cerca(a.ind.cambio.v, (r.cambios[0] + r.cambios[1]) / 2) && a.ind.cambio.dentro === r.cambios.filter(c => c <= r.objCambio).length / 2, 'tiempo de cambio: promedio de los cambios y cuántos a tiempo');
+  // Resumen anterior a la v1.5.0: sin objProd, arrDesc ni cambios
+  const viejo = JSON.parse(JSON.stringify(res)); delete viejo.objProd; delete viejo.arrDesc; delete viejo.cambios;
+  const tv = Tablero.deResumen(viejo);
+  ok(cerca(tv.objProd, r.objProd, .1) && cerca(tv.mermaNeta, r.merma - r.arrDesc, .05) && tv.cambios[0] === Math.max(...r.cambios), 'resúmenes viejos: se deducen de sus indicadores');
+  ok(!Tablero.deResumen(Object.assign({}, res, {anulado: true})).cerrado && !Tablero.deResumen(Object.assign({}, res, {estado: 'borrador'})).cerrado, 'anulado o borrador no cuentan como cerrados');
+}
+{
+  // Se suma, no se promedian porcentajes
+  const T = (L, M, P, objProd, extra) => Object.assign({L, M, P, Mef: M - P, objProd, objVel: 100, objDisp: .5, objMerma: .05, mermaNeta: L * .04, cambios: [], objCambio: null, debajo: false, paros: {}}, extra || {});
+  const a = Tablero.agregar([T(10000, 480, 240, 20000), T(30000, 480, 80, 25000)]);
+  ok(cerca(a.ind.prod.v, 40000 / 45000), 'productividad = metros entre lo esperado, no promedio de porcentajes');
+  ok(cerca(a.ind.vel.v, 40000 / 640) && cerca(a.ind.disp.v, 640 / 960), 'velocidad y disponibilidad con los minutos de todos');
+  const b = Tablero.agregar([T(10000, 480, 240, 20000, {objVel: 100}), T(30000, 480, 80, 25000, {objVel: 200})]);
+  ok(cerca(b.ind.vel.obj, (100 * 240 + 200 * 400) / 640), 'objetivo de velocidad ponderado por minutos efectivos');
+  const c = Tablero.agregar([T(10000, 480, 240, 20000, {objMerma: .04}), T(30000, 480, 80, 25000, {objMerma: .06})]);
+  ok(cerca(c.ind.merma.obj, (.04 * 10000 + .06 * 30000) / 40000) && cerca(c.ind.merma.v, .04), 'merma y su objetivo ponderados por metros');
+  const d = Tablero.agregar([T(10000, 480, 240, null, {objVel: null, objDisp: null})]);
+  ok(d.ind.prod.v == null && d.ind.vel.obj == null && Tablero.cumple('vel', d.ind.vel) === null && cerca(d.ind.vel.v, 10000 / 240), 'sin objetivos: valor sí, cumple no se dice');
+  ok(Tablero.cumple('merma', {v: .05, obj: .052}) === true && Tablero.cumple('merma', {v: .06, obj: .052}) === false && Tablero.cumple('prod', {v: .99, obj: 1}) === false, 'cumple: en merma menos es mejor');
+  ok(cerca(Tablero.contraObjetivo({v: .06, obj: .05}), 1.2) && Tablero.contraObjetivo({v: 1, obj: null}) === null, 'valor contra objetivo');
+  const p = Tablero.pareto([{paros: {a: 30, b: 10}}, {paros: {a: 5, c: 0, b: 40}}], id => id);
+  ok(JSON.stringify(p) === JSON.stringify([['b', 50], ['a', 35]]), 'pareto: suma, ordena y quita ceros');
+  ok(JSON.stringify(Tablero.pareto([{paros: {a: 30, b: 10}}], () => 'x')) === JSON.stringify([['x', 40]]), 'pareto por categoría junta conceptos');
+}
+
+/* ── 2. Periodos ── */
+{
+  const R = (p, h) => JSON.stringify(Tablero.rango(p, h));
+  ok(R('semana', '2026-12-09') === '{"desde":"2026-12-07","hasta":"2026-12-09"}' && R('semana', '2026-12-06') === '{"desde":"2026-11-30","hasta":"2026-12-06"}', 'la semana empieza en lunes');
+  ok(R('mes', '2026-12-09') === '{"desde":"2026-12-01","hasta":"2026-12-09"}' && R('mes_ant', '2026-01-15') === '{"desde":"2025-12-01","hasta":"2025-12-31"}', 'mes y mes anterior, también en enero');
+  ok(R('3m', '2026-02-10') === '{"desde":"2025-12-01","hasta":"2026-02-10"}' && R('anio', '2026-12-09') === '{"desde":"2026-01-01","hasta":"2026-12-09"}' && R('anio_ant', '2026-12-09') === '{"desde":"2025-01-01","hasta":"2025-12-31"}', 'tres meses, año y año anterior');
+  ok(Tablero.granularidad('2026-12-01', '2026-12-31') === 'dia' && Tablero.granularidad('2026-12-01', '2027-01-01') === 'semana' && Tablero.granularidad('2026-01-01', '2026-07-09') === 'semana' && Tablero.granularidad('2026-01-01', '2026-07-10') === 'mes', 'día hasta 31 días, semana hasta 190, luego mes');
+  const ks = Tablero.claves('2026-11-04', '2026-11-24', 'semana');
+  ok(JSON.stringify(ks) === '["2026-11-02","2026-11-09","2026-11-16","2026-11-23"]', 'semanas del periodo, aunque no tengan datos');
+  ok(JSON.stringify(Tablero.meses('2025-11-20', '2026-02-01')) === '["2025-11","2025-12","2026-01","2026-02"]', 'meses que cruzan el año');
+  ok(Tablero.anioAntes('2028-02-29') === '2027-02-28' && Tablero.anioAntes('2026-12-09') === '2025-12-09', 'un año antes (29 de febrero → 28)');
+}
+
+/* ── 3. Pantalla ── */
+const {abrir, espera, txt, chromium, baseConCatalogos} = require('./arnes.js');
+const HOY = new Date(2026, 11, 9, 10).getTime();   // miércoles 9 de diciembre, 10:00
+const rs = (fecha, maquina, turno, L, objProd, extra) => {
+  const area = /^FL/.test(maquina) ? 'FLEXO' : 'ROTO', M = 480, P = 120;
+  return Object.assign({area, maquina, fecha, turno, estado: 'cerrado', origen: 'app', L, M, P, merma: L * .03, objProd, arrDesc: 0, cambios: [60],
+    paros: {p_cambio_trabajo: 60, p_otro: 60}, ind: {vel: L / (M - P), disp: (M - P) / M, prod: L / objProd, mermaPct: .03, objVel: 95, objDisp: .55, objMerma: .05, cambioMax: 60, objCambio: 90},
+    fuera: L < objProd ? ['productividad'] : [], causa: L < objProd ? 'mantenimiento' : null}, extra || {});
+};
+const id = (f, m, t) => `${f}_${m}_${t}`;
+function base(){
+  const resumen = {'2026-12': {}, '2025-12': {}};
+  const pon = (r) => { resumen[r.fecha.slice(0, 7)][id(r.fecha, r.maquina, r.turno)] = r; };
+  pon(rs('2026-12-07', 'FL1', 1, 20000, 25000));
+  pon(rs('2026-12-07', 'FL1', 2, 30000, 25000));
+  pon(rs('2026-12-07', 'RT7', 1, 27200, 30000));
+  pon(rs('2026-12-08', 'FL2', 1, 99999, 35000, {estado: 'borrador'}));
+  pon(rs('2026-12-07', 'FL2', 1, 99999, 35000, {anulado: true}));
+  pon(rs('2025-12-08', 'FL1', 1, 10000, 25000, {origen: 'excel', fuera: ['productividad'], causa: null}));
+  return baseConCatalogos({resumen,
+    noTrabajados: {'2026-12': {[id('2026-12-07', 'FL1', 3)]: {causa: 'sin_programa', porNomina: '1237'}}},
+    acciones: {a1: {estado: 'abierta', que: 'Revisar rodillo', area: 'FLEXO', maquina: 'FL1', fechaCompromiso: '2026-12-01', causa: 'mantenimiento'},
+               a2: {estado: 'cerrada', que: 'Ajustar tensión', area: 'ROTO', maquina: 'RT7', fechaCompromiso: '2026-12-20', causa: 'proceso'}}});
+}
+const kpi = (p, k) => txt(p, `[data-kpi="${k}"]`);
+const listo = p => p.waitForFunction(() => /Actualizado/.test(document.getElementById('tb-estado').textContent) && !document.getElementById('pg-tablero').classList.contains('cargando'));
+const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getChart(document.getElementById(c)); return g ? {n: g.data.datasets.length, etiquetas: g.data.labels, datos: g.data.datasets.map(d => d.data)} : null; }, c);
+
+(async () => {
+  const b = await chromium.launch();
+  // ── Administrador ──
+  {
+    const p = await abrir(b, '2058', {fecha: HOY, db: base()});
+    ok(await p.$('#nav button:has-text("Tablero")') != null, 'el administrador ve la pestaña Tablero');
+    await p.click('#nav button:has-text("Tablero")'); await listo(p);
+    ok(await p.inputValue('#tb-periodo') === '3m' && await p.inputValue('#tb-desde') === '2026-10-01' && await p.inputValue('#tb-hasta') === '2026-12-09', 'abre en los últimos tres meses');
+    const prod = await kpi(p, 'prod');
+    ok(/96\.5%/.test(prod) && /✗ no cumple/.test(prod), 'productividad: 77,200 m entre 80,000 esperados, sin borradores ni anulados: ' + prod);
+    ok(/año anterior: 40%/.test(prod) && /▲ 56\.5 pts/.test(prod), 'comparación con el año anterior: ' + prod);
+    ok(/77,200 m/.test(await kpi(p, 'produccion')), 'producción del periodo');
+    const tur = await kpi(p, 'turnos');
+    ok(/^Turnoscerrados3/.test(tur.replace(/\s+/g, "")) && /2 debajo del objetivo \(67%\)/.test(tur), 'turnos cerrados y cuántos debajo: ' + tur);
+    const acc = await kpi(p, 'acciones');
+    ok(/1 abierta\b/.test(acc) && /✗ 1 vencida\b/.test(acc), 'acciones abiertas y vencidas: ' + acc);
+    ok(/6 h/.test(await kpi(p, 'perdido')) && /50% en «Otro»/.test(await kpi(p, 'perdido')), 'tiempo de paro y cuánto en «Otro»');
+    let g = await grafica(p, 'tb-tend');
+    ok(g && g.n === 3 && g.etiquetas.length === 11 && g.etiquetas[0] === 'sem. 28 sep', 'tendencia por semana: Flexografía, Rotograbado y el objetivo: ' + JSON.stringify(g && g.etiquetas.slice(0, 2)));
+    ok(g && g.datos[0][10] === 100 && g.datos[1][10] === 90.7 && g.datos[2].every(v => v === 100), 'la última semana: flexo 100%, roto 90.7%, objetivo 100%');
+    g = await grafica(p, 'tb-maqs');
+    ok(g && JSON.stringify(g.etiquetas) === '["RT7","FL1"]' && JSON.stringify(g.datos[0]) === '[90.7,100]', 'por máquina: de la peor a la mejor, en % de su objetivo');
+    ok(/Cambio de trabajo/.test(JSON.stringify((await grafica(p, 'tb-par')).etiquetas)), 'pareto de tiempo perdido');
+    ok(JSON.stringify((await grafica(p, 'tb-cau')).etiquetas) === '["Mantenimiento"]', 'causas de los turnos debajo del objetivo');
+    await p.click('#tb-inds [data-ind="vel"]'); await espera(p, 150);
+    ok(/^Velocidad por semana/.test(await txt(p, '#tb-tend-nota')) && /Velocidad como % de su objetivo/.test(await txt(p, '#tb-maq-nota')), 'cambiar de indicador cambia las dos gráficas');
+    await p.click('#tb-inds [data-ind="prod"]');
+    // Una máquina: clic en su renglón
+    await p.click('#tb-maq-tabla tr[data-maq="FL1"] td:first-child'); await espera(p, 200);
+    ok(await p.inputValue('#tb-maq') === 'FL1' && await p.inputValue('#tb-area') === 'FLEXO', 'clic en la máquina filtra el tablero');
+    ok(await p.$eval('#tb-maqs-caja', e => e.classList.contains('hide')), 'con una máquina se oculta la gráfica por máquina');
+    ok(/100%/.test(await kpi(p, 'prod')) && /✓ cumple/.test(await kpi(p, 'prod')), 'FL1 sola cumple su productividad');
+    const cob = await kpi(p, 'cobertura');
+    ok(/60%/.test(cob) && /2 sin registro de 5 esperados \(desde el Lun 7 dic\)/.test(cob), 'cobertura desde el primer turno en la app; dos en plazo no cuentan: ' + cob);
+    ok(/Sin programa/.test(await txt(p, '#tb-cob')), 'turnos no trabajados por causa');
+    ok((await grafica(p, 'tb-tend')).n === 2, 'una máquina: su línea y su objetivo');
+    // Ver reportes
+    await p.selectOption('#tb-maq', ''); await p.selectOption('#tb-area', ''); await p.dispatchEvent('#tb-area', 'change'); await espera(p, 150);
+    await p.click('#tb-maq-tabla [data-rep="RT7"]'); await espera(p, 400);
+    ok(!(await p.$eval('#pg-reportes', e => e.classList.contains('hide'))) && await p.inputValue('#rp-maq') === 'RT7' && await p.inputValue('#rp-mes') === '2026-12', '«Ver reportes» abre los reportes de esa máquina');
+    // Periodo sin datos
+    await p.click('#nav button:has-text("Tablero")'); await listo(p);
+    await p.selectOption('#tb-periodo', 'anio_ant'); await listo(p); await espera(p, 200);
+    ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso') || '') === false, 'año anterior: el turno importado de 2025 sí cuenta');
+    ok(/sin captura en la app/.test(await kpi(p, 'cobertura')), 'lo importado del Excel no mide cobertura');
+    await p.selectOption('#tb-periodo', 'personal'); await p.fill('#tb-desde', '2024-03-01'); await p.dispatchEvent('#tb-desde', 'change');
+    await p.fill('#tb-hasta', '2024-03-31'); await p.dispatchEvent('#tb-hasta', 'change'); await listo(p);
+    ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso')) && /—/.test(await kpi(p, 'prod')), 'periodo sin datos: lo dice y no inventa números');
+    ok(p.errores.length === 0, 'tablero sin errores ' + p.errores);
+    await p.close();
+  }
+  // ── Consulta (con las reglas reales) y supervisor ──
+  {
+    const p = await abrir(b, '900', {fecha: HOY, db: base()});
+    ok(await p.$('#nav button:has-text("Tablero")') != null, 'el de consulta ve el tablero');
+    await p.click('#nav button:has-text("Tablero")'); await listo(p);
+    ok(/96\.5%/.test(await kpi(p, 'prod')) && !(await txt(p, '#tb-aviso')) && /1 abierta/.test(await kpi(p, 'acciones')), 'y las reglas lo dejan leer resúmenes, no trabajados y acciones');
+    ok(p.errores.length === 0, 'consulta sin errores ' + p.errores);
+    await p.close();
+    const s = await abrir(b, '1237', {fecha: HOY, db: base()});
+    ok(await s.$('#nav button:has-text("Tablero")') == null, 'el supervisor no ve el tablero');
+    await s.close();
+  }
+  // ── Sin la librería de gráficas ──
+  {
+    const p = await abrir(b, '2058', {fecha: HOY, db: base(), sinGraficas: true});
+    await p.click('#nav button:has-text("Tablero")'); await listo(p);
+    ok(/No se pudo cargar la librería de gráficas/.test(await txt(p, '#tb-aviso')) && /96\.5%/.test(await kpi(p, 'prod')) && /RT7/.test(await txt(p, '#tb-maq-tabla')), 'sin gráficas: avisa y deja números y tablas');
+    ok(p.errores.length === 0, 'sin gráficas no truena ' + p.errores);
+    await p.close();
+  }
+  // ── Teléfono ──
+  {
+    const p = await abrir(b, '2058', {fecha: HOY, db: base(), viewport: {width: 390, height: 844}});
+    await p.click('#nav button:has-text("Tablero")'); await listo(p); await espera(p, 300);
+    const ancho = await p.evaluate(() => document.documentElement.scrollWidth);
+    ok(ancho <= 392, 'en el teléfono no hay desplazamiento lateral: ' + ancho);
+    await p.screenshot({path: '/tmp/tb-telefono.png', fullPage: true});
+    ok(p.errores.length === 0, 'teléfono sin errores ' + p.errores);
+    await p.close();
+  }
+  await b.close();
+  console.log(`\ntablero: ${total - fallas} de ${total} bien`);
+  process.exit(fallas ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

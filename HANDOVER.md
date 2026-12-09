@@ -126,7 +126,8 @@ Un solo `index.html`, sin compilación, con tres bloques de script:
 
 Los comentarios citan la spec que implementa cada parte (`SPEC-0XX`).
 
-La librería de Excel (`xlsx-js-style`) se carga solo al importar o exportar.
+La librería de Excel (`xlsx-js-style`) se carga solo al importar o exportar. La de gráficas (Chart.js 4.4.7, de jsDelivr) se carga solo al abrir el
+Tablero; si no carga, el tablero avisa y muestra tarjetas y tablas.
 
 ---
 
@@ -152,9 +153,10 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (63 casos por papel) | `node pruebas/reglas.test.js` |
 | `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (144 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, cobertura, papeles con las reglas reales, sin librería de gráficas y teléfono (56 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
 | `pruebas/importar.test.js` | Importación de 2025 y 2026 (con LAM → LAM1) y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
 
-Requieren Node 18+, Playwright con Chromium y `xlsx-js-style` instalados. Los
+Requieren Node 18+, Playwright con Chromium, `xlsx-js-style` y `chart.js@4.4.7` instalados. Los
 Excel reales no se suben al repositorio (traen nombres de personas).
 
 El simulador de reglas cubre lo que estas reglas usan, no todo el lenguaje de

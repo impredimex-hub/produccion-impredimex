@@ -56,7 +56,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok((await txt(p, '#login-err')) === 'Esta cuenta está dada de baja.', 'dado de baja: ' + await txt(p, '#login-err'));
     await p.fill('#in-nom', '900'); await p.fill('#in-pwd', 'clave900'); await p.click('#btn-entrar'); await espera(p, 800);
     const nav = await p.$$eval('#nav button', x => x.map(e => e.textContent));
-    ok(JSON.stringify(nav) === JSON.stringify(['Pendientes','Reportes','Acciones']), 'sin papel entra como Consulta: ' + nav);
+    ok(JSON.stringify(nav) === JSON.stringify(['Tablero','Pendientes','Reportes','Acciones']), 'sin papel entra como Consulta: ' + nav);
     ok((await txt(p, '#b-rol')) === 'Consulta', 'papel en el panel');
     ok(p.errores.length === 0, 'sin errores de JavaScript ' + p.errores);
     await p.close();

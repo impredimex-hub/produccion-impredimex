@@ -7,6 +7,26 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.0] — 2026-12-09
+
+### Agregado
+
+- **Tablero** (SPEC-014), para el administrador y consulta: indicadores del
+  periodo contra su objetivo (✓/✗) y contra el año anterior; tendencia por
+  área o por máquina; cada máquina como % de su objetivo; en qué se pierde el
+  tiempo; por qué no se cumplió, y cobertura de turnos. Filtros de periodo,
+  área y máquina; un clic en una máquina la filtra y «Ver reportes» abre sus
+  reportes. Cada gráfica tiene su tabla.
+- El resumen del turno guarda la cantidad esperada, el arranque descontado y
+  todos los cambios, para sumar sin deducir.
+
+### Notas
+
+- No cambian las reglas de la base: consulta ya podía leer resúmenes, no
+  trabajados y acciones.
+
+---
+
 ## [1.4.0] — 2026-12-08
 
 ### Agregado

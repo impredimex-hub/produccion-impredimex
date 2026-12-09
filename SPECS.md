@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.4.0
+**Versión vigente:** 1.5.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -205,7 +205,8 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 
 | Qué | CONSULTA | SUPERVISOR | ADMIN |
 |---|:-:|:-:|:-:|
-| Ver reportes, pendientes y tablero | ✓ | ✓ | ✓ |
+| Ver reportes y pendientes | ✓ | ✓ | ✓ |
+| Ver el tablero (SPEC-014) | ✓ | | ✓ |
 | Exportar a Excel | ✓ | ✓ | ✓ |
 | Capturar reporte de turno | | ✓ | ✓ |
 | Registrar turno no trabajado | | ✓ | ✓ |
@@ -734,27 +735,87 @@ Las causas nuevas que hay que considerar salen de lo que hoy cae en «Otro».
 
 # SPEC-014 — Tablero
 
-**Estado:** pendiente (fase 1.1). Mientras tanto, Reportes filtra por mes,
-máquina y «debajo del objetivo», y el Excel exportado trae todo.
+**Estado:** implementado (v1.5.0)
 
-### Alcance
-Lo que se revisa cada semana, por máquina, área y periodo (semana, mes, año,
-o rango):
+### Por qué
+Ver cómo avanzan las máquinas y los procesos contra sus indicadores, sin
+armar tablas dinámicas en el Excel. Decisión del 9 de diciembre de 2026.
 
-- Indicadores contra objetivo: velocidad, disponibilidad, productividad,
-  merma, cumplimiento, tiempo de cambio.
-- **Pareto de tiempo perdido** por concepto y por categoría.
-- **Pareto de causas de no cumplimiento** (SPEC-009).
-- Turnos esperados, trabajados, no trabajados (por causa) y **sin registro**.
-- % de tiempo en «Otro».
-- Acciones abiertas y vencidas.
-- Comparación contra el mismo periodo del año anterior (con el histórico
-  importado).
+### Actor
+`ADMIN` y `CONSULTA` («visualizador»). El supervisor no lo ve: su trabajo es
+capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
+
+### Filtros (una fila, arriba; todo lo de abajo obedece)
+- **Periodo:** esta semana, este mes, mes anterior, últimos 3 meses, este año,
+  año anterior, o desde–hasta a mano.
+- **Área** (proceso) y **máquina**.
+- **Comparar con el año anterior** (mismas fechas, un año antes).
+
+### Qué muestra
+1. **Tarjetas del periodo:** productividad, velocidad, disponibilidad, merma,
+   tiempo de cambio y cumplimiento, cada una con su objetivo, si cumple
+   (✓/✗ con texto, no solo color) y el valor del año anterior. Abajo:
+   producción, turnos cerrados y cuántos debajo del objetivo, cobertura de
+   turnos, tiempo perdido con su % en «Otro», y acciones abiertas y vencidas.
+2. **Tendencia** del indicador elegido por día, semana o mes (según el largo
+   del periodo): una línea por área si el área es «Todas», una por máquina si
+   se eligió área, una sola si se eligió máquina. Línea punteada del objetivo
+   cuando es el mismo para todas las líneas (productividad y cumplimiento,
+   100%; o una sola línea). Con su tabla.
+3. **Por máquina:** cada máquina como **% de su objetivo** en el indicador
+   elegido (100% = cumple; en merma y cambio, menos es mejor), ordenadas de
+   peor a mejor, y la tabla con todos sus indicadores. Un clic en la tabla
+   filtra el tablero a esa máquina; «Ver reportes» abre Reportes de esa
+   máquina y mes.
+4. **¿Dónde se pierde el tiempo?** Pareto de minutos de paro por concepto o
+   por categoría (SPEC-005), en horas y % del total.
+5. **¿Por qué no se cumplió?** Turnos debajo del objetivo por causa principal
+   (SPEC-009), con «sin explicar» aparte.
+6. **Cobertura de turnos:** esperados, con reporte, no trabajados por causa
+   y sin registro (los que siguen en plazo de captura no cuentan). Los
+   esperados salen del esquema de turnos que **hoy** tiene cada máquina, así
+   que en periodos viejos es aproximado. Lo importado del Excel no dice qué
+   turnos no se trabajaron: la cobertura se mide **desde el primer turno
+   registrado en la app** (reporte o no trabajado); un periodo solo con datos
+   del Excel no tiene cobertura.
+
+### Cómo se calcula
+- Con los resúmenes (SPEC-018), un mes a la vez y solo los meses del periodo
+  (R5). Lo leído se recuerda mientras la app está abierta; «Actualizar» lo
+  vuelve a leer.
+- Solo reportes **cerrados** (de la app o importados). Los borradores cuentan
+  para la cobertura, no para los indicadores.
+- **Se suma, no se promedian porcentajes** (como SPEC-008), y cada objetivo se
+  pondera por lo que pesa cada turno:
+  - Velocidad = Σ cantidad ÷ Σ (minutos − paros); objetivo ponderado por
+    minutos efectivos.
+  - Disponibilidad = Σ (minutos − paros) ÷ Σ minutos; objetivo ponderado por
+    minutos.
+  - Productividad = Σ cantidad ÷ Σ cantidad esperada, con la esperada de cada
+    turno = velocidad objetivo × minutos × disponibilidad objetivo.
+  - Merma = Σ merma sin el arranque permitido ÷ Σ cantidad; objetivo
+    ponderado por cantidad.
+  - Tiempo de cambio = promedio de los cambios del periodo contra el promedio
+    de sus objetivos.
+  - Cumplimiento: la fórmula del Anexo B sobre lo anterior.
+  Cada indicador usa los turnos que tienen ese objetivo; una máquina sin
+  objetivos suma a la producción, pero no a los indicadores.
+- El resumen guarda desde la v1.5.0 la lista de cambios del turno (`cambios`),
+  la cantidad esperada (`objProd`) y el arranque descontado (`arrDesc`); en los
+  anteriores se deducen de sus indicadores (del cambio, solo el más largo).
+
+### Gráficas
+- Chart.js 4.4.7 desde jsDelivr, cargado solo al abrir el tablero. Si no
+  carga, se avisa y se ven las tarjetas y las tablas.
+- Cada área y cada máquina tiene siempre el mismo color (orden del catálogo),
+  aunque se filtre. Verde y rojo solo dicen cumple / no cumple y van con ✓/✗.
+- Una sola escala por gráfica; cada gráfica tiene su tabla.
 
 ### Reglas de negocio
-- Se calcula con los resúmenes (SPEC-018), no leyendo cada reporte.
-- Cada número lleva al detalle de los reportes que lo forman.
-- Lo ven los tres papeles.
+- Colores: cada área y cada máquina tiene siempre el mismo color, aunque se
+  filtre. Verde y rojo solo significan cumple / no cumple, y van con ✓/✗.
+- Las gráficas se dibujan con Chart.js (cargado de cdn.jsdelivr.net la
+  primera vez que se abre el tablero, como SheetJS para Excel).
 
 ---
 

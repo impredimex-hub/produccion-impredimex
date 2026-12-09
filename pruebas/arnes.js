@@ -14,6 +14,10 @@ const { SEMILLA } = (() => {   // la semilla sale del propio index.html
 let XLSX_JS = null;
 try{ XLSX_JS = fs.readFileSync(process.env.XLSX_BUNDLE || require.resolve('xlsx-js-style/dist/xlsx.bundle.js'), 'utf8'); }
 catch(e){ try{ XLSX_JS = fs.readFileSync('/home/claude/herr/node_modules/xlsx-js-style/dist/xlsx.bundle.js', 'utf8'); }catch(_){} }
+// Chart.js para el tablero (SPEC-014): npm i chart.js@4.4.7
+let CHART_JS = null;
+try{ CHART_JS = fs.readFileSync(require.resolve('chart.js/dist/chart.umd.js'), 'utf8'); }
+catch(e){ try{ CHART_JS = fs.readFileSync('/home/claude/herr/node_modules/chart.js/dist/chart.umd.js', 'utf8'); }catch(_){} }
 
 const PADRON = {
   '2058': {nombreCompleto: 'MORENO GARCIA VICTOR', estatus: 'ACTIVO', puesto: 'GERENTE DE OPERACIONES', apps: ['produccion'], roles: {produccion: 'ADMIN'}},
@@ -71,7 +75,10 @@ async function abrir(navegador, nomina, opciones){
   await ctx.route('https://www.gstatic.com/**', r => r.fulfill({contentType: 'application/javascript',
     body: r.request().url().includes('firebase-app-compat') ? falso : ''}));
   await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType: 'text/css', body: ''}));
-  await ctx.route('https://cdn.jsdelivr.net/**', r => XLSX_JS ? r.fulfill({contentType: 'application/javascript', body: XLSX_JS}) : r.abort());
+  await ctx.route('https://cdn.jsdelivr.net/**', r => {
+    if(/chart\.js/.test(r.request().url())) return CHART_JS && !opciones.sinGraficas ? r.fulfill({contentType: 'application/javascript', body: CHART_JS}) : r.abort();
+    return XLSX_JS ? r.fulfill({contentType: 'application/javascript', body: XLSX_JS}) : r.abort();
+  });
   await ctx.route('https://mantoapp-push.victormorenogarcia05.workers.dev/**', async r => {
     if(r.request().method() === 'OPTIONS') return r.fulfill({status: 204});
     const {idToken, app, base} = JSON.parse(r.request().postData() || '{}');
