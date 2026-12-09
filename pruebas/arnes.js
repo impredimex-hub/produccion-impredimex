@@ -61,7 +61,7 @@ const REGLAS_CALIDAD = {rules: {cal: {'.read': 'auth != null'}}};
 
 async function abrir(navegador, nomina, opciones){
   opciones = opciones || {};
-  const ctx = await navegador.newContext({viewport: opciones.viewport || {width: 1366, height: 900}, serviceWorkers: 'block',
+  const ctx = await navegador.newContext({viewport: opciones.viewport || {width: 1366, height: 900}, serviceWorkers: 'block', deviceScaleFactor: opciones.escala || 1,
     locale: 'es-MX', timezoneId: 'America/Mexico_City', acceptDownloads: true});
   const p = await ctx.newPage();
   p.errores = [];
