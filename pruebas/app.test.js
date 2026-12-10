@@ -104,12 +104,20 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     // Indicadores del turno contra el cálculo propio
     const calc = await p.evaluate(() => { const c = calcularReporte(REP.data, REP.id); return {tramos: c.porTramo, turno: c.turno, fuera: c.fuera.map(f => f.id)}; });
     const c1 = calc.tramos[t1];
-    ok(c1.M === 240 && c1.P === 90 && Math.abs(c1.vel - 100) < 1e-9 && Math.abs(c1.disp - 0.625) < 1e-9, 'velocidad y disponibilidad del tramo');
+    // Reglas de la empresa (10 dic 2026): el cambio hasta su objetivo (70 de 90 min) no se le cuenta a la máquina
+    ok(c1.M === 240 && c1.P === 90 && c1.X === 70 && Math.abs(c1.vel - 100) < 1e-9 && Math.abs(c1.disp - 150 / 170) < 1e-9, 'velocidad y disponibilidad del tramo (sin el cambio hasta su objetivo): ' + c1.disp);
+    const c2 = calc.tramos[t2];
+    ok(c2.X === 30 && Math.abs(c2.disp - 165 / 210) < 1e-9, 'el comedor no resta disponibilidad: ' + c2.disp);
+    ok(calc.turno.X === 100 && Math.abs(calc.turno.disp - 315 / 380) < 1e-9 && Math.abs(calc.turno.objProd - (c1.objVel * 170 * c1.objDisp + c2.objVel * 210 * c2.objDisp)) < 1e-6,
+      'turno: disponibilidad y producción esperada sobre el tiempo disponible');
     ok(c1.cambio === 70, 'tiempo de cambio = cambio de trabajo + entonación (como el Excel): ' + c1.cambio);
     ok(c1.arrDesc === 160 && Math.abs(c1.mermaPct - (250 - 160) / 15000) < 1e-9, 'arranque + tonalidad, tope 160 m: ' + c1.arrDesc);
     ok(calc.turno.L === 24000 && calc.turno.M === 480 && calc.turno.P === 165, 'el turno suma los tramos');
     ok(calc.fuera.includes('disponibilidad') === (calc.turno.disp < 0.5482), 'evaluación contra objetivo');
     await p.click('#b-cerrar'); await espera(p, 400);
+    // Sin el cambio, la OP 1 da 169% de productividad: la app pregunta si es real
+    ok(/¿La productividad es real\?/.test(await txt(p, '#modal-box') || ''), 'productividad de 169% en la OP 1: pregunta si es real');
+    await p.click('#cf-si'); await espera(p, 400);
     ok(!!(await p.$('#nc-exp')), 'debajo del objetivo: pide explicación');
     const sugerida = await p.$eval('input[name="nc-principal"]:checked', e => e.value).catch(() => null);
     ok(sugerida === 'mantenimiento', 'sugiere la categoría con más tiempo (falla mecánica 45 > cambio de trabajo 40; comedor no cuenta): ' + sugerida);

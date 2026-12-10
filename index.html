@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.5.4';
+  const VERSION = '1.6.0';
 </script>
 
 <style>
@@ -677,6 +677,39 @@ const Calculo = (function(){
     return hubo ? suma : null;
   }
 
+  /* Reglas de la empresa que se apartan del Excel (decisión del 10 de diciembre
+     de 2026, SPEC-008). Sin reglas, las fórmulas son las del Excel:
+     · noImputables: los paros marcados «noRestaDisp» en el área no restan
+       disponibilidad ni se le exigen a la máquina en la producción esperada.
+     · cambioHastaObjetivo: el tiempo de cambio, hasta el objetivo de la
+       máquina, tampoco; lo que pasa del objetivo sí resta.
+     · cumplimientoContraObjetivo: en el cumplimiento, la productividad cuenta
+       contra su objetivo (95% o más = 100%; 47.5% = 50%).
+     La app las fija con usarReglas() al leer los catálogos; un cálculo puede
+     pasarlas en ctx.reglas (null = Excel). */
+  // Objetivo de productividad (SPEC-008): 95% de la producción esperada.
+  // Decisión del 10 de diciembre de 2026; antes era 100%.
+  const OBJ_PROD = 0.95;
+  let REGLAS = null;
+  function usarReglas(r){ REGLAS = r || null; }
+  const reglasDe = ctx => ctx && ctx.reglas !== undefined ? ctx.reglas : REGLAS;
+
+  /**
+   * Minutos del tramo que no se le cuentan a la máquina: los paros marcados
+   * como «no resta disponibilidad» y el tiempo de cambio hasta su objetivo
+   * (sin contar dos veces un paro que es de los dos).
+   */
+  function noImputable(t, con, area, reglas, cambio, objCambio){
+    if(!reglas || t.prueba) return 0;
+    let prog = 0, progEnCambio = 0;
+    if(reglas.noImputables) for(const k in (t.paros||{})) if(marca(con[k], 'noRestaDisp', area)){
+      prog += paro(t, k); if(marca(con[k], 'cambio', area)) progEnCambio += paro(t, k);
+    }
+    let x = prog;
+    if(reglas.cambioHastaObjetivo && cambio != null && objCambio) x += Math.min(Math.max(0, cambio - progEnCambio), objCambio);
+    return x;
+  }
+
   /**
    * Indicadores de un tramo. `op` trae lo acumulado de la OP en la máquina:
    * {cantidad, merma} con este tramo incluido, y `arrPrevio`, el arranque ya
@@ -692,8 +725,11 @@ const Calculo = (function(){
     const arrPropio = mermaArranque(t, con, area);
     const tope = obj ? obj.mermaArranque : 0;
     const arrDesc = arranqueDescontado(arrPropio, op.arrPrevio, tope);
+    const reglas = reglasDe(ctx);
     const r = { L, M, P, merma: mermaTot, arrDesc, buenos: L - mermaTot,
                 cambio: tiempoCambio(t, con, area) };
+    r.X = noImputable(t, con, area, reglas, r.cambio, obj ? num(obj.tiempoCambio) || null : null);
+    const D = M - r.X;          // tiempo disponible: lo que sí se le cuenta a la máquina
 
     // Velocidad: L / (M − P). Cero si todo fue merma; vacía si los paros
     // ocupan todo el tramo.
@@ -701,12 +737,12 @@ const Calculo = (function(){
     else if(P >= M - 1e-9) r.vel = null;
     else r.vel = Math.max(0, L / (M - P));
 
-    r.disp = M > 0 ? Math.max(0, (M - P) / M) : null;
+    r.disp = D > 0 ? Math.max(0, (M - P) / D) : null;
 
     if(obj){
       r.objVel  = num(obj.velocidadMin) || null;
       r.objDisp = obj.disp ? (num(obj.disp[turno]) || null) : null;
-      r.objProd = (r.objVel && r.objDisp && M) ? r.objVel * M * r.objDisp : null;
+      r.objProd = (r.objVel && r.objDisp && D > 0) ? r.objVel * D * r.objDisp : null;
       r.prod    = r.objProd ? L / r.objProd : null;
       const tipo = tipoEtiqueta(t.tipoEtiqueta);
       r.objMerma = obj.merma ? (tipo === 'M' ? num(obj.merma.M) : num(obj.merma[tipo] != null ? obj.merma[tipo] : obj.merma.E)) : null;
@@ -721,16 +757,18 @@ const Calculo = (function(){
     else if(mermaOP === metrosOP && !t.prueba) r.mermaPct = 1;
     else r.mermaPct = metrosOP ? (mermaTot - arrDesc) / metrosOP : null;
 
-    r.cumplimiento = cumplimiento(r);
+    r.cumplimiento = cumplimiento(r, reglas);
     return r;
   }
 
   // Promedio de las cuatro razones contra objetivo. La disponibilidad se topa
-  // en 1; la merma vale 1 si no hubo o si quedó debajo del objetivo.
-  function cumplimiento(r){
+  // en 1; la merma vale 1 si no hubo o si quedó debajo del objetivo. Con la
+  // regla, la productividad cuenta contra su objetivo y se topa en 1.
+  function cumplimiento(r, reglas){
+    if(reglas === undefined) reglas = REGLAS;
     if(!r.objVel || !r.objDisp || !r.objProd || r.vel == null || r.disp == null) return null;
     const d = Math.min(1, r.disp / r.objDisp);
-    const p = r.prod;
+    const p = reglas && reglas.cumplimientoContraObjetivo ? Math.min(1, r.prod / OBJ_PROD) : r.prod;
     const m = (!r.mermaPct || (r.objMerma / r.mermaPct) > 1) ? 1 : r.objMerma / r.mermaPct;
     const v = r.vel / r.objVel;
     return (d + p + m + v) / 4;
@@ -743,8 +781,9 @@ const Calculo = (function(){
    * Lo de los tramos de prueba se junta aparte en `prueba` ({tramos, L, M, P,
    * merma}, o null): se muestra en el turno, pero no entra en los indicadores.
    */
-  function turno(calcs, tramos){
-    let L = 0, M = 0, P = 0, mer = 0, arr = 0, objProd = 0, objMermaPond = 0, cambios = [];
+  function turno(calcs, tramos, reglas){
+    if(reglas === undefined) reglas = REGLAS;
+    let L = 0, M = 0, P = 0, X = 0, mer = 0, arr = 0, objProd = 0, objMermaPond = 0, cambios = [];
     let objVel = null, objDisp = null, objCambio = null, n = 0, prueba = null;
     calcs.forEach((c, i) => {
       if(tramos[i] && tramos[i].prueba){
@@ -753,7 +792,7 @@ const Calculo = (function(){
         return;
       }
       n++;
-      L += c.L; M += c.M; P += c.P; mer += c.merma; arr += c.arrDesc;
+      L += c.L; M += c.M; P += c.P; X += c.X || 0; mer += c.merma; arr += c.arrDesc;
       if(c.objProd) objProd += c.objProd;
       if(c.objMerma != null) objMermaPond += c.objMerma * (c.L || 0);
       if(c.objVel) objVel = c.objVel;
@@ -761,20 +800,16 @@ const Calculo = (function(){
       if(c.objCambio) objCambio = c.objCambio;
       if(c.cambio != null) cambios.push(c.cambio);
     });
-    const r = { tramos: n, L, M, P, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios, prueba };
+    const r = { tramos: n, L, M, P, X, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios, prueba };
     r.vel  = M - P > 0 ? L / (M - P) : (n ? null : null);
-    r.disp = M > 0 ? Math.max(0, (M - P) / M) : null;
+    r.disp = M - X > 0 ? Math.max(0, (M - P) / (M - X)) : null;
     r.objProd = objProd || null;
     r.prod = objProd ? L / objProd : null;
     r.mermaPct = !n ? null : L > 0 ? Math.max(0, (mer - arr) / L) : (mer > 0 ? 1 : 0);   // sin tramos que cuenten, no hay merma que evaluar
     r.objMerma = L > 0 && objMermaPond ? objMermaPond / L : null;
-    r.cumplimiento = cumplimiento(r);
+    r.cumplimiento = cumplimiento(r, reglas);
     return r;
   }
-
-  // Objetivo de productividad (SPEC-008): 95% de la producción esperada.
-  // Decisión del 10 de diciembre de 2026; antes era 100%.
-  const OBJ_PROD = 0.95;
 
   /**
    * Qué indicadores del turno quedaron debajo del objetivo (SPEC-009).
@@ -908,13 +943,16 @@ const Calculo = (function(){
    * resumen. Un turno cerrado cuando la productividad pedía 100% y que hizo
    * entre 95% y 100% ya no cuenta como debajo por productividad.
    */
+  // La base guarda las listas como objetos {0: …, 1: …}; se aceptan las dos formas.
+  const comoLista = x => Array.isArray(x) ? x : x && typeof x === 'object' ? Object.values(x) : [];
   function fueraVigente(r){
-    const f = (r && r.fuera) || [];
+    const f = comoLista(r && r.fuera);
     const prod = r && r.ind ? r.ind.prod : null;
     return f.filter(id => id !== 'productividad' || prod == null || prod < OBJ_PROD - 1e-9);
   }
 
   return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida, OBJ_PROD, fueraVigente,
+           usarReglas, reglas: () => REGLAS, noImputable, comoLista,
            arranqueDescontado, tiempoCambio, mermaArranque, sumaParos, sumaMerma,
            turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO };
 })();
@@ -940,16 +978,18 @@ const Tablero = (() => {
   /** Un resumen de turno → lo que se suma. Los anteriores a la v1.5.0 no
    *  traen objProd, arrDesc ni cambios: se deducen de sus indicadores. */
   function deResumen(r){
-    const i = r.ind || {}, L = +r.L || 0, M = +r.M || 0, P = +r.P || 0;
-    let objProd = r.objProd != null ? +r.objProd : (i.objVel && i.objDisp != null ? i.objVel * M * i.objDisp : null);
+    const i = r.ind || {}, L = +r.L || 0, M = +r.M || 0, P = +r.P || 0, X = Math.min(+r.noImp || 0, M);
+    let objProd = r.objProd != null ? +r.objProd : (i.objVel && i.objDisp != null ? i.objVel * (M - X) * i.objDisp : null);
     if(!(objProd > 0)) objProd = null;
     const mermaNeta = r.arrDesc != null ? Math.max(0, (+r.merma || 0) - r.arrDesc)
       : (i.mermaPct != null && L > 0 ? i.mermaPct * L : (+r.merma || 0));
-    const cambios = (Array.isArray(r.cambios) ? r.cambios : (i.cambioMax != null ? [i.cambioMax] : [])).filter(x => x != null && isFinite(x));
+    const cambios = (r.cambios ? Calculo.comoLista(r.cambios) : (i.cambioMax != null ? [i.cambioMax] : [])).map(Number).filter(x => isFinite(x));
     return { area: r.area, maquina: r.maquina, fecha: r.fecha, turno: +r.turno,
       cerrado: r.estado === 'cerrado' && !r.anulado, L, M, P, Mef: Math.max(0, M - P),
+      D: Math.max(0, M - X),          // tiempo disponible (sin lo que no se le cuenta a la máquina)
       objVel: i.objVel || null, objDisp: i.objDisp != null ? i.objDisp : null, objProd,
       mermaNeta, objMerma: i.objMerma != null ? i.objMerma : null, cambios, objCambio: i.objCambio || null,
+      X,
       fuera: Calculo.fueraVigente(r), debajo: Calculo.fueraVigente(r).length > 0, causa: r.causa || null, paros: r.paros || {} };
   }
 
@@ -957,14 +997,14 @@ const Tablero = (() => {
    *  turnos que tienen su objetivo; si ninguno lo tiene, todos, sin objetivo. */
   function agregar(ts){
     const out = {turnos: ts.length, debajo: ts.filter(t => t.debajo).length,
-      L: suma(ts, t => t.L), M: suma(ts, t => t.M), P: suma(ts, t => t.P), ind: {}};
+      L: suma(ts, t => t.L), M: suma(ts, t => t.M), P: suma(ts, t => t.P), X: suma(ts, t => t.X || 0), ind: {}};
     const conSin = (f, g) => { const a = ts.filter(t => f(t) && g(t)); return [a.length ? a : ts.filter(f), a.length > 0]; };
     let [b, tiene] = conSin(t => t.Mef > 0, t => t.objVel);
     let den = suma(b, t => t.Mef);
     out.ind.vel = {v: den ? suma(b, t => t.L) / den : null, obj: tiene ? suma(b, t => t.objVel * t.Mef) / den : null};
-    [b, tiene] = conSin(t => t.M > 0, t => t.objDisp != null);
-    den = suma(b, t => t.M);
-    out.ind.disp = {v: den ? suma(b, t => t.Mef) / den : null, obj: tiene ? suma(b, t => t.objDisp * t.M) / den : null};
+    [b, tiene] = conSin(t => t.D > 0, t => t.objDisp != null);
+    den = suma(b, t => t.D);
+    out.ind.disp = {v: den ? suma(b, t => t.Mef) / den : null, obj: tiene ? suma(b, t => t.objDisp * t.D) / den : null};
     b = ts.filter(t => t.objProd);
     const esperado = suma(b, t => t.objProd);
     out.ind.prod = {v: esperado ? suma(b, t => t.L) / esperado : null, obj: esperado ? Calculo.OBJ_PROD : null, esperado};
@@ -1034,6 +1074,7 @@ if(typeof module !== 'undefined') module.exports = Tablero;
    Objetivos y conceptos tomados del Excel «Base de datos impresión captura
    2026». */
 const SEMILLA = (function(){
+  const NO_RESTA_DISP = ['p_comedor', 'p_junta', 'p_falta_programa', 'p_falta_operador', 'p_falla_energia', 'p_liberacion_cliente'];
   const IMP = 'REPORTE IMPRESIÓN', LAM = 'REPORTE LAMINADORA', DEP = 'REPORTE DEPURADORA';
   const S = (...a) => a.reduce((o,k)=>(o[k]=true,o), {});
   const TODAS = S('FLEXO','ROTO','LAMINADO','DEPURADO');
@@ -1198,7 +1239,12 @@ const SEMILLA = (function(){
    'm_cambio_rasquetas','m_empalmes_proveedor','m_otro'
   ].forEach((id, i) => { conceptos[id].orden = i + 1; });
 
-  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, hojas:{IMP, LAM, DEP} };
+  // Paros que no restan disponibilidad ni se le exigen a la máquina (decisión
+  // del 10 de diciembre de 2026): en todas las áreas donde aplica cada uno.
+  NO_RESTA_DISP.forEach(id => { conceptos[id].noRestaDisp = Object.assign({}, conceptos[id].areas); });
+  const reglas = {noImputables: true, cambioHastaObjetivo: true, cumplimientoContraObjetivo: true, desde: '2026-12-10'};
+
+  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, reglas, NO_RESTA_DISP, hojas:{IMP, LAM, DEP} };
 })();
 
 /* Campos de detalle que puede pedir un concepto (SPEC-005). Qué concepto pide
@@ -1523,9 +1569,11 @@ function armarMaquinas(){
 }
 async function cargarCatalogos(releerManto = true){
   const [s] = await Promise.all([R('catalogos').once('value'), releerManto || !MANTO.en ? leerMaquinasManto() : null]);
-  const v = s.val() || {};
+  let v = s.val() || {};
+  if(await activarReglasIniciales(v)){ v = (await R('catalogos').once('value')).val() || {}; REGLAS_RECIEN = true; }
   CAT = { areas: v.areas || {}, conceptos: v.conceptos || {}, causas: v.causas || {}, noTrabajado: v.noTrabajado || {},
-          familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {} };
+          familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {}, reglas: v.reglas || null };
+  Calculo.usarReglas(CAT.reglas);
   armarMaquinas();
   catalogosVacios = !Object.keys(CAT.conceptos).length;
   const av = $('aviso-base'), avisos = [];
@@ -1538,6 +1586,7 @@ async function cargarCatalogos(releerManto = true){
   av.innerHTML = avisos.join('<br>');
   av.classList.toggle('hide', !avisos.length);
 }
+let REGLAS_RECIEN = false;
 const porOrden = (a, b) => (a[1].orden || 99) - (b[1].orden || 99) || String(a[1].nombre || a[0]).localeCompare(b[1].nombre || b[0]);
 function areasActivas(){ return Object.entries(CAT.areas).filter(([, a]) => a.activa).sort(porOrden); }
 function maquinasDe(area, todas){
@@ -2085,6 +2134,8 @@ function htmlIndicadores(r, ind, unidad, deTramoPrueba){
   if(deTramoPrueba) out.push('<span class="pill p-gris">corrida de prueba · no cuenta en los indicadores</span>');
   out.push(pillInd('Producido', r.L, n0((r.L || 0) + (pr ? pr.L : 0)) + ' ' + unidad, null));
   out.push(pillInd('Paros', r.P, n0((r.P || 0) + (pr ? pr.P : 0)) + ' min', null));
+  if(r.X > 0 && (ind.disponibilidad || ind.productividad))
+    out.push(`<span class="pill p-gris" title="Paros que no restan disponibilidad y tiempo de cambio hasta su objetivo (Catálogos → Indicadores)">no se le cuentan a la máquina: ${n0(r.X)} min</span>`);
   if(pr) out.push(`<span class="pill p-gris">${r.tramos ? `incluye prueba: ${n0(pr.L)} ${esc(unidad)} y ${n0(pr.P)} min, fuera de los indicadores`
     : 'solo hubo corrida de prueba: no se evalúa'}</span>`);
   const j = x => deTramoPrueba ? null : x;          // la prueba no se califica
@@ -2246,6 +2297,7 @@ function resumenDe(d, calc){
     prueba: r.prueba || null,                       // corridas de prueba: se muestran, no cuentan
     // SPEC-014: para sumar en el tablero sin deducir
     objProd: redondo(r.objProd), arrDesc: redondo(r.arrDesc), cambios: r.cambios.length ? r.cambios : null,
+    noImp: r.X ? redondo(r.X) : null,               // minutos que no se le cuentan a la máquina (SPEC-008)
     paros, mermas,
     ind: {vel: redondo(r.vel), disp: redondo(r.disp), prod: redondo(r.prod), mermaPct: redondo(r.mermaPct),
           cumplimiento: redondo(r.cumplimiento), objVel: r.objVel, objDisp: redondo(r.objDisp), objMerma: redondo(r.objMerma),
@@ -2872,9 +2924,9 @@ function prepararTablero(){
     $('tb-act').onclick = () => { TB.cache = {}; TB.acciones = null; actualizarTablero(); };
     $('tb-inds').innerHTML = TB_ORDEN.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(Tablero.IND[k].nombre)}</button>`).join('');
     $('tb-inds').onclick = e => { const b = e.target.closest('[data-ind]'); if(!b) return; TB.ind = b.dataset.ind; marcarSeg('tb-inds', 'ind', TB.ind); pintarTablero(); };
-    pintarFormulas();
     $('tb-par-por').onclick = e => { const b = e.target.closest('[data-por]'); if(!b) return; TB.paretoPor = b.dataset.por; marcarSeg('tb-par-por', 'por', TB.paretoPor); pintarTablero(); };
   }
+  pintarFormulas();
   actualizarTablero();
 }
 function marcarSeg(id, attr, v){ document.querySelectorAll(`#${id} [data-${attr}]`).forEach(b => b.classList.toggle('on', b.dataset[attr] === v)); }
@@ -2985,23 +3037,30 @@ function pintarFormulas(){
   const nc = id => esc((CAT.conceptos[id] || {}).nombre || id);
   const f = (id, nombre, ecuacion, cuerpo) => `<div class="tb-f" data-formula="${id}"><h4>${nombre}</h4><div class="tb-ecu">${ecuacion}</div>${cuerpo}</div>`;
   const cambio = conceptosMarcados('cambio'), arranque = conceptosMarcados('descuentaArranque'), acompana = conceptosMarcados('acompana');
+  const rg = CAT.reglas || {}, ni = !!(rg.noImputables || rg.cambioHastaObjetivo);
+  const noResta = rg.noImputables ? conceptosMarcados('noRestaDisp') : '';
+  const base = ni ? 'Tiempo disponible' : 'Minutos';
   caja.innerHTML = `
-    <p class="mini" style="margin-top:0">Son las mismas fórmulas del Excel «Base de datos impresión». Cada OP de un turno se calcula con sus datos;
-      el turno y el periodo <b>suman</b> metros y minutos, no promedian porcentajes. Lo importado del Excel se recalcula igual.</p>
+    <p class="mini" style="margin-top:0">Parten de las fórmulas del Excel «Base de datos impresión»${ni || rg.cumplimientoContraObjetivo ? ', con las reglas de la empresa (Catálogos → Indicadores)' : ''}.
+      Cada OP de un turno se calcula con sus datos; el turno y el periodo <b>suman</b> metros y minutos, no promedian porcentajes. Lo importado del Excel se calcula igual.</p>
     <div class="tb-terminos"><b>Producido</b>: metros capturados en cada OP (o la unidad del área) ·
       <b>Minutos</b>: de la hora de inicio a la de fin de cada OP ·
-      <b>Paros</b>: suma de todos los paros capturados, incluidos comedor y limpiezas ·
-      <b>Minutos efectivos</b>: minutos − paros</div>
+      <b>Paros</b>: suma de todos los paros capturados ·
+      <b>Minutos efectivos</b>: minutos − paros${ni ? ` ·
+      <b>Tiempo disponible</b>: minutos − lo que no se le cuenta a la máquina` : ''}</div>
+    ${ni ? `<div class="tb-terminos" data-formula-nocuenta><b>No se le cuenta a la máquina</b> (no resta disponibilidad ni se le exige en la producción esperada):
+      ${rg.noImputables ? `<ul style="margin:4px 0 4px 18px">${noResta || '<li>ningún paro marcado</li>'}</ul>` : ''}
+      ${rg.cambioHastaObjetivo ? `El <b>tiempo de cambio hasta el objetivo</b> de cada máquina; lo que pasa del objetivo sí cuenta.` : ''}</div>` : ''}
     <div class="tb-form">
       ${f('prod', 'Productividad', 'Producido ÷ Producción esperada',
-        `<p><b>Producción esperada</b> de cada OP = velocidad objetivo × minutos × disponibilidad objetivo del turno. Dice cuánto se produjo contra lo que la máquina debía producir en ese tiempo.</p>
+        `<p><b>Producción esperada</b> de cada OP = velocidad objetivo × ${ni ? 'tiempo disponible' : 'minutos'} × disponibilidad objetivo del turno. Dice cuánto se produjo contra lo que la máquina debía producir en ese tiempo.</p>
          <p><b>Objetivo:</b> ${pct(Calculo.OBJ_PROD, 0)} de lo esperado. <b>Periodo:</b> todo lo producido entre todo lo esperado.</p>`)}
       ${f('vel', 'Velocidad', 'Producido ÷ Minutos efectivos',
         `<p>En m/min, solo con el tiempo en que la máquina corrió. Si todo lo producido en la OP fue merma, vale 0.</p>
          <p><b>Objetivo:</b> la velocidad mínima de la máquina (Catálogos → Máquinas y objetivos). <b>Periodo:</b> todo lo producido entre todos los minutos efectivos; el objetivo se pondera por minutos efectivos.</p>`)}
-      ${f('disp', 'Disponibilidad', 'Minutos efectivos ÷ Minutos',
-        `<p>Qué parte del tiempo trabajado la máquina no estuvo parada.</p>
-         <p><b>Objetivo:</b> el de la máquina para ese turno (1, 2 o 3). <b>Periodo:</b> todos los minutos efectivos entre todos los minutos; el objetivo se pondera por minutos.</p>`)}
+      ${f('disp', 'Disponibilidad', 'Minutos efectivos ÷ ' + base,
+        `<p>Qué parte del tiempo ${ni ? 'que sí se le cuenta a la máquina' : 'trabajado'} no estuvo parada.${ni ? ' Los paros que no se le cuentan no la bajan.' : ' Todos los paros la bajan.'}</p>
+         <p><b>Objetivo:</b> el de la máquina para ese turno (1, 2 o 3). <b>Periodo:</b> todos los minutos efectivos entre ${ni ? 'todo el tiempo disponible' : 'todos los minutos'}; el objetivo se pondera por ${ni ? 'tiempo disponible' : 'minutos'}.</p>`)}
       ${f('merma', 'Merma', '(Merma − Arranque descontado) ÷ Producido',
         `<p><b>Arranque descontado:</b> la merma de arranque no cuenta hasta el tope de merma de arranque de la máquina, una sola vez por OP en esa máquina aunque la OP siga en otros turnos. Conceptos que se descuentan:</p>
          <ul>${arranque || '<li>ninguno</li>'}</ul>
@@ -3013,9 +3072,10 @@ function pintarFormulas(){
          <ul>${cambio || '<li>ninguno</li>'}</ul>
          <p><b>Objetivo:</b> el tiempo de cambio de la máquina; cada cambio se compara por separado. <b>Menos es mejor.</b> <b>Periodo:</b> el promedio de los cambios y qué porcentaje quedó dentro del objetivo.</p>`)}
       ${f('cumpl', 'Cumplimiento', 'Promedio de cuatro razones contra su objetivo',
-        `<ul><li>Disponibilidad ÷ objetivo, con tope de 100%</li><li>Productividad, tal cual (contra la producción esperada, como en el Excel)</li><li>Velocidad ÷ objetivo</li>
+        `<ul><li>Disponibilidad ÷ objetivo, con tope de 100%</li>
+           <li>${rg.cumplimientoContraObjetivo ? `Productividad ÷ ${pct(Calculo.OBJ_PROD, 0)}, con tope de 100% (por ejemplo, 47.5% vale 50%)` : 'Productividad, tal cual (como en el Excel)'}</li><li>Velocidad ÷ objetivo</li>
            <li>Merma: objetivo ÷ merma; 100% si no hubo merma o quedó dentro del objetivo</li></ul>
-         <p><b>Objetivo:</b> 100%. Velocidad y productividad pueden pasar de 100% y compensar otro indicador. <b>Periodo:</b> la misma fórmula con los valores del periodo.</p>`)}
+         <p><b>Objetivo:</b> 100%. ${rg.cumplimientoContraObjetivo ? 'La velocidad puede pasar de 100% y compensar otro indicador.' : 'Velocidad y productividad pueden pasar de 100% y compensar otro indicador.'} <b>Periodo:</b> la misma fórmula con los valores del periodo.</p>`)}
     </div>
     <div class="tb-terminos" style="margin-top:12px"><b>Turno debajo del objetivo:</b> uno o más de los indicadores que usa su área no se cumplió
       (productividad menor a ${pct(Calculo.OBJ_PROD, 0)}, velocidad o disponibilidad menor a su objetivo, merma mayor a su objetivo, o algún cambio más largo que su objetivo).
@@ -3413,7 +3473,7 @@ async function cerrarAccion(id){
 
 /* ═══════════════ CATÁLOGOS (SPEC-003, 004, 005; R1) ═══════════════ */
 const CAT_SUB = [['maquinas','Máquinas y objetivos'],['conceptos','Conceptos'],['causas','Causas'],['turnos','Turnos esperados'],
-                 ['areas','Áreas'],['etiquetas','Etiquetas'],['importar','Importar histórico']];
+                 ['areas','Áreas'],['etiquetas','Etiquetas'],['indicadores','Indicadores'],['importar','Importar histórico']];
 let catSub = 'maquinas';
 function pintarCatalogos(sub){
   if(sub) catSub = sub;
@@ -3429,13 +3489,14 @@ function pintarCatalogos(sub){
   }
   $('cat-subnav').innerHTML = CAT_SUB.map(([id, n]) => `<button class="${id === catSub ? 'on' : ''}" onclick="pintarCatalogos('${id}')">${n}</button>`).join('');
   ({maquinas: catMaquinas, conceptos: catConceptos, causas: catCausas, turnos: catTurnos, areas: catAreas,
-    etiquetas: catEtiquetas, importar: catImportar})[catSub]();
+    etiquetas: catEtiquetas, indicadores: catIndicadores, importar: catImportar})[catSub]();
 }
 async function cargarSemilla(){
   if(!(await confirmar('Cargar catálogos iniciales', 'Se escriben en la base las áreas, qué familia de Mantenimiento va en cada área, los objetivos y turnos esperados de cada máquina, los conceptos y las causas (Anexo C). Las máquinas no se cargan: salen del catálogo de Mantenimiento.', 'Cargar'))) return;
   try{
     await R('catalogos').set(JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
       causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias,
+      reglas: Object.assign({}, SEMILLA.reglas, {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre}),
       cargados: {en: Date.now(), porNomina: sesion.nomina}})));
     await cargarCatalogos(); toast('Catálogos cargados.'); armarNav(); verPagina('catalogos');
   }catch(e){ toast('No se pudieron cargar: ' + e.message, true); }
@@ -3561,10 +3622,11 @@ function catConceptos(){
     <div class="row c4"><div><label>Tipo</label><select onchange="catConceptos.tipo=this.value; catConceptos()"><option value="paro" ${ft === 'paro' ? 'selected' : ''}>Paros (minutos)</option><option value="merma" ${ft === 'merma' ? 'selected' : ''}>Merma</option></select></div>
       <div><label>Área</label><select onchange="catConceptos.area=this.value; catConceptos()"><option value="">Todas</option>${Object.entries(CAT.areas).sort(porOrden).map(([id, a]) => `<option value="${id}" ${id === fa ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></div></div>
     <div class="nota" style="margin:8px 0">El orden decide qué conceptos salen como botón en la captura (los ocho primeros de cada área).</div>
-    <div class="tabla-wrap"><table class="t"><tr><th class="num">Orden</th><th>Concepto</th><th>Áreas</th><th>Categoría</th><th>Pide</th><th class="num">Desde</th><th>Estado</th></tr>
+    <div class="tabla-wrap"><table class="t"><tr><th class="num">Orden</th><th>Concepto</th><th>Áreas</th><th>Categoría</th><th>Pide</th><th class="num">Desde</th>${ft === 'paro' ? '<th>No resta disponibilidad</th>' : ''}<th>Estado</th></tr>
     ${lista.map(([id, c]) => `<tr class="clic" onclick="editarConcepto('${id}')"><td class="num">${c.orden ?? ''}</td><td><b>${esc(c.nombre)}</b></td>
       <td>${Object.keys(c.areas || {}).map(a => esc((CAT.areas[a] || {}).nombre || a)).join(', ')}</td><td>${esc(nombreCausa(c.categoria))}</td>
       <td class="envuelve">${(c.pide || []).map(f => esc((DETALLES[f] || {}).et || f)).join(' · ')}</td><td class="num">${c.minimoDetalle || ''}</td>
+      ${ft === 'paro' ? `<td>${Object.keys(c.noRestaDisp || {}).filter(a => (c.areas || {})[a]).map(a => esc((CAT.areas[a] || {}).nombre || a)).join(', ')}</td>` : ''}
       <td>${c.activo ? '<span class="pill p-green">activo</span>' : '<span class="pill p-gris">inactivo</span>'}</td></tr>`).join('')}</table></div></div>`;
 }
 function editarConcepto(id){
@@ -3577,6 +3639,8 @@ function editarConcepto(id){
       <div><label>Pide detalle desde (min o cantidad)</label><input id="ec-min" inputmode="numeric" value="${c.minimoDetalle || 0}"></div></div>
     <label>Áreas donde aplica</label><div>${Object.entries(CAT.areas).sort(porOrden).map(([a, x]) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-weight:500;color:var(--text)">
       <input type="checkbox" style="width:auto" class="ec-area" value="${a}" ${(c.areas || {})[a] ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</div>
+    ${c.tipo === 'paro' ? `<label>No resta disponibilidad en (paro programado o ajeno a la máquina; Catálogos → Indicadores)</label><div>${Object.entries(CAT.areas).sort(porOrden).map(([a, x]) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-weight:500;color:var(--text)">
+      <input type="checkbox" style="width:auto" class="ec-nrd" value="${a}" ${(c.noRestaDisp || {})[a] ? 'checked' : ''}> ${esc(x.nombre)}</label>`).join('')}</div>` : ''}
     <label>Qué detalle pide al capturarlo</label><div>${Object.entries(DETALLES).map(([f, D]) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-weight:500;color:var(--text)">
       <input type="checkbox" style="width:auto" class="ec-pide" value="${f}" ${(c.pide || []).includes(f) ? 'checked' : ''}> ${esc(D.et)}</label>`).join('')}</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ec-activo" ${c.activo ? 'checked' : ''}> Activo (aparece en la captura)</label>
@@ -3591,6 +3655,7 @@ function editarConcepto(id){
     const nid = id || (tipo === 'paro' ? 'p_' : 'm_') + limpiaClave(nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')).replace(/-/g, '_').slice(0, 30) + '_' + Date.now().toString(36).slice(-3);
     const v = Object.assign({}, c, {nombre, tipo, areas, categoria: $('ec-cat').value, orden: num($('ec-orden').value) || 99,
       minimoDetalle: num($('ec-min').value) || 0, pide: [...document.querySelectorAll('.ec-pide:checked')].map(x => x.value), activo: $('ec-activo').checked});
+    if(tipo === 'paro'){ const nrd = {}; document.querySelectorAll('.ec-nrd:checked').forEach(x => { if(areas[x.value]) nrd[x.value] = true; }); v.noRestaDisp = Object.keys(nrd).length ? nrd : null; }
     if(!id){ v.creadoEn = Date.now(); v.creadoPor = sesion.nomina; v.excel = v.excel || {}; }
     if(await guardarCat('conceptos/' + nid, JSON.parse(JSON.stringify(v)), 'Concepto guardado.')) cerrarModal();
   };
@@ -3905,7 +3970,12 @@ async function ejecutarImportacion(){
           calcs[tid] = c;
           t.ind = JSON.parse(JSON.stringify({vel:c.vel, disp:c.disp, prod:c.prod, mermaPct:c.mermaPct, cumplimiento:c.cumplimiento, cambio:c.cambio, arrDesc:c.arrDesc,
             objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma}));
-          if(t.excel && t.excel.prod != null && c.prod != null && Math.abs(t.excel.prod - c.prod) > 0.001) distintos++;
+          // Contra el Excel se compara con sus fórmulas (sin las reglas de la empresa)
+          if(t.excel && t.excel.prod != null){
+            const cx = Calculo.reglas() ? Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
+              {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: t.op ? ctx : null, reglas: null}) : c;
+            if(cx.prod != null && Math.abs(t.excel.prod - cx.prod) > 0.001) distintos++;
+          }
           up[`ops/${k}/t/${id}_${tid}`] = {cant: Number(t.cantidad) || 0, merma: Calculo.sumaMerma(t), arrTon: Calculo.mermaArranque(t, CAT.conceptos, d.area),
             ts: tsTramo(d, t), fecha: d.fecha};
         });
@@ -3926,6 +3996,114 @@ async function ejecutarImportacion(){
     IMPORT = null; TB.cache = {};
     pintarCargas();
   }catch(e){ $('im-estado').textContent = 'Se detuvo: ' + e.message + '. Lo que alcanzó a escribirse queda; vuelve a importar el archivo y se salta lo que ya está.'; $('im-ok').disabled = false; }
+}
+
+/* ── Indicadores: reglas y recálculo (SPEC-008) ── */
+const REGLAS_TXT = {
+  noImputables: 'Los paros marcados «no resta disponibilidad» no cuentan contra la disponibilidad ni se le exigen a la máquina en la producción esperada.',
+  cambioHastaObjetivo: 'El tiempo de cambio, hasta el objetivo de cada máquina, tampoco cuenta; lo que pasa del objetivo sí.',
+  cumplimientoContraObjetivo: 'En el cumplimiento, la productividad cuenta contra su objetivo (95% o más vale 100%; 47.5% vale 50%).'
+};
+function catIndicadores(){
+  const r = CAT.reglas || {};
+  const marcados = areasActivas().map(([a, x]) => {
+    const ns = Object.entries(CAT.conceptos).filter(([, c]) => c.tipo === 'paro' && c.areas && c.areas[a] && c.noRestaDisp && c.noRestaDisp[a]).sort(porOrden).map(([, c]) => c.nombre);
+    return `<li><b>${esc(x.nombre)}:</b> ${ns.length ? esc(ns.join(', ')) : 'ninguno'}</li>`;
+  }).join('');
+  const meses = mesesDisponibles();
+  $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Reglas de los indicadores</div>
+      <p class="mini" style="margin-top:0">Sin reglas, los indicadores se calculan exactamente como el Excel «Base de datos impresión». Estas son las de la empresa:</p>
+      ${Object.entries(REGLAS_TXT).map(([k, t]) => `<label style="display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--text);font-weight:500">
+        <input type="checkbox" style="width:auto;margin-top:4px" class="rg" value="${k}" ${r[k] ? 'checked' : ''}> <span>${esc(t)}</span></label>`).join('')}
+      <div class="aviso" style="margin-top:10px">Paros que no restan disponibilidad (se marcan en <b>Conceptos</b>, por área):<ul style="margin:6px 0 0 18px">${marcados}</ul></div>
+      ${r.en ? `<div class="nota">Última vez que se cambiaron: ${esc(fechaHoraDe(r.en))}${r.porNombre ? ' · ' + esc(r.porNombre) : ''}.</div>` : ''}
+      <button class="btn" id="rg-ok" style="margin-top:8px">Guardar reglas</button></div>
+    <div class="card"><div class="card-t">Recalcular indicadores</div>
+      <p class="mini" style="margin-top:0">Al cambiar reglas, objetivos o marcas de conceptos, los turnos ya guardados conservan los indicadores con que se calcularon.
+        Recalcular los vuelve a calcular con lo de hoy, para que el tablero y los reportes comparen parejo. <b>No cambia ningún dato capturado</b>
+        (metros, horas, paros, merma, explicaciones); la merma de cada OP se conserva como se calculó. Los anulados no se tocan.</p>
+      <div class="row c4"><div><label>Desde</label><select id="rc-desde">${meses.slice().reverse().map(m => `<option value="${m}">${esc(nombreMes(m))}</option>`).join('')}</select></div>
+        <div><label>Hasta</label><select id="rc-hasta">${meses.map(m => `<option value="${m}">${esc(nombreMes(m))}</option>`).join('')}</select></div></div>
+      <button class="btn" id="rc-ok" style="margin-top:8px">Recalcular</button>
+      <div id="rc-estado" class="mini" style="margin-top:8px"></div></div>`;
+  $('rg-ok').onclick = async () => {
+    const v = Object.assign({}, CAT.reglas || {}, {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre});
+    document.querySelectorAll('.rg').forEach(x => { v[x.value] = x.checked; });
+    if(await guardarCat('reglas', JSON.parse(JSON.stringify(v)), 'Reglas guardadas. Recalcula los turnos ya guardados para que comparen parejo.')) pintarCatalogos('indicadores');
+  };
+  $('rc-ok').onclick = recalcularIndicadores;
+}
+/**
+ * Vuelve a calcular los indicadores de un reporte guardado con las reglas,
+ * objetivos y marcas de hoy. No toca lo capturado; la merma de cada OP se
+ * conserva (depende de toda la OP, incluso de otros turnos).
+ */
+function recalculoDe(d){
+  const obj = Calculo.objetivosEn(CAT.maquinas[d.maquina], d.fecha);
+  const lista = tramosOrdenados(d), calcs = {}, indTramo = {};
+  lista.forEach(([tid, t]) => {
+    const c = Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
+      {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: null});
+    if(t.ind){
+      if(t.ind.arrDesc != null) c.arrDesc = t.ind.arrDesc;
+      if(t.ind.mermaPct !== undefined) c.mermaPct = t.ind.mermaPct;
+      c.cumplimiento = Calculo.cumplimiento(c);
+    }
+    calcs[tid] = c;
+    indTramo[tid] = JSON.parse(JSON.stringify({vel: c.vel, disp: c.disp, prod: c.prod, mermaPct: c.mermaPct, cumplimiento: c.cumplimiento,
+      cambio: c.cambio, arrDesc: c.arrDesc, objVel: c.objVel, objDisp: c.objDisp, objProd: c.objProd, objMerma: c.objMerma, noImp: c.X || null}));
+  });
+  const tr = Calculo.turno(lista.map(([tid]) => calcs[tid]), lista.map(([, t]) => t));
+  const ind = (CAT.areas[d.area] || {}).indicadores || {};
+  const calc = {turno: tr, fuera: Calculo.incumplidos(tr, ind), porTramo: calcs, obj, ind};
+  return {calc, indTramo, ind: JSON.parse(JSON.stringify(Object.assign({}, tr, {porTramo: undefined})))};
+}
+async function recalcularIndicadores(){
+  let desde = $('rc-desde').value, hasta = $('rc-hasta').value;
+  if(desde > hasta) [desde, hasta] = [hasta, desde];
+  const meses = mesesDisponibles().filter(m => m >= desde && m <= hasta).sort();
+  if(!(await confirmar('Recalcular indicadores', `Se recalculan los turnos de <b>${esc(nombreMes(desde))}</b> a <b>${esc(nombreMes(hasta))}</b> con las reglas y objetivos de hoy.
+    Lo capturado no cambia.`, 'Recalcular'))) return;
+  $('rc-ok').disabled = true;
+  const reglasHoy = {}; Object.keys(REGLAS_TXT).forEach(k => { reglasHoy[k] = !!(CAT.reglas || {})[k]; });
+  const marca = {en: Date.now(), porNomina: sesion.nomina, reglas: reglasHoy};
+  let turnos = 0, antes = 0, despues = 0;
+  try{
+    for(let i = 0; i < meses.length; i++){
+      const mes = meses[i];
+      $('rc-estado').textContent = `Recalculando ${nombreMes(mes)} (${i + 1} de ${meses.length})…`;
+      const reps = (await R('reportes/' + mes).once('value')).val() || {};
+      const up = {};
+      Object.entries(reps).forEach(([id, d]) => {
+        if(!d || d.anulado || !d.tramos) return;
+        const x = recalculoDe(d);
+        if(d.estado === 'cerrado' && d.ind && d.ind.prod != null) antes++;
+        up[`reportes/${mes}/${id}/ind`] = x.ind;
+        Object.entries(x.indTramo).forEach(([tid, v]) => { up[`reportes/${mes}/${id}/tramos/${tid}/ind`] = v; });
+        up[`reportes/${mes}/${id}/recalculado`] = marca;
+        const res = resumenDe(Object.assign({}, d, {ind: x.ind}), x.calc);
+        up[`resumen/${mes}/${id}`] = JSON.parse(JSON.stringify(res));
+        turnos++; if(d.estado === 'cerrado') despues++;
+      });
+      if(Object.keys(up).length) await R('').update(up);
+    }
+    TB.cache = {};
+    $('rc-estado').innerHTML = `<b>Listo.</b> Se recalcularon ${cuantos(turnos, 'turno', 'turnos')} de ${esc(nombreMes(desde))} a ${esc(nombreMes(hasta))}. Lo capturado no cambió.`;
+    toast('Indicadores recalculados.');
+  }catch(e){
+    $('rc-estado').textContent = `Se detuvo: ${textoError(e)}. Lo que alcanzó a recalcularse queda; vuelve a recalcular para terminar.`;
+  }finally{ $('rc-ok').disabled = false; }
+}
+/**
+ * Decisión del 10 de diciembre de 2026: una base con catálogos de antes no
+ * tiene reglas. La primera vez que entra el administrador se activan con los
+ * paros que no restan disponibilidad.
+ */
+async function activarReglasIniciales(v){
+  if(sesion.rol !== 'ADMIN' || !v.conceptos || v.reglas !== undefined) return false;
+  const up = {'catalogos/reglas': Object.assign({}, SEMILLA.reglas, {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, automatico: true})};
+  SEMILLA.NO_RESTA_DISP.forEach(id => { const c = v.conceptos[id]; if(c && c.areas && !c.noRestaDisp) up[`catalogos/conceptos/${id}/noRestaDisp`] = Object.assign({}, c.areas); });
+  try{ await R('').update(JSON.parse(JSON.stringify(up))); return true; }catch(e){ console.warn('Reglas iniciales:', e); return false; }
 }
 
 /* ── Deshacer una importación (SPEC-016): solo lo del Excel; lo de la app prevalece ── */

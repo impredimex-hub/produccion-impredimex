@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.5.4
+**Versión vigente:** 1.6.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -350,7 +350,7 @@ pide cada uno**. Este es el cambio de fondo respecto al Excel.
 | `tipo` | `paro` (minutos) o `merma` (metros, o la unidad del área) |
 | `areas` | Dónde aplica. Montaje de grabados y Curling solo flexo; Velo solo roto; el resto en ambas, según el uso de 2026 |
 | `categoria` | A qué causa de fondo pertenece (SPEC-009): Mantenimiento, Suministro de MP, Calidad de MP, Tintas, Ausentismo, Liberación del cliente, Calidad, Cambios y ajustes, Programa, Servicios, Operación normal |
-| `cuentaComoMuerto` | Si resta disponibilidad. Comedor sí (como hoy) |
+| `noRestaDisp` | En qué áreas el paro **no** resta disponibilidad ni se le exige a la máquina (SPEC-008, reglas de la empresa). De inicio: Comedor, Junta / capacitación, Falta de programa, Falta de operador, Falla de energía eléctrica, Liberación del cliente |
 | `cuentaEnCambio` | Si suma al tiempo de cambio (Anexo B) |
 | `pide` | Qué detalle exige al capturarlo (tabla abajo) |
 | `minimoDetalle` | A partir de cuántos minutos (o metros) se exige el detalle. 0 = siempre |
@@ -547,6 +547,46 @@ fórmulas (R6, Anexo B):
 | Cumplimiento | Promedio de los cuatro anteriores contra su objetivo |
 
 Más **tiempo de cambio** contra el objetivo de la máquina.
+
+### Reglas de la empresa (v1.6.0)
+Decisión del 10 de diciembre de 2026: tres reglas se apartan del Excel. Se
+prenden y apagan en **Catálogos → Indicadores** (`catalogos/reglas`); sin
+ellas, las fórmulas son exactamente las del Excel.
+
+1. **Paros que no se le cuentan a la máquina** (`noImputables`): los paros
+   marcados en el concepto como «no resta disponibilidad» en esa área
+   (`noRestaDisp`, en Catálogos → Conceptos). De inicio: Comedor, Junta /
+   capacitación, Falta de programa, Falta de operador, Falla de energía
+   eléctrica y Liberación del cliente, en todas sus áreas.
+2. **Cambio hasta su objetivo** (`cambioHastaObjetivo`): el tiempo de cambio
+   de cada OP, hasta el objetivo de tiempo de cambio de la máquina, tampoco se
+   cuenta; lo que pasa del objetivo sí. Un paro que es del cambio y además no
+   resta (Falta de operador en laminado) se cuenta una sola vez.
+3. **Productividad en el cumplimiento contra su objetivo**
+   (`cumplimientoContraObjetivo`): entra como productividad ÷ 95%, con tope de
+   100% (47.5% vale 50%; 95% o más vale 100%).
+
+Con las reglas 1 y 2, **tiempo disponible = minutos − lo que no se le cuenta
+a la máquina**, y:
+
+| Indicador | Con las reglas |
+|---|---|
+| Velocidad | Igual: cantidad ÷ (minutos − paros) |
+| Disponibilidad | (minutos − paros) ÷ tiempo disponible |
+| Productividad | Cantidad ÷ (velocidad objetivo × tiempo disponible × disponibilidad objetivo) |
+
+- El turno suma el tiempo que no se cuenta de sus tramos (sin los de prueba).
+  El resumen lo guarda en `noImp`; el tablero suma con él.
+- La primera vez que entra un administrador a una base sin reglas, se activan
+  las tres y se marcan los seis paros (`reglas.automatico`).
+- **Recalcular indicadores** (Catálogos → Indicadores, por meses): vuelve a
+  calcular los reportes guardados con las reglas, objetivos y marcas de hoy,
+  para que el tablero y los reportes comparen parejo. No cambia nada
+  capturado; la merma de cada OP se conserva como se calculó (depende de toda
+  la OP); los anulados no se tocan. Cada reporte guarda `recalculado` (cuándo,
+  quién, con qué reglas).
+- Lo importado del Excel se calcula con las reglas; la comparación contra la
+  productividad del archivo usa las fórmulas del Excel.
 
 ### Reglas de negocio
 - **Merma por OP.** La fórmula del Excel suma todos los renglones de la OP en
@@ -805,10 +845,11 @@ capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
   pondera por lo que pesa cada turno:
   - Velocidad = Σ cantidad ÷ Σ (minutos − paros); objetivo ponderado por
     minutos efectivos.
-  - Disponibilidad = Σ (minutos − paros) ÷ Σ minutos; objetivo ponderado por
-    minutos.
+  - Disponibilidad = Σ (minutos − paros) ÷ Σ tiempo disponible; objetivo
+    ponderado por tiempo disponible (sin las reglas de SPEC-008, el tiempo
+    disponible son los minutos).
   - Productividad = Σ cantidad ÷ Σ cantidad esperada, con la esperada de cada
-    turno = velocidad objetivo × minutos × disponibilidad objetivo.
+    turno = velocidad objetivo × tiempo disponible × disponibilidad objetivo.
   - Merma = Σ merma sin el arranque permitido ÷ Σ cantidad; objetivo
     ponderado por cantidad.
   - Tiempo de cambio = promedio de los cambios del periodo contra el promedio

@@ -42,10 +42,15 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
 }
 {
   // Se suma, no se promedian porcentajes
-  const T = (L, M, P, objProd, extra) => Object.assign({L, M, P, Mef: M - P, objProd, objVel: 100, objDisp: .5, objMerma: .05, mermaNeta: L * .04, cambios: [], objCambio: null, debajo: false, paros: {}}, extra || {});
+  const T = (L, M, P, objProd, extra) => Object.assign({L, M, P, Mef: M - P, D: M, X: 0, objProd, objVel: 100, objDisp: .5, objMerma: .05, mermaNeta: L * .04, cambios: [], objCambio: null, debajo: false, paros: {}}, extra || {});
   const a = Tablero.agregar([T(10000, 480, 240, 20000), T(30000, 480, 80, 25000)]);
   ok(cerca(a.ind.prod.v, 40000 / 45000), 'productividad = metros entre lo esperado, no promedio de porcentajes');
   ok(cerca(a.ind.vel.v, 40000 / 640) && cerca(a.ind.disp.v, 640 / 960), 'velocidad y disponibilidad con los minutos de todos');
+  // Con tiempo que no se le cuenta a la máquina (reglas del 10 de diciembre)
+  const e = Tablero.agregar([T(10000, 480, 240, 20000, {X: 60, D: 420}), T(30000, 480, 80, 25000, {X: 0, D: 480, objDisp: .6})]);
+  ok(cerca(e.ind.disp.v, 640 / 900) && cerca(e.ind.disp.obj, (.5 * 420 + .6 * 480) / 900) && cerca(e.ind.vel.v, 40000 / 640), 'disponibilidad sobre el tiempo disponible; la velocidad igual');
+  const dr = Tablero.deResumen({estado: 'cerrado', L: 1000, M: 480, P: 200, noImp: 80, ind: {objVel: 100, objDisp: .5}});
+  ok(dr.X === 80 && dr.D === 400 && cerca(dr.objProd, 100 * 400 * .5), 'el resumen trae los minutos que no se cuentan; sin objProd se deduce con el tiempo disponible');
   const b = Tablero.agregar([T(10000, 480, 240, 20000, {objVel: 100}), T(30000, 480, 80, 25000, {objVel: 200})]);
   ok(cerca(b.ind.vel.obj, (100 * 240 + 200 * 400) / 640), 'objetivo de velocidad ponderado por minutos efectivos');
   const c = Tablero.agregar([T(10000, 480, 240, 20000, {objMerma: .04}), T(30000, 480, 80, 25000, {objMerma: .06})]);
@@ -165,11 +170,15 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     // Cómo se calcula cada indicador
     const formulas = await p.$$eval('#tb-formulas [data-formula]', x => x.map(e => [e.dataset.formula, e.querySelector('h4').textContent, e.querySelector('.tb-ecu').textContent]));
     ok(JSON.stringify(formulas.map(x => x[0])) === '["prod","vel","disp","merma","cambio","cumpl"]', 'debajo de la cobertura: cómo se calcula cada uno de los seis indicadores');
-    ok(formulas[0][2] === 'Producido ÷ Producción esperada' && formulas[1][2] === 'Producido ÷ Minutos efectivos' && formulas[2][2] === 'Minutos efectivos ÷ Minutos'
+    ok(formulas[0][2] === 'Producido ÷ Producción esperada' && formulas[1][2] === 'Producido ÷ Minutos efectivos' && formulas[2][2] === 'Minutos efectivos ÷ Tiempo disponible'
        && formulas[3][2] === '(Merma − Arranque descontado) ÷ Producido', 'con su fórmula');
     const fc = await txt(p, '[data-formula="cambio"]'), fm = await txt(p, '[data-formula="merma"]');
     ok(/Flexografía:[^\n]*Cambio de trabajo/.test(fc) && /Montaje de grabados/.test(fc), 'los conceptos del cambio salen del catálogo: ' + fc.slice(0, 120));
     ok(/Laminado: Arranque(?!, Tonalidad)/.test(fm) && /Flexografía: Arranque, Tonalidad/.test(fm), 'y los del arranque descontado, por área');
+    const nc = await txt(p, '[data-formula-nocuenta]');
+    ok(/Flexografía:[^\n]*Comedor/.test(nc) && /Junta \/ capacitación/.test(nc) && /Falta de programa/.test(nc) && /Falta de operador/.test(nc)
+       && /Falla de energía eléctrica/.test(nc) && /Liberación del cliente/.test(nc) && /tiempo de cambio hasta el objetivo/.test(nc), 'dice qué no se le cuenta a la máquina: ' + nc.slice(0, 160));
+    ok(/Productividad ÷ 95%, con tope de 100%/.test(await txt(p, '[data-formula="cumpl"]')), 'y cómo entra la productividad en el cumplimiento');
     const enOrden = await p.evaluate(() => { const c = document.getElementById('tb-cob').closest('.card'), f = document.getElementById('tb-formulas').closest('.card');
       return !!(c.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); });
     ok(enOrden, 'va después de la cobertura de turnos');

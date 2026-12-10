@@ -32,13 +32,12 @@ const contar = (a, filtro) => { let n = 0; Object.values((a.prod || {}).reportes
   ok(Object.keys(a.prod.resumen).length >= 12, 'resúmenes por mes: ' + Object.keys(a.prod.resumen).join(','));
   const unRep = Object.values(a.prod.reportes['2025-03'])[0];
   ok(unRep.origen === 'excel' && unRep.estado === 'cerrado' && /2025|e25/.test(unRep.archivo), 'lo importado queda marcado como Excel');
-  // Comparación con lo que el Excel calculó
-  let iguales = 0, distintos = 0;
-  Object.values(a.prod.reportes).forEach(m => Object.values(m).forEach(r => Object.values(r.tramos).forEach(t => {
-    if(!t.excel || t.excel.prod == null || !t.ind || t.ind.prod == null) return;
-    if(Math.abs(t.excel.prod - t.ind.prod) < 1e-3) iguales++; else distintos++;
-  })));
-  ok(distintos < iguales * 0.02, `productividad igual a la del Excel en ${iguales}, distinta en ${distintos}`);
+  // Comparación con lo que el Excel calculó: con las fórmulas del Excel (sin las reglas de la empresa)
+  const log25 = Object.values(a.prod.importaciones || {})[0] || {};
+  ok(log25.distintosDelExcel < log25.importados * 0.02, `con las fórmulas del Excel, la productividad es la del archivo: ${log25.distintosDelExcel} distintos de ${log25.importados}`);
+  // Lo guardado ya usa las reglas de la empresa (SPEC-008): tiempo disponible
+  const rsm = Object.values(a.prod.resumen['2025-03']).filter(x => x.noImp > 0);
+  ok(rsm.length > 0 && rsm.every(x => x.ind.disp == null || x.ind.disp >= (x.M - x.P) / x.M - 1e-9), 'lo importado se guarda con el tiempo disponible: ' + rsm.length + ' turnos de marzo con minutos que no cuentan');
   // Las claves del Excel se traducen a las de Mantenimiento
   const maqs = new Set(); Object.values(a.prod.reportes).forEach(m => Object.values(m).forEach(r => maqs.add(r.maquina)));
   ok(maqs.has('LAM1') && !maqs.has('LAM') && !maqs.has('DEP'), 'LAM del Excel entra como LAM1: ' + [...maqs].sort().join(','));

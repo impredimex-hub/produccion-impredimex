@@ -70,6 +70,54 @@ ok(Calculo.causaSugerida({}, [{id: 'velocidad'}]) === 'productividad', 'sin paro
 const d = Calculo.turnoDeHora(new Date(2026, 11, 8, 3, 0));
 ok(d.turno === 3 && d.fecha === '2026-12-07', 'a las 3 a. m. es el tercer turno del día anterior');
 
+// Reglas de la empresa (10 de diciembre de 2026). Sin reglas, todo lo de arriba es el Excel.
+{
+  const RG = SEMILLA.reglas;
+  ok(Calculo.reglas() === null, 'sin reglas fijadas, las fórmulas del Excel');
+  const base = {con, area: 'FLEXO', obj: obj('FL1'), turno: 1, op: {cantidad: 15000, merma: 250, arrPrevio: 0}};
+  // El tramo típico: cambio de 70 min, dentro del objetivo de 90: no se le cuenta a la máquina
+  let x = Calculo.tramo(t, Object.assign({reglas: RG}, base));
+  ok(x.X === 70 && cerca(x.disp, 150 / 170) && cerca(x.vel, 100), 'cambio dentro de su objetivo: no resta disponibilidad; la velocidad no cambia');
+  ok(cerca(x.objProd, 95 * 170 * obj('FL1').disp[1]) && cerca(x.prod, 15000 / x.objProd), 'ni se exige en la producción esperada');
+  // Cambio de 120 min: solo 90 (el objetivo) no cuentan
+  const t2 = {cantidad: 9000, minutos: 240, paros: {p_cambio_trabajo: {min: 100}, p_entonacion: {min: 20}, p_comedor: {min: 30}, p_falla_mecanica: {min: 10}}, merma: {}};
+  x = Calculo.tramo(t2, Object.assign({reglas: RG}, base));
+  ok(x.cambio === 120 && x.X === 90 + 30 && cerca(x.disp, (240 - 160) / (240 - 120)), 'cambio de 120 contra 90: el exceso sí cuenta; el comedor no: ' + x.X);
+  // Cada paro marcado
+  ['p_comedor', 'p_junta', 'p_falta_programa', 'p_falta_operador', 'p_falla_energia', 'p_liberacion_cliente'].forEach(id => {
+    const r2 = Calculo.tramo({cantidad: 5000, minutos: 120, paros: {[id]: {min: 20}, p_falla_mecanica: {min: 10}}, merma: {}}, Object.assign({reglas: RG}, base, {op: null}));
+    ok(r2.X === 20 && cerca(r2.disp, 90 / 100), id + ' no resta disponibilidad');
+  });
+  ok(Calculo.tramo({cantidad: 5000, minutos: 120, paros: {p_falla_mecanica: {min: 30}}, merma: {}}, Object.assign({reglas: RG}, base, {op: null})).X === 0, 'una falla mecánica sí resta');
+  // Laminado: Falta de operador es del cambio y también no resta; no se cuenta dos veces
+  const lam = {cantidad: 5000, minutos: 240, paros: {p_cambio_trabajo: {min: 60}, p_autorizacion_calidad: {min: 10}, p_falta_operador: {min: 30}}, merma: {}};
+  const oLam = Calculo.objetivosEn(SEMILLA.maquinas.LAM1, '2026-06-01');
+  x = Calculo.tramo(lam, {con, area: 'LAMINADO', obj: oLam, turno: 1, reglas: RG});
+  const objC = oLam.tiempoCambio;
+  ok(x.X === 30 + Math.min(x.cambio - 30, objC), 'laminado: falta de operador no se cuenta dos veces: ' + x.X + ' cambio ' + x.cambio + ' obj ' + objC);
+  // Sin reglas, el mismo tramo como el Excel
+  x = Calculo.tramo(t2, Object.assign({reglas: null}, base));
+  ok(x.X === 0 && cerca(x.disp, 80 / 240), 'reglas apagadas: como el Excel');
+  // Solo el cambio, sin los paros marcados
+  x = Calculo.tramo(t2, Object.assign({reglas: {cambioHastaObjetivo: true}}, base));
+  ok(x.X === 90, 'solo la regla del cambio');
+  // Cumplimiento: productividad contra 95%, con tope
+  const rr = {objVel: 100, objDisp: .5, objProd: 1, vel: 100, disp: .5, mermaPct: 0, objMerma: .05};
+  ok(cerca(Calculo.cumplimiento(Object.assign({prod: .475}, rr), RG), (1 + .5 + 1 + 1) / 4), 'productividad de 47.5% vale 50% en el cumplimiento');
+  ok(cerca(Calculo.cumplimiento(Object.assign({prod: .97}, rr), RG), 1) && cerca(Calculo.cumplimiento(Object.assign({prod: 1.3}, rr), RG), 1), 'de 95% para arriba vale 100%');
+  ok(cerca(Calculo.cumplimiento(Object.assign({prod: 1.3}, rr), null), (1 + 1.3 + 1 + 1) / 4), 'sin la regla, como el Excel');
+  // Turno: suma el tiempo que no se cuenta; la prueba no cuenta
+  const ts = [t, t2, Object.assign({}, t2, {prueba: true})];
+  const cs = ts.map(z => Calculo.tramo(z, Object.assign({reglas: RG}, base)));
+  const tr = Calculo.turno(cs, ts, RG);
+  ok(tr.X === 70 + 120 && cerca(tr.disp, (480 - 250) / (480 - 190)) && cerca(tr.prod, 24000 / (cs[0].objProd + cs[1].objProd)), 'turno: suma el tiempo disponible; la prueba no cuenta');
+  // Fijadas para toda la app
+  Calculo.usarReglas(RG);
+  ok(Calculo.tramo(t, base).X === 70, 'usarReglas aplica a todos los cálculos');
+  Calculo.usarReglas(null);
+  ok(Calculo.tramo(t, base).X === 0, 'y se quitan');
+}
+
 // Comparación contra el Excel real
 if(process.env.EXCEL_JSON){
   const X = JSON.parse(fs.readFileSync(process.env.EXCEL_JSON, 'utf8'));

@@ -7,6 +7,29 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.6.0] — 2026-12-10
+
+### Cambiado (reglas de la empresa, SPEC-008)
+
+- **Disponibilidad sobre el tiempo disponible:** los paros que no se le
+  cuentan a la máquina (Comedor, Junta / capacitación, Falta de programa,
+  Falta de operador, Falla de energía eléctrica y Liberación del cliente) y el
+  tiempo de cambio hasta su objetivo ya no restan disponibilidad.
+- **Producción esperada** sobre el mismo tiempo disponible.
+- **Cumplimiento:** la productividad entra contra 95%, con tope de 100%.
+- La velocidad y la merma no cambian.
+
+### Agregado
+
+- Catálogos → **Indicadores**: prender o apagar cada regla y **recalcular**
+  los turnos ya guardados (no cambia nada capturado; conserva la merma).
+- Catálogos → Conceptos: «No resta disponibilidad en», por área.
+- La captura dice cuántos minutos no se le cuentan a la máquina.
+- Al entrar el administrador por primera vez se activan las reglas y se
+  marcan los seis paros.
+
+---
+
 ## [1.5.4] — 2026-12-10
 
 ### Cambiado

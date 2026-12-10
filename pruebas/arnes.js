@@ -33,7 +33,7 @@ const CLAVES = Object.fromEntries(Object.keys(PADRON).map(n => [n, 'clave' + n])
 
 function baseConCatalogos(extra){
   const prod = {catalogos: JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
-    causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias}))};
+    causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias, reglas: SEMILLA.reglas}))};
   return {prod: Object.assign(prod, extra || {})};
 }
 
