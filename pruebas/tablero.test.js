@@ -148,6 +148,17 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     await p.selectOption('#tb-periodo', 'personal'); await p.fill('#tb-desde', '2024-03-01'); await p.dispatchEvent('#tb-desde', 'change');
     await p.fill('#tb-hasta', '2024-03-31'); await p.dispatchEvent('#tb-hasta', 'change'); await listo(p);
     ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso')) && /—/.test(await kpi(p, 'prod')), 'periodo sin datos: lo dice y no inventa números');
+    // Cómo se calcula cada indicador
+    const formulas = await p.$$eval('#tb-formulas [data-formula]', x => x.map(e => [e.dataset.formula, e.querySelector('h4').textContent, e.querySelector('.tb-ecu').textContent]));
+    ok(JSON.stringify(formulas.map(x => x[0])) === '["prod","vel","disp","merma","cambio","cumpl"]', 'debajo de la cobertura: cómo se calcula cada uno de los seis indicadores');
+    ok(formulas[0][2] === 'Producido ÷ Producción esperada' && formulas[1][2] === 'Producido ÷ Minutos efectivos' && formulas[2][2] === 'Minutos efectivos ÷ Minutos'
+       && formulas[3][2] === '(Merma − Arranque descontado) ÷ Producido', 'con su fórmula');
+    const fc = await txt(p, '[data-formula="cambio"]'), fm = await txt(p, '[data-formula="merma"]');
+    ok(/Flexografía:[^\n]*Cambio de trabajo/.test(fc) && /Montaje de grabados/.test(fc), 'los conceptos del cambio salen del catálogo: ' + fc.slice(0, 120));
+    ok(/Laminado: Arranque(?!, Tonalidad)/.test(fm) && /Flexografía: Arranque, Tonalidad/.test(fm), 'y los del arranque descontado, por área');
+    const enOrden = await p.evaluate(() => { const c = document.getElementById('tb-cob').closest('.card'), f = document.getElementById('tb-formulas').closest('.card');
+      return !!(c.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    ok(enOrden, 'va después de la cobertura de turnos');
     ok(p.errores.length === 0, 'tablero sin errores ' + p.errores);
     await p.close();
   }
@@ -157,6 +168,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(await p.$('#nav button:has-text("Tablero")') != null, 'el de consulta ve el tablero');
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
     ok(/96\.5%/.test(await kpi(p, 'prod')) && !(await txt(p, '#tb-aviso')) && /1 abierta/.test(await kpi(p, 'acciones')), 'y las reglas lo dejan leer resúmenes, no trabajados y acciones');
+    ok((await p.$$('#tb-formulas [data-formula]')).length === 6, 'consulta también ve cómo se calcula');
     ok(p.errores.length === 0, 'consulta sin errores ' + p.errores);
     await p.close();
     const s = await abrir(b, '1237', {fecha: HOY, db: base()});

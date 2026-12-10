@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.5.2
+**Versión vigente:** 1.5.3
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -783,6 +783,11 @@ capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
    turnos no se trabajaron: la cobertura se mide **desde el primer turno
    registrado en la app** (reporte o no trabajado); un periodo solo con datos
    del Excel no tiene cobertura.
+7. **Cómo se calcula cada indicador** (v1.5.3), debajo de la cobertura: la
+   fórmula de productividad, velocidad, disponibilidad, merma, tiempo de
+   cambio y cumplimiento; su objetivo; cómo se suman en el periodo; qué es un
+   turno debajo del objetivo y qué no cuenta. Los conceptos del tiempo de
+   cambio y del arranque descontado se listan desde el catálogo, por área.
 
 ### Cómo se calcula
 - Con los resúmenes (SPEC-018), un mes a la vez y solo los meses del periodo

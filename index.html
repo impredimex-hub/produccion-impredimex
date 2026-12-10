@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.5.2';
+  const VERSION = '1.5.3';
 </script>
 
 <style>
@@ -216,6 +216,14 @@ textarea{min-height:64px;resize:vertical}
 #pg-tablero.cargando .tb-cuerpo{opacity:.45;transition:opacity .2s}
 .tb-tabla td.num,.tb-tabla th.num{font-variant-numeric:tabular-nums}
 .tb-tabla tr.clic:hover td{background:var(--navy-light)}
+.tb-terminos{font-size:12.5px;line-height:1.6;background:var(--navy-light);color:var(--navy-dark);border-radius:9px;padding:9px 12px;margin:8px 0 12px}
+.tb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.tb-f{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tb-f h4{margin:0 0 8px;font-size:14.5px;color:var(--navy-dark)}
+.tb-ecu{display:inline-block;font-weight:600;font-size:13.5px;color:var(--navy);background:var(--navy-light);border-radius:8px;padding:5px 10px;margin-bottom:6px}
+.tb-f p,.tb-f li{font-size:12.5px;line-height:1.55;color:var(--text2)}
+.tb-f p{margin:6px 0}.tb-f ul{margin:4px 0 6px;padding-left:18px}
+.tb-f b{color:var(--text)}
 details.tb-det>summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--navy);margin-top:10px}
 .accion-fila{border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}
 .accion-fila:first-child{border-top:0;margin-top:0}
@@ -510,6 +518,10 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
       <div class="card" style="margin-top:12px">
         <div class="card-t">Cobertura de turnos</div>
         <div id="tb-cob"></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="card-t">Cómo se calcula cada indicador</div>
+        <div id="tb-formulas"></div>
       </div>
     </div>
   </section>
@@ -2845,6 +2857,7 @@ function prepararTablero(){
     $('tb-act').onclick = () => { TB.cache = {}; TB.acciones = null; actualizarTablero(); };
     $('tb-inds').innerHTML = TB_ORDEN.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(Tablero.IND[k].nombre)}</button>`).join('');
     $('tb-inds').onclick = e => { const b = e.target.closest('[data-ind]'); if(!b) return; TB.ind = b.dataset.ind; marcarSeg('tb-inds', 'ind', TB.ind); pintarTablero(); };
+    pintarFormulas();
     $('tb-par-por').onclick = e => { const b = e.target.closest('[data-por]'); if(!b) return; TB.paretoPor = b.dataset.por; marcarSeg('tb-par-por', 'por', TB.paretoPor); pintarTablero(); };
   }
   actualizarTablero();
@@ -2940,6 +2953,60 @@ function pintarTablero(){
   pintarMaquinasTablero(cerrados, f);
   pintarPareto(cerrados);
   pintarCausasTablero(cerrados);
+}
+
+/* ── Cómo se calcula cada indicador (SPEC-014) ── */
+// Los conceptos que entran en el tiempo de cambio y en el arranque salen del
+// catálogo, así el texto siempre dice lo mismo que hace el cálculo.
+function conceptosMarcados(campo){
+  return areasActivas().map(([a, x]) => {
+    const ns = Object.entries(CAT.conceptos).filter(([, c]) => c && c.activo !== false && c.areas && c.areas[a] && c[campo] && c[campo][a])
+      .sort((p, q) => (p[1].orden || 99) - (q[1].orden || 99)).map(([, c]) => c.nombre);
+    return ns.length ? `<li><b>${esc(x.nombre)}:</b> ${esc(ns.join(', '))}</li>` : '';
+  }).join('');
+}
+function pintarFormulas(){
+  const caja = $('tb-formulas'); if(!caja) return;
+  const nc = id => esc((CAT.conceptos[id] || {}).nombre || id);
+  const f = (id, nombre, ecuacion, cuerpo) => `<div class="tb-f" data-formula="${id}"><h4>${nombre}</h4><div class="tb-ecu">${ecuacion}</div>${cuerpo}</div>`;
+  const cambio = conceptosMarcados('cambio'), arranque = conceptosMarcados('descuentaArranque'), acompana = conceptosMarcados('acompana');
+  caja.innerHTML = `
+    <p class="mini" style="margin-top:0">Son las mismas fórmulas del Excel «Base de datos impresión». Cada OP de un turno se calcula con sus datos;
+      el turno y el periodo <b>suman</b> metros y minutos, no promedian porcentajes. Lo importado del Excel se recalcula igual.</p>
+    <div class="tb-terminos"><b>Producido</b>: metros capturados en cada OP (o la unidad del área) ·
+      <b>Minutos</b>: de la hora de inicio a la de fin de cada OP ·
+      <b>Paros</b>: suma de todos los paros capturados, incluidos comedor y limpiezas ·
+      <b>Minutos efectivos</b>: minutos − paros</div>
+    <div class="tb-form">
+      ${f('prod', 'Productividad', 'Producido ÷ Producción esperada',
+        `<p><b>Producción esperada</b> de cada OP = velocidad objetivo × minutos × disponibilidad objetivo del turno. Dice cuánto se produjo contra lo que la máquina debía producir en ese tiempo.</p>
+         <p><b>Objetivo:</b> 100%. <b>Periodo:</b> todo lo producido entre todo lo esperado.</p>`)}
+      ${f('vel', 'Velocidad', 'Producido ÷ Minutos efectivos',
+        `<p>En m/min, solo con el tiempo en que la máquina corrió. Si todo lo producido en la OP fue merma, vale 0.</p>
+         <p><b>Objetivo:</b> la velocidad mínima de la máquina (Catálogos → Máquinas y objetivos). <b>Periodo:</b> todo lo producido entre todos los minutos efectivos; el objetivo se pondera por minutos efectivos.</p>`)}
+      ${f('disp', 'Disponibilidad', 'Minutos efectivos ÷ Minutos',
+        `<p>Qué parte del tiempo trabajado la máquina no estuvo parada.</p>
+         <p><b>Objetivo:</b> el de la máquina para ese turno (1, 2 o 3). <b>Periodo:</b> todos los minutos efectivos entre todos los minutos; el objetivo se pondera por minutos.</p>`)}
+      ${f('merma', 'Merma', '(Merma − Arranque descontado) ÷ Producido',
+        `<p><b>Arranque descontado:</b> la merma de arranque no cuenta hasta el tope de merma de arranque de la máquina, una sola vez por OP en esa máquina aunque la OP siga en otros turnos. Conceptos que se descuentan:</p>
+         <ul>${arranque || '<li>ninguno</li>'}</ul>
+         <p><b>Objetivo:</b> el de la máquina según el tipo de etiqueta (Envolvente, Manga o Autoadherible), ponderado por metros. <b>Menos es mejor.</b> <b>Periodo:</b> toda la merma neta entre todo lo producido.</p>`)}
+      ${f('cambio', 'Tiempo de cambio', 'Suma de los paros del cambio, por OP',
+        `<p>Una OP tiene cambio si se capturó <b>${nc('p_cambio_trabajo')}</b>, o <b>${nc('p_autorizacion_calidad')}</b> junto con merma de <b>${nc('m_arranque')}</b> o con el paro que la acompaña en el área:</p>
+         <ul>${acompana || '<li>ninguno</li>'}</ul>
+         <p>El tiempo del cambio suma los paros marcados como parte del cambio:</p>
+         <ul>${cambio || '<li>ninguno</li>'}</ul>
+         <p><b>Objetivo:</b> el tiempo de cambio de la máquina; cada cambio se compara por separado. <b>Menos es mejor.</b> <b>Periodo:</b> el promedio de los cambios y qué porcentaje quedó dentro del objetivo.</p>`)}
+      ${f('cumpl', 'Cumplimiento', 'Promedio de cuatro razones contra su objetivo',
+        `<ul><li>Disponibilidad ÷ objetivo, con tope de 100%</li><li>Productividad</li><li>Velocidad ÷ objetivo</li>
+           <li>Merma: objetivo ÷ merma; 100% si no hubo merma o quedó dentro del objetivo</li></ul>
+         <p><b>Objetivo:</b> 100%. Velocidad y productividad pueden pasar de 100% y compensar otro indicador. <b>Periodo:</b> la misma fórmula con los valores del periodo.</p>`)}
+    </div>
+    <div class="tb-terminos" style="margin-top:12px"><b>Turno debajo del objetivo:</b> uno o más de los indicadores que usa su área no se cumplió
+      (productividad menor a 100%, velocidad o disponibilidad menor a su objetivo, merma mayor a su objetivo, o algún cambio más largo que su objetivo).
+      Por eso puede haber muchos turnos debajo aunque la productividad del periodo se vea bien.</div>
+    <p class="mini" style="margin-bottom:0">No cuentan: las corridas de prueba (se ven en el turno pero no entran en los indicadores), los borradores ni los reportes anulados.
+      Los objetivos son los vigentes en la fecha de cada turno.</p>`;
 }
 
 /* ── Tarjetas ── */

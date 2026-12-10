@@ -7,6 +7,17 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.3] — 2026-12-10
+
+### Agregado
+
+- Tablero: debajo de la cobertura de turnos, **cómo se calcula cada
+  indicador** (productividad, velocidad, disponibilidad, merma, tiempo de
+  cambio y cumplimiento): fórmula, objetivo y cómo se suma en el periodo. Los
+  conceptos del cambio y del arranque se listan desde el catálogo.
+
+---
+
 ## [1.5.2] — 2026-12-10
 
 ### Cambiado
