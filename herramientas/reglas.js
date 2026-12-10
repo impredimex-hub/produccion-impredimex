@@ -34,13 +34,14 @@ const reglas = {
         '.write': `${ADMIN} || (${SUP} && !data.exists() && newData.child('porNomina').val() === ${YO})`
       } } },
 
-      // SPEC-006, SPEC-012: el supervisor crea su reporte y lo corrige hasta su límite
+      // SPEC-006, SPEC-012: el supervisor crea su reporte y lo modifica hasta su
+      // límite mientras está en borrador; cerrado, solo el administrador lo corrige
       reportes: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && (` +
           `(!data.exists() && newData.child('supervisorNomina').val() === ${YO} && newData.child('origen').val() === 'app'` +
           ` && newData.child('limite').isNumber() && newData.child('limite').val() <= now + 259200000)` +
           ` || (data.exists() && data.child('supervisorNomina').val() === ${YO} && data.child('origen').val() === 'app'` +
-          ` && data.child('limite').val() > now && !data.child('anulado').exists()` +
+          ` && data.child('estado').val() === 'borrador' && data.child('limite').val() > now && !data.child('anulado').exists()` +
           ` && newData.exists() && newData.child('limite').val() === data.child('limite').val()` +
           ` && newData.child('supervisorNomina').val() === ${YO} && newData.child('origen').val() === 'app'` +
           ` && !newData.child('anulado').exists())))`,
@@ -57,6 +58,7 @@ const reglas = {
       resumen: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && ${REP_NUEVO}.child('supervisorNomina').val() === ${YO}` +
           ` && ${REP_NUEVO}.child('origen').val() === 'app' && ${REP_NUEVO}.child('limite').val() > now` +
+          ` && root.child('prod/reportes/' + $mes + '/' + $id + '/estado').val() !== 'cerrado'` +
           ` && !${REP_NUEVO}.child('anulado').exists() && newData.exists() && !newData.child('anulado').exists())`
       } } },
 

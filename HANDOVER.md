@@ -151,8 +151,8 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | Archivo | Qué prueba | Cómo |
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
-| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (63 casos por papel) | `node pruebas/reglas.test.js` |
-| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (144 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (70 casos por papel) | `node pruebas/reglas.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (151 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
 | `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, cobertura, papeles con las reglas reales, sin librería de gráficas y teléfono (56 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
 | `pruebas/deshacer.test.js` | Deshacer una importación con dos Excel armados en la prueba: solo se borra lo de ese archivo, lo de la app queda idéntico (reportes, resúmenes, acumulados de OP, no trabajados, acciones), se conservan los turnos tocados en la app, revisar y cancelar no borran, se recupera reimportando, cargas viejas sin meses (27 casos) | `NODE_PATH=$(npm root -g) node pruebas/deshacer.test.js` |
 | `pruebas/importar.test.js` | Importación de 2025 y 2026 (con LAM → LAM1) y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
@@ -211,9 +211,10 @@ Después, «Volver a leer de Mantenimiento».
 **Una etiqueta sale «no está en la galería»** — Darla de alta en Control de
 Procesos. El reporte se puede cerrar eligiendo el tipo a mano.
 
-**Un supervisor no puede corregir un reporte** — Pasó su plazo (fin del día
-siguiente al turno) o lo capturó otro supervisor. Lo corrige un administrador,
-con motivo (SPEC-012).
+**Un supervisor no puede corregir un reporte** — Ya está cerrado (desde la
+v1.5.2 un turno cerrado queda bloqueado para el supervisor), pasó su plazo
+(fin del día siguiente al turno) o lo capturó otro supervisor. Lo corrige un
+administrador, con motivo (SPEC-012).
 
 **Un turno aparece «sin registro» y la máquina no corría ese turno** —
 Ajustar Catálogos → Turnos esperados, o marcarlo como no trabajado con su

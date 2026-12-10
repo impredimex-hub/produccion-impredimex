@@ -148,18 +148,36 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(a.prod.componentes.FL1 && Object.values(a.prod.componentes.FL1)[0].nombre === 'Bomba de tinta', '«¿Qué falló?» alimenta los componentes');
     ok(!(await p.evaluate(() => localStorage.getItem('prod:rep:2026-12-08_FL1_1'))), 'sin copia local después de enviar');
 
-    // Corrección (SPEC-012)
-    ok((await txt(p, '#b-cerrar')) === 'Guardar corrección' && await p.$eval('#b-cerrar', e => e.disabled), 'cerrado: el botón es «Guardar corrección», apagado sin cambios');
-    await p.fill(`[data-t="${t2}"][data-f="cantidad"]`, '9500'); await espera(p, 100);
-    await p.click('#b-cerrar'); await espera(p, 300);
-    ok(!!(await p.$('#pt-txt')), 'la corrección pide motivo');
-    await p.fill('#pt-txt', 'El operador corrigió los metros del contador'); await p.click('#pt-si'); await espera(p, 400);
-    if(await p.$('#nc-exp')){ await p.click('#nc-ok'); await espera(p, 600); }
-    a = await arbol(p);
-    const h = Object.values(repDe(a, '2026-12-08_FL1_1').historial || {});
-    ok(h.length === 1 && h[0].motivo === 'El operador corrigió los metros del contador' && Object.values(h[0].cambios).some(c => /OP 2 · cantidad/.test(c.campo) && c.antes === 9000 && c.despues === 9500),
-      'la corrección queda en el historial: ' + JSON.stringify(h[0] && h[0].cambios));
+    // SPEC-012 (v1.5.2): cerrado, el supervisor ya no modifica nada, ni dentro del plazo
+    const bloqueado = async (pg, m) => ok(/El turno está cerrado y ya no se puede modificar/.test(await txt(pg, '#cap-solo-lectura') || '')
+      && await pg.$eval('#barra', e => e.classList.contains('hide')) && !(await pg.$('#cap-reporte input, #cap-reporte select, #cap-reporte textarea')), m);
+    await bloqueado(p, 'al cerrar, el supervisor lo ve de solo lectura y sin campos');
+    ok(/Turno cerrado/.test(await txt(p, '#cap-reporte')), 'y con el aviso de turno cerrado');
+    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
+    await bloqueado(p, 'y al volver a abrirlo, aunque siga en su plazo');
+    const intento = await p.evaluate(async t => { try{ await R(`reportes/2026-12/2026-12-08_FL1_1/tramos/${t}/cantidad`).set(9500); return 'escribió'; }catch(e){ return e.code || e.message; } }, t2);
+    ok(/PERMISSION_DENIED/i.test(intento), 'las reglas tampoco lo dejan por fuera de la pantalla: ' + intento);
+    await p.evaluate(() => { window.__rechazos = window.__rechazos.filter(x => !(x.escritura && /2026-12-08_FL1_1\/tramos/.test(x.escritura.join()))); });
+    ok(repDe(await arbol(p), '2026-12-08_FL1_1').tramos[t2].cantidad === 9000, 'el dato no cambió');
     ok(p.errores.length === 0, 'captura sin errores de JavaScript ' + p.errores);
+    // Corrección del administrador, con motivo (SPEC-012)
+    {
+      const adm = await abrir(b, '2058', {fecha: HOY, db: a});
+      await abrirReporte(adm, 'FLEXO', 'FL1', '2026-12-08', 1);
+      ok(/Como administrador puedes corregirlo/.test(await txt(adm, '#cap-reporte')), 'el administrador sí lo puede corregir');
+      ok((await txt(adm, '#b-cerrar')) === 'Guardar corrección' && await adm.$eval('#b-cerrar', e => e.disabled), 'cerrado: el botón es «Guardar corrección», apagado sin cambios');
+      await adm.click(`[data-c="desplegar"][data-t="${t2}"]`).catch(() => {}); await espera(adm, 150);
+      await adm.fill(`[data-t="${t2}"][data-f="cantidad"]`, '9500'); await espera(adm, 100);
+      await adm.click('#b-cerrar'); await espera(adm, 300);
+      ok(!!(await adm.$('#pt-txt')), 'la corrección pide motivo');
+      await adm.fill('#pt-txt', 'El operador corrigió los metros del contador'); await adm.click('#pt-si'); await espera(adm, 400);
+      if(await adm.$('#nc-exp')){ await adm.click('#nc-ok'); await espera(adm, 600); }
+      const h = Object.values(repDe(await arbol(adm), '2026-12-08_FL1_1').historial || {});
+      ok(h.length === 1 && h[0].motivo === 'El operador corrigió los metros del contador' && h[0].porNomina === '2058' && Object.values(h[0].cambios).some(c => /OP 2 · cantidad/.test(c.campo) && c.antes === 9000 && c.despues === 9500),
+        'la corrección del administrador queda en el historial: ' + JSON.stringify(h[0] && h[0].cambios));
+      ok(adm.errores.length === 0, 'corrección sin errores de JavaScript ' + adm.errores);
+      await adm.close();
+    }
     await p.setViewportSize({width: 390, height: 844}); await espera(p, 200);
     await p.screenshot({path: '/tmp/p-telefono.png'});
     await p.setViewportSize({width: 1366, height: 900});
@@ -173,9 +191,13 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
     ok(/solo lectura/.test(await txt(p, '#cap-reporte') || '') && await p.$eval('#barra', e => e.classList.contains('hide')), 'reporte de otro supervisor: solo lectura');
     await p.close();
+    // Un borrador cuyo plazo ya pasó
+    const borr = JSON.parse(JSON.stringify(a.prod.reportes['2026-12']['2026-12-08_FL1_1']));
+    Object.assign(borr, {maquina: 'FL2', estado: 'borrador'}); delete borr.noCumplimiento; delete borr.cerradoEn;
+    a.prod.reportes['2026-12']['2026-12-08_FL2_1'] = borr;
     const tarde = await abrir(b, '1237', {fecha: new Date(2026, 11, 10, 7, 0).getTime(), db: a});
-    await abrirReporte(tarde, 'FLEXO', 'FL1', '2026-12-08', 1);
-    ok(/Ya pasó el plazo/.test(await txt(tarde, '#cap-reporte') || ''), 'pasado el plazo el supervisor ya no corrige');
+    await abrirReporte(tarde, 'FLEXO', 'FL2', '2026-12-08', 1);
+    ok(/Ya pasó el plazo/.test(await txt(tarde, '#cap-reporte') || ''), 'pasado el plazo el supervisor ya no termina su borrador');
     await tarde.close();
   }
 

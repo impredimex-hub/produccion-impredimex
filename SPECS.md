@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.5.1
+**Versión vigente:** 1.5.2
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -198,7 +198,7 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 | Valor en `roles.produccion` | Quién | Para qué |
 |---|---|---|
 | `ADMIN` | Gerencia de operaciones, jefatura de producción | Todo, más catálogos, objetivos, importación y correcciones fuera de plazo |
-| `SUPERVISOR` | Supervisores de turno | Capturar y corregir sus reportes, registrar turnos no trabajados, explicar el no cumplimiento, proponer acciones |
+| `SUPERVISOR` | Supervisores de turno | Capturar sus reportes (hasta cerrarlos), registrar turnos no trabajados, explicar el no cumplimiento, proponer acciones |
 | `CONSULTA` | Dirección, Ingeniería de Procesos, Calidad, Mantenimiento | Ver reportes, tablero y exportar |
 
 ### Matriz de permisos
@@ -212,8 +212,8 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 | Registrar turno no trabajado | | ✓ | ✓ |
 | Explicar no cumplimiento | | ✓ | ✓ |
 | Crear y cerrar acciones | | ✓ | ✓ |
-| Corregir su reporte dentro del plazo (SPEC-012) | | ✓ | ✓ |
-| Corregir cualquier reporte fuera de plazo, con motivo | | | ✓ |
+| Modificar su reporte en borrador, dentro del plazo (SPEC-012) | | ✓ | ✓ |
+| Corregir un turno cerrado o fuera de plazo, con motivo | | | ✓ |
 | Anular un reporte, con motivo | | | ✓ |
 | Catálogos, objetivos, horarios y programación de turnos | | | ✓ |
 | Revisar «Otro» y crear conceptos (SPEC-013) | | | ✓ |
@@ -686,9 +686,14 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
 **Estado:** implementado (v1.2.0)
 
 ### Reglas de negocio
-- **Plazo del supervisor:** corrige su propio reporte hasta el final del día
-  siguiente a la fecha del turno.
-- **Después del plazo**, solo un administrador, y con motivo.
+- **Plazo del supervisor:** captura y modifica su propio reporte **mientras
+  está en borrador**, hasta el final del día siguiente a la fecha del turno.
+- **Un turno cerrado queda bloqueado** (decisión del 10 de diciembre de 2026,
+  v1.5.2): el supervisor ya no puede modificar nada, ni dentro del plazo; lo
+  ve de solo lectura. **Solo un administrador lo corrige**, con motivo. Las
+  reglas de la base lo hacen valer también fuera de la pantalla.
+- Antes de la v1.5.2 el supervisor podía corregir su reporte cerrado hasta el
+  fin de su plazo.
 - **Cada corrección** guarda en el reporte: quién, cuándo, campo, valor
   anterior, valor nuevo y motivo. El historial se ve en el reporte.
 - **Anular** (solo administrador, con motivo): el reporte **desaparece** de
@@ -976,8 +981,9 @@ como hoy la lee Calidad.
   da nodo por nodo: en Realtime Database un permiso dado en `prod/` no se
   podría quitar en `anulados/`.
 - `SUPERVISOR` escribe reportes, tramos, turnos no trabajados, explicaciones
-  y acciones; corrige solo dentro del plazo (SPEC-012) los reportes que él
-  capturó.
+  y acciones; modifica solo los reportes que él capturó, mientras están en
+  borrador y dentro del plazo (SPEC-012). Un reporte cerrado ya no lo escribe,
+  ni su resumen.
 - `ADMIN` escribe todo, incluidos catálogos e importación.
 - Los resúmenes y acumulados por OP solo se escriben junto con su reporte
   (escritura en un solo paso).

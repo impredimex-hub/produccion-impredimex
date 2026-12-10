@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.5.1';
+  const VERSION = '1.5.2';
 </script>
 
 <style>
@@ -1647,10 +1647,11 @@ function abrirDesdeSelector(){
 
 // R4 + SPEC-012: plazo del supervisor, hasta el final del día siguiente al turno.
 function limiteDe(fecha){ const d = Calculo.deFecha(fecha); d.setDate(d.getDate() + 2); return d.getTime(); }
+// SPEC-012 (v1.5.2): un turno cerrado queda bloqueado; solo el administrador lo corrige.
 function puedeEditar(data){
   if(!data || data.anulado) return false;
   if(sesion.rol === 'ADMIN') return true;
-  if(sesion.rol !== 'SUPERVISOR' || data.origen === 'excel') return false;
+  if(sesion.rol !== 'SUPERVISOR' || data.origen === 'excel' || data.estado === 'cerrado') return false;
   return data.supervisorNomina === sesion.nomina && Date.now() < (data.limite || 0);
 }
 // `creado` hace que un tramo recién agregado no quede vacío: Firebase borra los objetos vacíos.
@@ -1775,8 +1776,9 @@ function pintarReporte(){
     $('barra').classList.add('hide');
     const razon = d.anulado ? 'Está anulado.' : d.origen === 'excel' ? 'Se importó del Excel; solo un administrador lo corrige.'
       : d.supervisorNomina !== sesion.nomina ? `Lo capturó ${esc(d.supervisorNombre || d.supervisorNomina)}.`
-      : 'Ya pasó el plazo para corregirlo (fin del día siguiente al turno). Un administrador puede corregirlo.';
-    c.innerHTML = `<div class="aviso">Este reporte es de solo lectura. ${razon}</div>` + htmlDetalleReporte(d, calcularReporte(d, REP.id));
+      : d.estado === 'cerrado' ? 'El turno está cerrado y ya no se puede modificar. Si hay un error, pide al administrador que lo corrija: cada corrección lleva motivo y queda en el historial.'
+      : 'Ya pasó el plazo para capturarlo (fin del día siguiente al turno). Un administrador puede corregirlo.';
+    c.innerHTML = `<div class="aviso" id="cap-solo-lectura">Este reporte es de solo lectura. ${razon}</div>` + htmlDetalleReporte(d, calcularReporte(d, REP.id));
     return;
   }
   const estado = d.anulado ? '<span class="pill p-red">anulado</span>'
@@ -1786,7 +1788,7 @@ function pintarReporte(){
   c.innerHTML = `
     <div class="rep-cab"><b>${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</b> ${estado}
       <span>${esc(area.nombre || d.area)}</span><span>· capturó ${esc(d.supervisorNombre || d.supervisorNomina)}</span></div>
-    ${REP.estadoServidor === 'cerrado' ? '<div class="aviso">El turno ya está cerrado. Cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).</div>' : ''}
+    ${REP.estadoServidor === 'cerrado' ? '<div class="aviso">El turno ya está cerrado: para el supervisor queda bloqueado. Como administrador puedes corregirlo; cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).</div>' : ''}
     <datalist id="dl-componentes">${(COMPONENTES[d.maquina] || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div id="cap-tramos">${tramos.map(([tid, t], i) => htmlTramo(tid, t, i, area)).join('')}</div>
     <button class="btn btn-2" onclick="agregarTramo()">+ Agregar otra OP en este turno</button>
@@ -2316,6 +2318,7 @@ async function guardar(estado, op){
   try{
     await guardando;
     rep.guardado = JSON.stringify(d); rep.existe = true; rep.estadoServidor = d.estado; rep.ntPrevio = false;
+    if(d.estado === 'cerrado') rep.editable = puedeEditar(d);      // el supervisor ya no lo modifica
     if(REP === rep){ rep.data = d; rep.sucio = false; }
     try{ localStorage.removeItem('prod:rep:' + rep.id); }catch(e){}
     Object.entries(d.tramos).forEach(([tid, t]) => { if(t.op){ const k = claveOP(t.op, d.maquina);

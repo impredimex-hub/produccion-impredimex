@@ -7,6 +7,20 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.2] — 2026-12-10
+
+### Cambiado
+
+- **Un turno cerrado queda bloqueado para el supervisor** (SPEC-012): ya no
+  puede modificarlo, ni dentro de su plazo; lo ve de solo lectura con el
+  aviso de pedir la corrección al administrador. Solo el administrador
+  corrige un turno cerrado, con motivo y en el historial.
+- Reglas de la base: el supervisor solo escribe su reporte mientras está en
+  borrador, y ya no escribe el resumen de un turno cerrado. **Hay que
+  publicar las reglas** (`database.rules.json`).
+
+---
+
 ## [1.5.1] — 2026-12-09
 
 ### Agregado

@@ -62,7 +62,16 @@ ok(!w(base, {[RS]: {estado: 'cerrado'}}, SUP), 'resumen sin su reporte');
 
 // Reporte: corregir
 const a1 = conRep();
-ok(w(a1, {[R]: rep({estado: 'cerrado'}), [RS]: {estado: 'cerrado'}}, SUP), 'supervisor corrige su reporte dentro del plazo');
+ok(w(a1, {[R]: rep({tramos: {a: {creado: 1, op: '52001', cantidad: 200}}}), [RS]: {estado: 'borrador'}}, SUP), 'supervisor modifica su borrador dentro del plazo');
+ok(w(a1, {[R]: rep({estado: 'cerrado'}), [RS]: {estado: 'cerrado'}}, SUP), 'supervisor cierra su borrador');
+ok(w(base, {[R]: rep({estado: 'cerrado'}), [RS]: {estado: 'cerrado'}}, SUP), 'supervisor cierra de un solo paso un reporte nuevo');
+// SPEC-012 (v1.5.2): cerrado, el supervisor ya no lo modifica, ni dentro del plazo
+const cerrado = Sim.utiles.poner(conRep({estado: 'cerrado'}), Sim.utiles.partes(RS), {estado: 'cerrado'});
+ok(!w(cerrado, {[R]: rep({estado: 'cerrado', tramos: {a: {creado: 1, op: '52001', cantidad: 999}}}), [RS]: {estado: 'cerrado'}}, SUP), 'cerrado: el supervisor no lo corrige aunque esté en plazo');
+ok(!w(cerrado, {[R + '/tramos/a/cantidad']: 999}, SUP), 'cerrado: ni un solo dato');
+ok(!w(cerrado, {[R]: rep({estado: 'borrador'})}, SUP), 'cerrado: no lo regresa a borrador');
+ok(!w(cerrado, {[RS]: {estado: 'cerrado', L: 999}}, SUP), 'cerrado: no cambia su resumen');
+ok(w(cerrado, {[R]: rep({estado: 'cerrado', tramos: {a: {creado: 1, op: '52001', cantidad: 999}}, historial: {h: {motivo: 'metros mal'}}}), [RS]: {estado: 'cerrado', L: 999}}, ADM), 'cerrado: el administrador sí lo corrige');
 ok(!w(a1, {[R]: rep({estado: 'cerrado', supervisorNomina: '2432'})}, SUP2), 'otro supervisor no lo corrige');
 ok(!w(a1, {[R]: rep({limite: LIM + 86400000})}, SUP), 'no se cambia el límite');
 ok(!w(a1, {[R]: null}, SUP), 'supervisor no borra su reporte');
