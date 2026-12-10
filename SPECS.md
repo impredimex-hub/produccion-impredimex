@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.5.3
+**Versión vigente:** 1.5.4
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -557,9 +557,15 @@ Más **tiempo de cambio** contra el objetivo de la máquina.
   paros totales; no promedia porcentajes. La merma del turno es la del turno
   (menos el arranque descontado en sus tramos) entre lo producido en el turno.
 - **Qué cuenta como «debajo del objetivo»** para pedir explicación (SPEC-009):
-  productividad menor a 100%, velocidad menor a la mínima, disponibilidad
+  productividad menor a **95%**, velocidad menor a la mínima, disponibilidad
   menor a la del turno, merma mayor a la aceptada, o algún cambio más largo
   que el objetivo. Solo los indicadores que el área tiene activos.
+- **Objetivo de productividad: 95%** de la producción esperada (decisión del
+  10 de diciembre de 2026, v1.5.4; antes 100%). Aplica también a lo ya
+  capturado: un turno cerrado antes con productividad entre 95% y 100% deja
+  de contar como debajo por productividad en Pendientes, Reportes y el
+  tablero (su explicación, si la tiene, se conserva). El cumplimiento sigue
+  la fórmula del Excel: usa la productividad tal cual.
 - El tramo de prueba no cuenta.
 - Si el área no usa un indicador (SPEC-003), no se muestra ni se exige
   explicarlo.
@@ -765,7 +771,7 @@ capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
 2. **Tendencia** del indicador elegido por día, semana o mes (según el largo
    del periodo): una línea por área si el área es «Todas», una por máquina si
    se eligió área, una sola si se eligió máquina. Línea punteada del objetivo
-   cuando es el mismo para todas las líneas (productividad y cumplimiento,
+   cuando es el mismo para todas las líneas (productividad 95%, cumplimiento
    100%; o una sola línea). Con su tabla.
 3. **Por máquina:** cada máquina como **% de su objetivo** en el indicador
    elegido (100% = cumple; en merma y cambio, menos es mejor), ordenadas de

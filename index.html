@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.5.3';
+  const VERSION = '1.5.4';
 </script>
 
 <style>
@@ -772,6 +772,10 @@ const Calculo = (function(){
     return r;
   }
 
+  // Objetivo de productividad (SPEC-008): 95% de la producción esperada.
+  // Decisión del 10 de diciembre de 2026; antes era 100%.
+  const OBJ_PROD = 0.95;
+
   /**
    * Qué indicadores del turno quedaron debajo del objetivo (SPEC-009).
    * `ind`: qué indicadores usa el área.
@@ -780,8 +784,8 @@ const Calculo = (function(){
     const fuera = [];
     if(!r || !r.tramos) return fuera;
     ind = ind || {};
-    if(ind.productividad && r.prod != null && r.prod < 1)
-      fuera.push({id:'productividad', nombre:'Productividad', valor:r.prod, objetivo:1});
+    if(ind.productividad && r.prod != null && r.prod < OBJ_PROD - 1e-9)
+      fuera.push({id:'productividad', nombre:'Productividad', valor:r.prod, objetivo:OBJ_PROD});
     if(ind.velocidad && r.vel != null && r.objVel && r.vel < r.objVel)
       fuera.push({id:'velocidad', nombre:'Velocidad', valor:r.vel, objetivo:r.objVel});
     if(ind.disponibilidad && r.disp != null && r.objDisp && r.disp < r.objDisp)
@@ -899,7 +903,18 @@ const Calculo = (function(){
     return m ? m[1] : '';
   }
 
-  return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida,
+  /**
+   * Lo que quedó debajo según los objetivos de hoy, desde lo guardado en el
+   * resumen. Un turno cerrado cuando la productividad pedía 100% y que hizo
+   * entre 95% y 100% ya no cuenta como debajo por productividad.
+   */
+  function fueraVigente(r){
+    const f = (r && r.fuera) || [];
+    const prod = r && r.ind ? r.ind.prod : null;
+    return f.filter(id => id !== 'productividad' || prod == null || prod < OBJ_PROD - 1e-9);
+  }
+
+  return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida, OBJ_PROD, fueraVigente,
            arranqueDescontado, tiempoCambio, mermaArranque, sumaParos, sumaMerma,
            turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO };
 })();
@@ -935,7 +950,7 @@ const Tablero = (() => {
       cerrado: r.estado === 'cerrado' && !r.anulado, L, M, P, Mef: Math.max(0, M - P),
       objVel: i.objVel || null, objDisp: i.objDisp != null ? i.objDisp : null, objProd,
       mermaNeta, objMerma: i.objMerma != null ? i.objMerma : null, cambios, objCambio: i.objCambio || null,
-      fuera: r.fuera || [], debajo: (r.fuera || []).length > 0, causa: r.causa || null, paros: r.paros || {} };
+      fuera: Calculo.fueraVigente(r), debajo: Calculo.fueraVigente(r).length > 0, causa: r.causa || null, paros: r.paros || {} };
   }
 
   /** Indicadores de un conjunto de turnos cerrados. Cada indicador usa los
@@ -952,7 +967,7 @@ const Tablero = (() => {
     out.ind.disp = {v: den ? suma(b, t => t.Mef) / den : null, obj: tiene ? suma(b, t => t.objDisp * t.M) / den : null};
     b = ts.filter(t => t.objProd);
     const esperado = suma(b, t => t.objProd);
-    out.ind.prod = {v: esperado ? suma(b, t => t.L) / esperado : null, obj: esperado ? 1 : null, esperado};
+    out.ind.prod = {v: esperado ? suma(b, t => t.L) / esperado : null, obj: esperado ? Calculo.OBJ_PROD : null, esperado};
     [b, tiene] = conSin(t => t.L > 0, t => t.objMerma != null);
     den = suma(b, t => t.L);
     out.ind.merma = {v: den ? suma(b, t => t.mermaNeta) / den : null, obj: tiene ? suma(b, t => t.objMerma * t.L) / den : null};
@@ -2075,7 +2090,7 @@ function htmlIndicadores(r, ind, unidad, deTramoPrueba){
   const j = x => deTramoPrueba ? null : x;          // la prueba no se califica
   if(ind.velocidad) out.push(pillInd('Velocidad', r.vel, n1(r.vel), j(r.objVel && r.vel != null ? r.vel >= r.objVel : null), r.objVel ? n0(r.objVel) + ' ' + unidad + '/min' : ''));
   if(ind.disponibilidad) out.push(pillInd('Disponibilidad', r.disp, pct(r.disp), j(r.objDisp && r.disp != null ? r.disp >= r.objDisp : null), r.objDisp ? pct(r.objDisp) : ''));
-  if(ind.productividad) out.push(pillInd('Productividad', r.prod, pct(r.prod), j(r.prod != null ? r.prod >= 1 : null), r.objProd ? n0(r.objProd) + ' ' + unidad : ''));
+  if(ind.productividad) out.push(pillInd('Productividad', r.prod, pct(r.prod), j(r.prod != null ? r.prod >= Calculo.OBJ_PROD - 1e-9 : null), r.objProd ? n0(r.objProd) + ' ' + unidad : ''));
   if(ind.merma) out.push(pillInd('Merma', r.mermaPct, pct(r.mermaPct, 2), j(r.objMerma != null && r.mermaPct != null ? r.mermaPct <= r.objMerma : null), r.objMerma != null ? pct(r.objMerma) : ''));
   if(ind.cambio && r.cambio != null) out.push(pillInd('Cambio', r.cambio, n0(r.cambio) + ' min', j(r.objCambio ? r.cambio <= r.objCambio : null), r.objCambio ? r.objCambio + ' min' : ''));
   if(r.cumplimiento != null) out.push(pillInd('Cumplimiento', r.cumplimiento, pct(r.cumplimiento), null));
@@ -2570,7 +2585,7 @@ function dibujarPendientes(dias){
           if(r){
             if(es) capt++;
             if(r.estado === 'borrador'){ cls = 'borrador'; txt = 'borrador'; sub = esc(r.supervisorNombre || ''); }
-            else if(r.fuera && r.fuera.length){ cls = 'debajo'; txt = pct(r.ind && r.ind.prod, 0); sub = esc(nombreCausa(r.causa)); }
+            else if(Calculo.fueraVigente(r).length){ cls = 'debajo'; txt = pct(r.ind && r.ind.prod, 0); sub = esc(nombreCausa(r.causa)); }
             else { cls = 'ok'; txt = r.ind && r.ind.prod != null ? pct(r.ind.prod, 0) : '✓'; sub = 'cumple'; }
           } else if(n){ if(es) nt++; cls = 'nt'; txt = 'no trabajado'; sub = esc((CAT.noTrabajado[n.causa] || {}).nombre || n.causa); }
           else if(es){
@@ -2718,7 +2733,7 @@ function pintarReportes(){
   if(est === 'anulado') return pintarAnulados();
   const filas = Object.entries(RP.lista).filter(([, r]) =>
     (!a || r.area === a) && (!m || r.maquina === m) &&
-    (est === '' ? !r.anulado : est === 'debajo' ? (r.fuera || []).length && !r.anulado : est === 'borrador' ? r.estado === 'borrador'
+    (est === '' ? !r.anulado : est === 'debajo' ? Calculo.fueraVigente(r).length && !r.anulado : est === 'borrador' ? r.estado === 'borrador'
       : est === 'excel' ? r.origen === 'excel' : true))
     .sort((x, y) => x[0] < y[0] ? 1 : -1);
   $('rp-cuenta').textContent = `${filas.length} reporte${filas.length === 1 ? '' : 's'} en ${nombreMes(RP.mes)}`;
@@ -2732,8 +2747,8 @@ function pintarReportes(){
         <td>${esc(r.supervisorNombre || '')}</td><td class="num">${n0((r.L || 0) + (r.prueba ? r.prueba.L || 0 : 0))}${r.prueba ? '<div class="mini">incl. prueba</div>' : ''}</td>
         <td class="num">${n0((r.P || 0) + (r.prueba ? r.prueba.P || 0 : 0))}</td>
         ${indCel(n1(i.vel), i.objVel && i.vel != null ? i.vel >= i.objVel : null)}${indCel(pct(i.disp, 0), i.objDisp && i.disp != null ? i.disp >= i.objDisp : null)}
-        ${indCel(pct(i.prod, 0), i.prod != null ? i.prod >= 1 : null)}${indCel(pct(i.mermaPct), i.objMerma != null && i.mermaPct != null ? i.mermaPct <= i.objMerma : null)}
-        <td>${r.causa ? esc(nombreCausa(r.causa)) : (r.fuera || []).length && r.origen !== 'excel' ? '<span class="pill p-red">sin explicar</span>' : ''}</td>
+        ${indCel(pct(i.prod, 0), i.prod != null ? i.prod >= Calculo.OBJ_PROD - 1e-9 : null)}${indCel(pct(i.mermaPct), i.objMerma != null && i.mermaPct != null ? i.mermaPct <= i.objMerma : null)}
+        <td>${r.causa ? esc(nombreCausa(r.causa)) : Calculo.fueraVigente(r).length && r.origen !== 'excel' ? '<span class="pill p-red">sin explicar</span>' : ''}</td>
         <td>${r.anulado ? '<span class="pill p-red">anulado</span>' : r.estado === 'borrador' ? '<span class="pill p-amber">borrador</span>'
           : r.origen === 'excel' ? '<span class="pill p-gris">Excel</span>' : '<span class="pill p-green">cerrado</span>'}</td></tr>`; }).join('')}
   </table></div>`;
@@ -2980,7 +2995,7 @@ function pintarFormulas(){
     <div class="tb-form">
       ${f('prod', 'Productividad', 'Producido ÷ Producción esperada',
         `<p><b>Producción esperada</b> de cada OP = velocidad objetivo × minutos × disponibilidad objetivo del turno. Dice cuánto se produjo contra lo que la máquina debía producir en ese tiempo.</p>
-         <p><b>Objetivo:</b> 100%. <b>Periodo:</b> todo lo producido entre todo lo esperado.</p>`)}
+         <p><b>Objetivo:</b> ${pct(Calculo.OBJ_PROD, 0)} de lo esperado. <b>Periodo:</b> todo lo producido entre todo lo esperado.</p>`)}
       ${f('vel', 'Velocidad', 'Producido ÷ Minutos efectivos',
         `<p>En m/min, solo con el tiempo en que la máquina corrió. Si todo lo producido en la OP fue merma, vale 0.</p>
          <p><b>Objetivo:</b> la velocidad mínima de la máquina (Catálogos → Máquinas y objetivos). <b>Periodo:</b> todo lo producido entre todos los minutos efectivos; el objetivo se pondera por minutos efectivos.</p>`)}
@@ -2998,12 +3013,12 @@ function pintarFormulas(){
          <ul>${cambio || '<li>ninguno</li>'}</ul>
          <p><b>Objetivo:</b> el tiempo de cambio de la máquina; cada cambio se compara por separado. <b>Menos es mejor.</b> <b>Periodo:</b> el promedio de los cambios y qué porcentaje quedó dentro del objetivo.</p>`)}
       ${f('cumpl', 'Cumplimiento', 'Promedio de cuatro razones contra su objetivo',
-        `<ul><li>Disponibilidad ÷ objetivo, con tope de 100%</li><li>Productividad</li><li>Velocidad ÷ objetivo</li>
+        `<ul><li>Disponibilidad ÷ objetivo, con tope de 100%</li><li>Productividad, tal cual (contra la producción esperada, como en el Excel)</li><li>Velocidad ÷ objetivo</li>
            <li>Merma: objetivo ÷ merma; 100% si no hubo merma o quedó dentro del objetivo</li></ul>
          <p><b>Objetivo:</b> 100%. Velocidad y productividad pueden pasar de 100% y compensar otro indicador. <b>Periodo:</b> la misma fórmula con los valores del periodo.</p>`)}
     </div>
     <div class="tb-terminos" style="margin-top:12px"><b>Turno debajo del objetivo:</b> uno o más de los indicadores que usa su área no se cumplió
-      (productividad menor a 100%, velocidad o disponibilidad menor a su objetivo, merma mayor a su objetivo, o algún cambio más largo que su objetivo).
+      (productividad menor a ${pct(Calculo.OBJ_PROD, 0)}, velocidad o disponibilidad menor a su objetivo, merma mayor a su objetivo, o algún cambio más largo que su objetivo).
       Por eso puede haber muchos turnos debajo aunque la productividad del periodo se vea bien.</div>
     <p class="mini" style="margin-bottom:0">No cuentan: las corridas de prueba (se ven en el turno pero no entran en los indicadores), los borradores ni los reportes anulados.
       Los objetivos son los vigentes en la fecha de cada turno.</p>`;
@@ -3166,7 +3181,7 @@ function pintarTendencia(cerrados, f){
   const series = seriesTablero(cerrados, f);
   const grupo = {}; cerrados.forEach(t => { const k = Tablero.clave(t.fecha, gran); (grupo[k] = grupo[k] || []).push(t); });
   const datos = series.map(s => ks.map(k => { const ts = (grupo[k] || []).filter(s.es); return ts.length ? Tablero.agregar(ts).ind[ind] : null; }));
-  const objComun = ind === 'prod' || ind === 'cumpl' ? ks.map(() => 100)
+  const objComun = ind === 'prod' ? ks.map(() => Math.round(Calculo.OBJ_PROD * 1000) / 10) : ind === 'cumpl' ? ks.map(() => 100)
     : series.length === 1 ? datos[0].map(x => x && x.obj != null ? enEje(ind, x.obj) : null) : null;
   $('tb-tend-nota').textContent = `${Tablero.IND[ind].nombre} por ${gran === 'dia' ? 'día' : gran}${series.length > 1 ? (f.area ? ', por máquina' : ', por área') : ''}`;
   const etiquetas = ks.map(k => etiquetaClave(k, gran));
@@ -3209,7 +3224,7 @@ function pintarMaquinasTablero(cerrados, f){
     $('tb-maqs-alto').style.height = (48 + 32 * conObj.length) + 'px';
     const val = conObj.map(x => Math.round(Tablero.contraObjetivo(x.a.ind[ind]) * 1000) / 10);
     const ok = conObj.map(x => Tablero.cumple(ind, x.a.ind[ind]));
-    const textos = conObj.map((x, i) => (ind === 'prod' || ind === 'cumpl' ? '' : TB_FMT[ind](x.a.ind[ind].v) + ' · ') + `${ok[i] ? '✓' : '✗'} ${val[i].toLocaleString('es-MX')}%`);
+    const textos = conObj.map((x, i) => (ind === 'cumpl' ? '' : TB_FMT[ind](x.a.ind[ind].v) + ' · ') + `${ok[i] ? '✓' : '✗'} ${val[i].toLocaleString('es-MX')}%`);
     nuevaGrafica('maqs', 'tb-maqs', {type: 'bar', data: {labels: conObj.map(x => x.k),
       datasets: [{data: val, backgroundColor: ok.map(c => c ? ESTADO.si : ESTADO.no), borderRadius: 4, borderSkipped: 'start', barThickness: 18}]},
       plugins: [pluginEtiquetaBarra, pluginReferencia],

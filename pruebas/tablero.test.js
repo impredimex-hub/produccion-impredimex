@@ -31,7 +31,7 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   ok(t.cerrado && t.Mef === r.M - r.P && t.mermaNeta === r.merma - r.arrDesc && t.cambios.length === 2, 'un resumen se vuelve turno para sumar');
   ok(cerca(a.ind.prod.v, r.prod, 1e-6) && cerca(a.ind.vel.v, r.vel, 1e-6) && cerca(a.ind.disp.v, r.disp, 1e-6) && cerca(a.ind.merma.v, r.mermaPct, 1e-6),
     'un solo turno da los mismos indicadores que el reporte');
-  ok(cerca(a.ind.vel.obj, r.objVel) && cerca(a.ind.disp.obj, r.objDisp, 1e-6) && cerca(a.ind.merma.obj, r.objMerma, 1e-6) && a.ind.prod.obj === 1, 'y los mismos objetivos');
+  ok(cerca(a.ind.vel.obj, r.objVel) && cerca(a.ind.disp.obj, r.objDisp, 1e-6) && cerca(a.ind.merma.obj, r.objMerma, 1e-6) && a.ind.prod.obj === .95, 'y los mismos objetivos (productividad: 95%)');
   ok(cerca(a.ind.cumpl.v, r.cumplimiento, 1e-6), 'cumplimiento igual al del turno');
   ok(a.ind.cambio.n === 2 && cerca(a.ind.cambio.v, (r.cambios[0] + r.cambios[1]) / 2) && a.ind.cambio.dentro === r.cambios.filter(c => c <= r.objCambio).length / 2, 'tiempo de cambio: promedio de los cambios y cuántos a tiempo');
   // Resumen anterior a la v1.5.0: sin objProd, arrDesc ni cambios
@@ -57,6 +57,20 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   const p = Tablero.pareto([{paros: {a: 30, b: 10}}, {paros: {a: 5, c: 0, b: 40}}], id => id);
   ok(JSON.stringify(p) === JSON.stringify([['b', 50], ['a', 35]]), 'pareto: suma, ordena y quita ceros');
   ok(JSON.stringify(Tablero.pareto([{paros: {a: 30, b: 10}}], () => 'x')) === JSON.stringify([['x', 40]]), 'pareto por categoría junta conceptos');
+}
+
+{
+  // Objetivo de productividad: 95% (10 de diciembre de 2026)
+  const ind = {productividad: true};
+  ok(Calculo.OBJ_PROD === .95 && Calculo.incumplidos({tramos: 1, prod: .96, cambios: []}, ind).length === 0, 'productividad de 96% ya cumple');
+  const f = Calculo.incumplidos({tramos: 1, prod: .94, cambios: []}, ind);
+  ok(f.length === 1 && f[0].id === 'productividad' && f[0].objetivo === .95, 'la de 94% no, contra 95%');
+  ok(Calculo.incumplidos({tramos: 1, prod: .95, cambios: []}, ind).length === 0, 'justo 95% cumple');
+  // Lo cerrado antes, cuando el objetivo era 100%
+  ok(Calculo.fueraVigente({fuera: ['productividad'], ind: {prod: .97}}).length === 0 && !Tablero.deResumen({estado: 'cerrado', fuera: ['productividad'], ind: {prod: .97}}).debajo,
+    'un turno de 97% cerrado con el objetivo anterior ya no cuenta como debajo');
+  ok(JSON.stringify(Calculo.fueraVigente({fuera: ['productividad', 'merma'], ind: {prod: .97}})) === '["merma"]', 'pero sigue debajo por lo demás');
+  ok(JSON.stringify(Calculo.fueraVigente({fuera: ['productividad'], ind: {prod: .90}})) === '["productividad"]', 'y uno de 90% sigue debajo');
 }
 
 /* ── 2. Periodos ── */
@@ -109,7 +123,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
     ok(await p.inputValue('#tb-periodo') === '3m' && await p.inputValue('#tb-desde') === '2026-10-01' && await p.inputValue('#tb-hasta') === '2026-12-09', 'abre en los últimos tres meses');
     const prod = await kpi(p, 'prod');
-    ok(/96\.5%/.test(prod) && /✗ no cumple/.test(prod), 'productividad: 77,200 m entre 80,000 esperados, sin borradores ni anulados: ' + prod);
+    ok(/96\.5%/.test(prod) && /objetivo 95%/.test(prod) && /✓ cumple/.test(prod), 'productividad: 77,200 m entre 80,000 esperados, sin borradores ni anulados; cumple el 95%: ' + prod);
     ok(/año anterior: 40%/.test(prod) && /▲ 56\.5 pts/.test(prod), 'comparación con el año anterior: ' + prod);
     ok(/77,200 m/.test(await kpi(p, 'produccion')), 'producción del periodo');
     const tur = await kpi(p, 'turnos');
@@ -119,9 +133,9 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/6 h/.test(await kpi(p, 'perdido')) && /50% en «Otro»/.test(await kpi(p, 'perdido')), 'tiempo de paro y cuánto en «Otro»');
     let g = await grafica(p, 'tb-tend');
     ok(g && g.n === 3 && g.etiquetas.length === 11 && g.etiquetas[0] === 'sem. 28 sep', 'tendencia por semana: Flexografía, Rotograbado y el objetivo: ' + JSON.stringify(g && g.etiquetas.slice(0, 2)));
-    ok(g && g.datos[0][10] === 100 && g.datos[1][10] === 90.7 && g.datos[2].every(v => v === 100), 'la última semana: flexo 100%, roto 90.7%, objetivo 100%');
+    ok(g && g.datos[0][10] === 100 && g.datos[1][10] === 90.7 && g.datos[2].every(v => v === 95), 'la última semana: flexo 100%, roto 90.7%, objetivo 95%');
     g = await grafica(p, 'tb-maqs');
-    ok(g && JSON.stringify(g.etiquetas) === '["RT7","FL1"]' && JSON.stringify(g.datos[0]) === '[90.7,100]', 'por máquina: de la peor a la mejor, en % de su objetivo');
+    ok(g && JSON.stringify(g.etiquetas) === '["RT7","FL1"]' && JSON.stringify(g.datos[0]) === '[95.4,105.3]', 'por máquina: de la peor a la mejor, en % de su objetivo (95%): ' + JSON.stringify(g && g.datos[0]));
     ok(/Cambio de trabajo/.test(JSON.stringify((await grafica(p, 'tb-par')).etiquetas)), 'pareto de tiempo perdido');
     ok(JSON.stringify((await grafica(p, 'tb-cau')).etiquetas) === '["Mantenimiento"]', 'causas de los turnos debajo del objetivo');
     await p.click('#tb-inds [data-ind="vel"]'); await espera(p, 150);

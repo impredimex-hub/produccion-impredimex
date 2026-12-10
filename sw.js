@@ -6,7 +6,7 @@
 // Se sube la versión en cada cambio: al activarse, el service worker borra
 // las copias guardadas con otro nombre y nadie se queda con la vieja. Debe
 // coincidir con la versión de CHANGELOG.md y con VERSION en index.html.
-const CACHE = 'produccion-v1.5.3';
+const CACHE = 'produccion-v1.5.4';
 const ESENCIALES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

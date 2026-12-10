@@ -7,6 +7,19 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.5.4] — 2026-12-10
+
+### Cambiado
+
+- **Objetivo de productividad: 95%** (antes 100%). Al cerrar el turno ya no
+  se pide explicación por productividad de 95% o más; Captura, Reportes,
+  Pendientes y el tablero la marcan como cumplida. También aplica a lo ya
+  capturado: un turno cerrado antes con 95%–100% deja de contar como debajo
+  por productividad (su explicación se conserva). El cumplimiento sigue la
+  fórmula del Excel.
+
+---
+
 ## [1.5.3] — 2026-12-10
 
 ### Agregado
