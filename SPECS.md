@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.8.1
+**Versión vigente:** 1.9.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -787,7 +787,7 @@ Las causas nuevas que hay que considerar salen de lo que hoy cae en «Otro».
 
 # SPEC-014 — Tablero
 
-**Estado:** implementado (v1.5.0)
+**Estado:** implementado (v1.5.0; rechazos de calidad en v1.9.0)
 
 ### Por qué
 Ver cómo avanzan las máquinas y los procesos contra sus indicadores, sin
@@ -841,6 +841,50 @@ v1.8.0 (11 de diciembre de 2026) sí, y tiene «Mi reporte».
    cambio y del arranque descontado se listan desde el catálogo, por área.
 8. **Metros producidos** (v1.7.0) en la tendencia y en «por máquina» (suma de
    metros; sin objetivo); desde la v1.7.2 es el primero y el de inicio.
+9. **Rechazos de calidad** (v1.9.0): ver abajo.
+
+### Rechazos de calidad (v1.9.0)
+Decisión del 11 de diciembre de 2026: lo que Calidad captura en Merma →
+«Rechazos registrados» se ve en el tablero de Producción.
+- **De dónde:** `cal/merma2` de impredimex-procesos, con la misma sesión
+  anónima de la galería de etiquetas (las reglas de Calidad ya permiten leer
+  `cal` con cualquier sesión; **no se cambian reglas**). Se lee por mes con la
+  fecha de la clave (`AAAA-MM-DD_…`), solo los meses del periodo; los
+  registros de antes de la v1.8.0 de Calidad (clave de push, empiezan con
+  «-») se leen una vez y se toman por su `fecha`. «Actualizar» los vuelve a
+  leer. Producción no escribe nada en Calidad.
+- **A quién y dónde:** al operador por su **nómina** (solo dígitos, igual que
+  SPEC-014 por operador) y a la **máquina que genera** el defecto
+  (`maquinaGenera`; si no la trae, la de inspección), como el foco de
+  Calidad. La clave de Calidad se busca tal cual en las máquinas de
+  Producción y, si no, en las claves de Catálogos → Máquinas → «Claves del
+  Excel y de Calidad» (p. ej. OMEGA → OME1). Para «Mi reporte», al supervisor
+  por `supervisorNomina`.
+- **Qué cuenta:** solo el **rechazo** (metros de los defectos con condición
+  «rechazo»; los registros viejos, de un solo defecto, son rechazo). Lo
+  **condicionado** no cuenta y se dice cuánto fue; un folio que solo trae
+  condicionado no cuenta como folio. Lo registrado en máquinas que Producción
+  no captura (pegado, refilado, revisado…) no se suma: se avisa cuántos folios
+  y metros, con sus claves.
+- **Rechazo de calidad (%)** = metros rechazados ÷ metros producidos (turnos
+  cerrados), con los mismos filtros. Sin objetivo (Calidad no lo ha fijado).
+- **Dónde se ve:**
+  - Tarjeta pequeña «Rechazo de calidad»: metros, % de lo producido, folios y
+    el año anterior (solo si ese año hubo folios: Calidad empezó a capturar
+    en 2026).
+  - Tarjeta «Rechazos de calidad»: metros rechazados por operador (o, con un
+    operador elegido, por máquina que genera) y por defecto, y la tabla con
+    folios, metros rechazados, producido, % de lo producido y defecto
+    principal.
+  - «Rechazo de calidad» al final de los indicadores de la tendencia (por
+    área o máquina) y de «por máquina» (gráfica y columna en la tabla).
+  - Reporte operador y «Mi reporte»: renglón «Rechazo de calidad» junto a los
+    indicadores (contra la planta en esas máquinas), la lista de sus folios
+    (los 12 más recientes: fecha, folio, OP, máquina, defecto, metros; en
+    «Mi reporte» también el operador) con los defectos principales, y en «Sus
+    operadores» los metros rechazados de cada uno.
+- **Si Calidad no responde**, el tablero sigue con lo de Producción y la
+  tarjeta dice que no se pudo leer (nunca 0%).
 
 ### Por operador (v1.7.0)
 Decisión del 10 de diciembre de 2026.

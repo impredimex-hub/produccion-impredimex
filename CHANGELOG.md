@@ -7,6 +7,28 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.9.0] — 2026-12-11
+
+### Agregado
+
+- **Rechazos de calidad en el tablero** (SPEC-014): lo que Calidad captura en
+  Merma → «Rechazos registrados» se lee de su base (con la sesión de la
+  galería; no cambian reglas) y se cuenta al operador por su nómina y a la
+  máquina que genera el defecto. Solo el rechazo; lo condicionado se dice
+  aparte.
+  - Tarjeta «Rechazo de calidad»: metros, % de lo producido y folios.
+  - Tarjeta «Rechazos de calidad»: por operador (o por máquina, con un
+    operador elegido), por defecto, y tabla con % de lo producido y defecto
+    principal.
+  - «Rechazo de calidad» en la tendencia y en «por máquina».
+  - En «Reporte operador» y «Mi reporte»: renglón junto a los indicadores,
+    lista de folios y, en «Mi reporte», el rechazo de cada operador.
+- Lo que Calidad registra en máquinas que Producción no captura no se suma y
+  se avisa; una clave distinta se liga en Catálogos → Máquinas → «Claves del
+  Excel y de Calidad» (antes «Claves del Excel»).
+
+---
+
 ## [1.8.1] — 2026-12-11
 
 ### Cambiado

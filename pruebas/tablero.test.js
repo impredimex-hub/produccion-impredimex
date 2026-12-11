@@ -156,15 +156,15 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/1 abierta\b/.test(acc) && /✗ 1 vencida\b/.test(acc), 'acciones abiertas y vencidas: ' + acc);
     ok(/6 h/.test(await kpi(p, 'perdido')) && /50% en «Otro»/.test(await kpi(p, 'perdido')), 'tiempo de paro y cuánto en «Otro»');
     // Metros producidos: el primero y el que sale de inicio (11 dic 2026)
-    ok(JSON.stringify(await p.$$eval('#tb-inds [data-ind]', x => x.map(e => e.dataset.ind + (e.classList.contains('on') ? '*' : '')))) === '["metros*","prod","vel","disp","merma","cambio","cumpl"]',
-      'la tendencia empieza con «Metros producidos», ya elegido');
+    ok(JSON.stringify(await p.$$eval('#tb-inds [data-ind]', x => x.map(e => e.dataset.ind + (e.classList.contains('on') ? '*' : '')))) === '["metros*","prod","vel","disp","merma","cambio","cumpl","rechazo"]',
+      'la tendencia empieza con «Metros producidos», ya elegido (y termina con el rechazo de calidad)');
     let g = await grafica(p, 'tb-tend');
     ok(g && g.n === 2 && g.datos[0][10] === 50000 && g.datos[1][10] === 27200 && /^Metros producidos por semana/.test(await txt(p, '#tb-tend-nota')), 'de inicio: metros por semana de Flexografía y Rotograbado, sin objetivo');
     g = await grafica(p, 'tb-maqs');
     ok(g && JSON.stringify(g.etiquetas) === '["FL1","RT7"]' && JSON.stringify(g.datos[0]) === '[50000,27200]', 'y por máquina, de más a menos metros');
     // Sin la columna «Debajo» ni la cobertura de turnos (11 dic 2026)
     const cab = await p.$$eval('#tb-maq-tabla th', x => x.map(e => e.textContent));
-    ok(JSON.stringify(cab) === '["Máquina","Turnos","Producido","Productividad","Velocidad","Disponibilidad","Merma","Tiempo de cambio","Cumplimiento",""]', 'la tabla por máquina ya no lleva «Debajo»: ' + JSON.stringify(cab));
+    ok(JSON.stringify(cab) === '["Máquina","Turnos","Producido","Productividad","Velocidad","Disponibilidad","Merma","Tiempo de cambio","Cumplimiento","Rechazo calidad",""]', 'la tabla por máquina ya no lleva «Debajo» y sí el rechazo de calidad: ' + JSON.stringify(cab));
     ok(!(await p.$('[data-kpi="cobertura"]')) && !(await p.$('#tb-cob')) && !/Cobertura de turnos/.test(await txt(p, '#pg-tablero')), 'ni la cobertura de turnos');
     await p.click('#tb-inds [data-ind="prod"]'); await espera(p, 150);
     g = await grafica(p, 'tb-tend');

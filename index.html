@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.8.1';
+  const VERSION = '1.9.0';
 </script>
 
 <style>
@@ -260,6 +260,7 @@ textarea{min-height:64px;resize:vertical}
 .ri-firma p{margin:2px 0 30px;color:#333}
 .ri-firmas{display:grid;grid-template-columns:2fr 1fr;gap:40px}
 .ri-linea{border-bottom:1px solid #191919;height:34px;margin-bottom:4px}
+.tb-sub{font-size:12px;font-weight:600;color:var(--text2);margin:2px 0 6px}
 .tb-terminos{font-size:12.5px;line-height:1.6;background:var(--navy-light);color:var(--navy-dark);border-radius:9px;padding:9px 12px;margin:8px 0 12px}
 .tb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
 .tb-f{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -563,6 +564,10 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
           <div class="tb-graf" id="tb-cau-alto"><canvas id="tb-cau" role="img" aria-label="Turnos debajo del objetivo por causa"></canvas></div>
           <div class="mini" id="tb-cau-nota" style="margin-top:6px"></div>
         </div>
+      </div>
+      <div class="card" style="margin-top:12px" id="tb-cal">
+        <div class="card-t">Rechazos de calidad <span class="der mini" id="tb-cal-nota"></span></div>
+        <div id="tb-cal-cuerpo"></div>
       </div>
       <div class="card" style="margin-top:12px">
         <div class="card-t">Cómo se calcula cada indicador</div>
@@ -2986,18 +2991,20 @@ function textoError(e){
 const SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const ESTADO = {si: '#0aac23', no: '#dc3c3d'};
 const TINTA = {p: '#191919', s: '#666666', rejilla: '#e7e7e7', eje: '#c2c2c2'};
-const TB = {cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', acciones: null, listo: false, turno: 0, sinGraficas: null};
+const TB = {cal: {}, calError: null, cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', acciones: null, listo: false, turno: 0, sinGraficas: null};
 const TB_FMT = {prod: v => pct(v, 1), vel: v => n1(v) + ' m/min', disp: v => pct(v, 1), merma: v => pct(v, 2), cambio: v => n0(v) + ' min', cumpl: v => pct(v, 1)};
 const TB_ORDEN = ['prod', 'vel', 'disp', 'merma', 'cambio', 'cumpl'];
 // La tendencia y «por máquina» empiezan con los metros producidos (no tienen objetivo)
-const TB_SEG = ['metros'].concat(TB_ORDEN);
+const TB_SEG = ['metros'].concat(TB_ORDEN, ['rechazo']);
 TB_FMT.metros = v => n0(v) + ' m';
-const nombreInd = k => k === 'metros' ? 'Metros producidos' : Tablero.IND[k].nombre;
+TB_FMT.rechazo = v => pct(v, 2);
+const nombreInd = k => k === 'metros' ? 'Metros producidos' : k === 'rechazo' ? 'Rechazo de calidad' : Tablero.IND[k].nombre;
 /** Valor de un indicador para un grupo de turnos: {v, obj}. */
 const valorInd = (ts, ind) => ind === 'metros' ? {v: ts.reduce((s, t) => s + (t.L || 0), 0), obj: null} : Tablero.agregar(ts).ind[ind];
-const enEje = (ind, v) => v == null || !isFinite(v) ? null : ind === 'metros' ? Math.round(v) : (ind === 'vel' || ind === 'cambio' ? Math.round(v * 10) / 10 : Math.round(v * 1000) / 10);
-const unidadEje = ind => ind === 'vel' ? 'm/min' : ind === 'cambio' ? 'minutos' : ind === 'metros' ? 'metros' : '%';
-const deEje = (ind, y) => ind === 'vel' ? n1(y) + ' m/min' : ind === 'cambio' ? n0(y) + ' min' : ind === 'metros' ? n0(y) + ' m' : (Math.round(y * 10) / 10).toLocaleString('es-MX') + '%';
+const enEje = (ind, v) => v == null || !isFinite(v) ? null : ind === 'metros' ? Math.round(v) : ind === 'rechazo' ? Math.round(v * 10000) / 100 : (ind === 'vel' || ind === 'cambio' ? Math.round(v * 10) / 10 : Math.round(v * 1000) / 10);
+const unidadEje = ind => ind === 'vel' ? 'm/min' : ind === 'cambio' ? 'minutos' : ind === 'metros' ? 'metros' : '%';  // rechazo: %
+const deEje = (ind, y) => ind === 'vel' ? n1(y) + ' m/min' : ind === 'cambio' ? n0(y) + ' min' : ind === 'metros' ? n0(y) + ' m'
+  : (Math.round(y * (ind === 'rechazo' ? 100 : 10)) / (ind === 'rechazo' ? 100 : 10)).toLocaleString('es-MX') + '%';
 // Cada área y cada máquina tiene siempre el mismo color, aunque se filtre.
 const colorArea = id => SERIE[(((CAT.areas[id] || {}).orden || 1) - 1) % SERIE.length];
 function colorMaquina(k){ const m = CAT.maquinas[k]; if(!m) return TINTA.s; const i = maquinasDe(m.area, true).findIndex(x => x[0] === k); return SERIE[Math.max(0, i) % SERIE.length]; }
@@ -3029,7 +3036,7 @@ function prepararTablero(){
     $('tb-mio-caja').classList.toggle('hide', !['SUPERVISOR', 'ADMIN'].includes(sesion.rol));
     $('tb-mio').onclick = () => reporteSupervisor();
     $('tb-comp').onchange = () => actualizarTablero();
-    $('tb-act').onclick = () => { TB.cache = {}; TB.acciones = null; actualizarTablero(); };
+    $('tb-act').onclick = () => { TB.cache = {}; TB.cal = {}; TB.calViejosP = null; TB.acciones = null; actualizarTablero(); };
     $('tb-inds').innerHTML = TB_SEG.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(nombreInd(k))}</button>`).join('');
     $('tb-inds').onclick = e => { const b = e.target.closest('[data-ind]'); if(!b) return; TB.ind = b.dataset.ind; marcarSeg('tb-inds', 'ind', TB.ind); pintarTablero(); };
     $('tb-par-por').onclick = e => { const b = e.target.closest('[data-por]'); if(!b) return; TB.paretoPor = b.dataset.por; marcarSeg('tb-par-por', 'por', TB.paretoPor); pintarTablero(); };
@@ -3074,6 +3081,8 @@ async function actualizarTablero(){
   try{
     await Promise.all([
       ...faltan.map(leerMesTablero),
+      Promise.all(mesesTablero(f).filter(m => !TB.cal[m]).map(leerCalidadMes)).then(() => { TB.calError = null; })
+        .catch(e => { console.warn('Rechazos de Calidad:', e); TB.calError = e.message || String(e); }),
       TB.acciones ? null : R('acciones').once('value').then(s => { TB.acciones = s.val() || {}; }),
       cargarChart().then(() => { TB.sinGraficas = null; prepararChart(); }).catch(e => { TB.sinGraficas = e.message; })
     ]);
@@ -3220,6 +3229,113 @@ function pintarTablero(){
   pintarMaquinasTablero(cerrados, f);
   pintarPareto(cerrados);
   pintarCausasTablero(cerrados);
+  pintarCalidad(cerrados, f);
+}
+
+/* ── Rechazos de Calidad en el tablero (SPEC-014, v1.9.0) ──
+   Lo que Calidad captura en Merma → «Rechazos registrados» (cal/merma2 de
+   impredimex-procesos, con la sesión anónima de la galería). Cuenta en la
+   máquina que genera el defecto (si no la trae, la de inspección), como el foco
+   de Calidad. Solo el rechazo; lo condicionado se informa aparte. */
+const maquinaProduccion = id => {
+  if(!id) return null;
+  if(CAT.maquinas[id]) return id;
+  const a = (CAT.alias || {})[id];
+  return a && CAT.maquinas[a] ? a : null;
+};
+function rechazoDe(id, r){
+  if(!r || !r.fecha) return null;
+  const defs = (Array.isArray(r.defectos) ? r.defectos : r.defectos ? Object.values(r.defectos) : [{defecto: r.defecto, metros: r.metros, bobinas: r.bobinas}]).filter(Boolean);
+  const rech = defs.filter(d => d.condicion !== 'condicionado'), cond = defs.filter(d => d.condicion === 'condicionado');
+  const maqCal = String(r.maquinaGenera || r.maquina || '').trim().toUpperCase();
+  return {id, folio: String(r.folio || ''), fecha: String(r.fecha).slice(0, 10), op: String(r.ordenProduccion || ''), etiqueta: String(r.etiqueta || ''),
+    maqCal, maquina: maquinaProduccion(maqCal), operador: nominaLimpia(r.operadorNomina), operadorNombre: String(r.operadorNombre || ''),
+    supervisor: nominaLimpia(r.supervisorNomina), supervisorNombre: String(r.supervisorNombre || ''),
+    metros: rech.reduce((s, d) => s + (+d.metros || 0), 0), condicionados: cond.reduce((s, d) => s + (+d.metros || 0), 0),
+    bobinas: rech.reduce((s, d) => s + (+d.bobinas || 0), 0),
+    defectos: rech.map(d => ({defecto: String(d.defecto || 'Sin defecto').trim(), metros: +d.metros || 0}))};
+}
+async function leerCalidadMes(mes){
+  if(TB.cal[mes]) return;
+  await abrirSesionCalidad();
+  const ref = calidadDb.ref('cal/merma2');
+  // Los rechazos de antes de la v1.8.0 de Calidad no traen la fecha en la clave: se leen una vez
+  if(!TB.calViejosP) TB.calViejosP = ref.orderByKey().startAt('-').endAt('-').once('value')
+    .then(s => Object.entries(s.val() || {}).map(([k, r]) => rechazoDe(k, r)).filter(Boolean)).catch(e => { TB.calViejosP = null; throw e; });
+  const [s, viejos] = await Promise.all([ref.orderByKey().startAt(mes).endAt(mes + '').once('value'), TB.calViejosP]);
+  TB.cal[mes] = Object.entries(s.val() || {}).map(([k, r]) => rechazoDe(k, r)).filter(Boolean).concat(viejos.filter(r => r.fecha.slice(0, 7) === mes));
+}
+/** Rechazos del periodo con los filtros (área y máquina por la máquina que genera; operador y supervisor por nómina).
+    Solo los de máquinas de Producción; con otras = true, también los de máquinas que Producción no captura.
+    Un folio que solo trae condicionado no cuenta (salvo con conCondicionados, para decir cuánto fue). */
+function rechazosTablero(desde, hasta, f, otras, conCondicionados){
+  const out = [];
+  Tablero.meses(desde, hasta).forEach(m => (TB.cal[m] || []).forEach(r => {
+    if(r.fecha < desde || r.fecha > hasta) return;
+    if(!r.maquina && !otras) return;
+    if(!r.metros && !conCondicionados) return;   // folio solo con condicionado: no es rechazo
+    if(f.maq && r.maquina !== f.maq) return;
+    if(f.area && (!r.maquina || (CAT.maquinas[r.maquina] || {}).area !== f.area)) return;
+    if(f.op && r.operador !== f.op) return;
+    if(f.sup && r.supervisor !== f.sup) return;
+    out.push(r);
+  }));
+  return out;
+}
+/** Metros rechazados contra lo producido. */
+function tasaRechazo(rs, L){
+  const m = rs.reduce((s, r) => s + r.metros, 0);
+  return {metros: m, folios: rs.length, v: L > 0 ? m / L : null, cond: rs.reduce((s, r) => s + r.condicionados, 0)};
+}
+function paretoDefectos(rs){
+  const g = {};
+  rs.forEach(r => r.defectos.forEach(d => { const x = g[d.defecto] = g[d.defecto] || {metros: 0, folios: new Set()}; x.metros += d.metros; x.folios.add(r.id); }));
+  return Object.entries(g).map(([n, x]) => [n, x.metros, x.folios.size]).sort((a, b) => b[1] - a[1]);
+}
+function pintarCalidad(cerrados, f){
+  const caja = $('tb-cal-cuerpo');
+  if(TB.calError){ caja.innerHTML = `<div class="aviso aviso-amber">No se pudieron leer los rechazos de Calidad: ${esc(TB.calError)}. Lo demás del tablero sí está al día.</div>`;
+    ['cal1', 'cal2'].forEach(k => { if(TB.graf[k]){ TB.graf[k].destroy(); delete TB.graf[k]; } }); return; }
+  const rs = rechazosTablero(f.desde, f.hasta, f), L = cerrados.reduce((s, t) => s + t.L, 0), tr = tasaRechazo(rs, L);
+  tr.cond = rechazosTablero(f.desde, f.hasta, f, false, true).reduce((s, r) => s + r.condicionados, 0);
+  // Lo que Calidad registró en máquinas que Producción no captura (o con otra clave): se avisa, no se suma
+  const otras = rechazosTablero(f.desde, f.hasta, f, true).filter(r => !r.maquina), claves = [...new Set(otras.map(r => r.maqCal || '(sin máquina)'))].sort();
+  const notaOtras = otras.length ? `Además, Calidad registró ${n0(otras.length)} folio${otras.length === 1 ? '' : 's'} (${n0(otras.reduce((s, r) => s + r.metros, 0))} m) en máquinas
+    que no captura Producción: ${esc(claves.join(', '))}. Si alguna es de Producción con otra clave, el administrador la agrega en Catálogos → Máquinas → «Claves del Excel y de Calidad».` : '';
+  $('tb-cal-nota').textContent = rs.length ? `${n0(tr.folios)} folio${tr.folios === 1 ? '' : 's'} · ${n0(tr.metros)} m rechazados${tr.v != null ? ' · ' + pct(tr.v, 2) + ' de lo producido' : ''}` : '';
+  if(!rs.length){ caja.innerHTML = `<div class="nota">Calidad no registró rechazos en este periodo con este filtro.${notaOtras ? ' ' + notaOtras : ''}</div>`;
+    ['cal1', 'cal2'].forEach(k => { if(TB.graf[k]){ TB.graf[k].destroy(); delete TB.graf[k]; } }); return; }
+  // Por operador (o, con un operador elegido, por máquina que genera) y por defecto
+  const porOp = {};
+  rs.forEach(r => { const k = f.op ? (r.maquina || r.maqCal || '—') : (r.operador || 'sin-operador'); const x = porOp[k] = porOp[k] || {metros: 0, folios: 0, defectos: {}};
+    x.metros += r.metros; x.folios++; r.defectos.forEach(d => { x.defectos[d.defecto] = (x.defectos[d.defecto] || 0) + d.metros; }); });
+  const nombreDe = k => f.op ? k : k === 'sin-operador' ? 'Sin operador' : (TB.padron || {})[k] || (rs.find(r => r.operador === k) || {}).operadorNombre || nombreOperador(k);
+  const prodOp = {};
+  if(!f.op) Tablero.meses(f.desde, f.hasta).forEach(m => Object.values((TB.cache[m] || {}).resumen || {}).forEach(r => {
+    if(!r || r.anulado || r.estado !== 'cerrado' || r.fecha < f.desde || r.fecha > f.hasta || (f.area && r.area !== f.area) || (f.maq && r.maquina !== f.maq)) return;
+    Object.entries(r.operadores || {}).forEach(([k, o]) => { prodOp[k] = (prodOp[k] || 0) + (+o.L || 0); }); }));
+  const filas = Object.entries(porOp).map(([k, x]) => ({k, nombre: nombreDe(k), ...x, L: f.op ? cerrados.filter(t => t.maquina === k).reduce((s, t) => s + t.L, 0) : prodOp[k] || 0}))
+    .sort((a, b) => b.metros - a.metros);
+  nombresDelPadron(filas.map(x => x.k));
+  const top = filas.slice(0, 12);
+  caja.innerHTML = `<div class="tb-dos">
+      <div><div class="tb-sub">${f.op ? 'Por máquina que genera' : 'Por operador'} · metros rechazados</div><div class="tb-graf" id="tb-cal1-alto"><canvas id="tb-cal1" role="img" aria-label="Metros rechazados por ${f.op ? 'máquina' : 'operador'}"></canvas></div></div>
+      <div><div class="tb-sub">Por defecto · metros rechazados</div><div class="tb-graf" id="tb-cal2-alto"><canvas id="tb-cal2" role="img" aria-label="Metros rechazados por defecto"></canvas></div></div>
+    </div>
+    <div class="tabla-wrap" style="margin-top:10px"><table class="t tb-tabla" id="tb-cal-tabla"><tr><th>${f.op ? 'Máquina que genera' : 'Operador'}</th><th class="num">Folios</th><th class="num">Metros rechazados</th>
+      <th class="num">Producido</th><th class="num">% de lo producido</th><th>Defecto principal</th></tr>
+      ${filas.map(x => { const d = Object.entries(x.defectos).sort((a, b) => b[1] - a[1])[0];
+        return `<tr><td>${esc(x.nombre)}${!f.op && /^\d+$/.test(x.k) ? ' <span class="mini">· ' + esc(x.k) + '</span>' : ''}</td><td class="num">${n0(x.folios)}</td><td class="num">${n0(x.metros)}</td>
+          <td class="num">${x.L ? n0(x.L) : '—'}</td><td class="num">${x.L ? pct(x.metros / x.L, 2) : '—'}</td><td>${d ? esc(d[0]) : '—'}</td></tr>`; }).join('')}</table></div>
+    <div class="nota">De Calidad → Merma → «Rechazos registrados», en la máquina que genera el defecto y al operador por su nómina. Solo el rechazo${tr.cond ? `; lo condicionado (${n0(tr.cond)} m) no cuenta` : ''}.
+      ${notaOtras}</div>`;
+  barrasHorizontales('cal1', 'tb-cal1', 'tb-cal1-alto', top.map(x => [x.nombre, Math.round(x.metros)]),
+    i => `${n0(top[i].metros)} m${top[i].L ? ' · ' + pct(top[i].metros / top[i].L, 2) : ''}`, c => ` ${n0(c.parsed.x)} m en ${n0(top[c.dataIndex].folios)} folios`, true);
+  let def = paretoDefectos(rs);
+  if(def.length > 10){ const resto = def.slice(9); def = def.slice(0, 9).concat([[`Resto (${resto.length})`, resto.reduce((s, x) => s + x[1], 0), resto.reduce((s, x) => s + x[2], 0)]]); }
+  const tot = def.reduce((s, x) => s + x[1], 0);
+  barrasHorizontales('cal2', 'tb-cal2', 'tb-cal2-alto', def.map(x => [x[0], Math.round(x[1])]),
+    i => `${n0(def[i][1])} m · ${pct(def[i][1] / (tot || 1), 0)}`, c => ` ${n0(c.parsed.x)} m en ${n0(def[c.dataIndex][2])} folios`, true);
 }
 
 /* ── Reporte del operador, tamaño carta (SPEC-014) ── */
@@ -3271,6 +3387,8 @@ function reporteOperador(){
   const maqs = [...new Set(ts.map(t => t.maquina))];
   imprimirReporte({tipo: 'operador', nombre: nombreOperador(f.op), nomina: o.nomina, f, ts,
     planta: turnosTablero(f.desde, f.hasta, Object.assign({}, f, {op: ''})).filter(t => t.cerrado && maqs.includes(t.maquina)),
+    rechazos: TB.calError ? null : rechazosTablero(f.desde, f.hasta, f),
+    rechazosPlanta: TB.calError ? null : rechazosTablero(f.desde, f.hasta, Object.assign({}, f, {op: ''})).filter(r => maqs.includes(r.maquina)),
     detalle: ts.map(t => Object.assign({quien: (t.ops || []).join(', ')}, t))});
 }
 /** «Mi reporte»: los turnos que supervisó quien tiene la sesión (SPEC-014). */
@@ -3287,10 +3405,12 @@ async function reporteSupervisor(){
   rs.forEach(r => Object.keys(r.operadores || {}).forEach(k => { if(k === 'sin-operador') return; (ops[k] = ops[k] || []).push(Tablero.deOperador(r, k)); }));
   const porOperador = Object.entries(ops).map(([k, x]) => ({k, nombre: nombreOperador(k), a: Tablero.agregar(x)})).sort((a, b) => b.a.L - a.a.L);
   imprimirReporte({tipo: 'supervisor', nombre: sesion.nombre || sesion.nomina, nomina: sesion.nomina, f, ts, porOperador,
+    rechazos: TB.calError ? null : rechazosTablero(f.desde, f.hasta, Object.assign({}, f, {sup: nominaLimpia(sesion.nomina)})),
+    rechazosPlanta: TB.calError ? null : rechazosTablero(f.desde, f.hasta, f).filter(r => maqs.includes(r.maquina)),
     planta: resumenesPeriodo(f, r => maqs.includes(r.maquina)).map(Tablero.deResumen), detalle: ts});
 }
 /** El reporte en hoja carta (operador o supervisor), listo para imprimir o guardar en PDF. */
-function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOperador}){
+function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOperador, rechazos, rechazosPlanta}){
   const esSup = tipo === 'supervisor', quien = esSup ? 'Supervisor' : 'Operador';
   const agg = Tablero.agregar(ts), maqs = [...new Set(ts.map(t => t.maquina))].sort();
   const ap = planta.length ? Tablero.agregar(planta) : null;
@@ -3335,6 +3455,11 @@ function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOpera
   const caja = (t, v, s2) => `<div class="ri-kpi"><div class="ri-kt">${t}</div><div class="ri-kv">${v}</div>${s2 ? `<div class="ri-ks">${s2}</div>` : ''}</div>`;
   const fueraCorto = t => t.fuera.map(id => ({productividad: 'prod.', velocidad: 'vel.', disponibilidad: 'disp.', merma: 'merma', cambio: 'cambio'})[id] || id).join(', ');
   const titulo = esSup ? 'Reporte del supervisor' : 'Reporte del operador';
+  // Rechazos de Calidad (SPEC-014): a su nómina, contra lo que produjo
+  const tr = rechazos ? tasaRechazo(rechazos, agg.L) : null, trP = rechazosPlanta && ap ? tasaRechazo(rechazosPlanta, ap.L) : null;
+  const folios = (rechazos || []).slice().sort((a, b) => b.fecha.localeCompare(a.fecha) || b.folio.localeCompare(a.folio));
+  const defRech = rechazos ? paretoDefectos(rechazos).slice(0, 4) : [];
+  const RI_FOLIOS = 12;
   const html = `<div class="ri-hoja" data-reporte="${tipo}">
     <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${titulo}</div></div>
     <h1>${esc(nombre)}</h1>
@@ -3352,6 +3477,9 @@ function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOpera
       ${TB_ORDEN.map(k => `<tr><td><b>${esc(Tablero.IND[k].nombre)}</b></td><td class="n"><b>${fmt(k, agg.ind[k])}</b></td>
         <td class="n">${agg.ind[k] && agg.ind[k].obj != null ? TB_FMT[k](agg.ind[k].obj) : '—'}</td><td>${marca(k, agg.ind[k])}</td>
         <td class="n">${ap ? fmt(k, ap.ind[k]) : '—'}</td></tr>`).join('')}
+      <tr><td><b>Rechazo de calidad</b></td><td class="n"><b>${tr ? (tr.v != null ? pct(tr.v, 2) : n0(tr.metros) + ' m') : '—'}</b></td><td class="n">—</td>
+        <td><span class="ri-gris">${tr ? `${n0(tr.metros)} m en ${n0(tr.folios)} folio${tr.folios === 1 ? '' : 's'}` : 'no se pudo leer Calidad'}</span></td>
+        <td class="n">${trP && trP.v != null ? pct(trP.v, 2) : '—'}</td></tr>
     </tbody></table>
     <div class="ri-dos">${grafica('Metros producidos', imgMetros)}${grafica('Productividad', imgProd)}</div>
     <div class="ri-dos">${grafica('Merma', imgMerma)}${grafica('Tiempo de cambio', imgCambio)}</div>
@@ -3369,10 +3497,18 @@ function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOpera
         </tbody></table>
         ${topCausas.length ? `<div class="ri-nota"><b>Por qué no se cumplió</b> (turnos debajo): ${topCausas.map(([c, n]) => `${esc(c)} ${n0(n)}`).join(' · ')}</div>` : ''}</div>
     </div>
+    ${tr ? `<div class="ri-h" style="margin-top:8px">Rechazos de calidad${esSup ? ' (de los turnos que supervisó)' : ''}</div>
+      ${folios.length ? `<table class="ri-t ri-rech"><thead><tr><th>Fecha</th><th>Folio</th><th>OP</th><th>Máquina</th>${esSup ? '<th>Operador</th>' : ''}<th>Defecto</th><th class="n">Metros</th></tr></thead><tbody>
+        ${folios.slice(0, RI_FOLIOS).map(r => `<tr><td>${esc(fechaDMA(r.fecha))}</td><td>${esc(r.folio || '—')}</td><td>${esc(r.op || '—')}</td><td>${esc(r.maquina || r.maqCal || '—')}</td>
+          ${esSup ? `<td>${esc(r.operador ? nombreOperador(r.operador) : r.operadorNombre || '—')}</td>` : ''}<td>${esc(r.defectos.map(d => d.defecto).join(', ') || '—')}</td><td class="n">${n0(r.metros)}</td></tr>`).join('')}
+        </tbody></table>
+        <div class="ri-nota">${folios.length > RI_FOLIOS ? `Los ${RI_FOLIOS} más recientes de ${n0(folios.length)} folios. ` : ''}${defRech.length ? `<b>Defectos principales:</b> ${defRech.map(([d, m]) => `${esc(d)} ${n0(m)} m`).join(' · ')}. ` : ''}Capturados por Calidad; solo cuenta el rechazo, no lo condicionado.</div>`
+      : '<div class="ri-nota">Calidad no registró rechazos a su nombre en el periodo.</div>'}` : ''}
     ${esSup && porOperador && porOperador.length ? `<div class="ri-h">Sus operadores (en los turnos que supervisó)</div>
-      <table class="ri-t ri-ops"><thead><tr><th>Operador</th><th class="n">Turnos</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th class="n">Cambio</th></tr></thead><tbody>
-      ${porOperador.map(({nombre: nom, a}) => `<tr><td>${esc(nom)}</td><td class="n">${n0(a.turnos)}</td><td class="n">${n0(a.L)}</td><td class="n">${fmt('prod', a.ind.prod)}</td>
-        <td class="n">${fmt('vel', a.ind.vel)}</td><td class="n">${fmt('disp', a.ind.disp)}</td><td class="n">${fmt('merma', a.ind.merma)}</td><td class="n">${fmt('cambio', a.ind.cambio)}</td></tr>`).join('')}
+      <table class="ri-t ri-ops"><thead><tr><th>Operador</th><th class="n">Turnos</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th class="n">Cambio</th>${tr ? '<th class="n">Rech. calidad</th>' : ''}</tr></thead><tbody>
+      ${porOperador.map(({k, nombre: nom, a}) => `<tr><td>${esc(nom)}</td><td class="n">${n0(a.turnos)}</td><td class="n">${n0(a.L)}</td><td class="n">${fmt('prod', a.ind.prod)}</td>
+        <td class="n">${fmt('vel', a.ind.vel)}</td><td class="n">${fmt('disp', a.ind.disp)}</td><td class="n">${fmt('merma', a.ind.merma)}</td><td class="n">${fmt('cambio', a.ind.cambio)}</td>
+        ${tr ? (x => `<td class="n">${x.folios ? n0(x.metros) + ' m' : '—'}</td>`)(tasaRechazo(rechazos.filter(r => r.operador === k), a.L)) : ''}</tr>`).join('')}
       </tbody></table>` : ''}
     <div class="ri-h" style="margin-top:8px">Turnos</div>
     <table class="ri-t ri-det"><thead><tr><th>Fecha</th><th class="n">Turno</th><th>Máquina</th><th>${esSup ? 'Operadores' : 'OP'}</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th>Turno debajo en · causa</th></tr></thead><tbody>
@@ -3456,6 +3592,8 @@ function pintarFormulas(){
     <div class="tb-terminos" style="margin-top:12px"><b>Turno debajo del objetivo:</b> uno o más de los indicadores que usa su área no se cumplió
       (productividad menor a ${pct(Calculo.OBJ_PROD, 0)}, velocidad o disponibilidad menor a su objetivo, merma mayor a su objetivo, o algún cambio más largo que su objetivo).
       Por eso puede haber muchos turnos debajo aunque la productividad del periodo se vea bien.</div>
+    <div class="tb-terminos" style="margin-top:8px" data-formula-rechazo><b>Rechazo de calidad:</b> metros que Calidad rechazó (Merma → «Rechazos registrados») ÷ metros producidos.
+      Cuenta en la máquina que genera el defecto y al operador por su nómina; solo el rechazo, no lo condicionado. No entra en el cumplimiento ni en «debajo del objetivo»; sin objetivo por ahora.</div>
     <p class="mini" style="margin-bottom:0">No cuentan: las corridas de prueba (se ven en el turno pero no entran en los indicadores), los borradores ni los reportes anulados.
       Los objetivos son los vigentes en la fecha de cada turno.</p>`;
 }
@@ -3490,6 +3628,12 @@ function pintarTarjetas(agg, ant, cerrados, f){
     tarjetaSimple('produccion', 'Producción', n0(agg.L) + ' m', ant ? `año anterior: ${n0(ant.L)} m` : f.op ? 'metros de sus OP' : 'metros de turnos cerrados'),
     tarjetaSimple('turnos', f.op ? 'Turnos trabajados' : 'Turnos cerrados', n0(agg.turnos), `${n0(agg.debajo)} debajo del objetivo${agg.turnos ? ' (' + pct(agg.debajo / agg.turnos, 0) + ')' : ''}`),
     tarjetaSimple('perdido', 'Tiempo de paro', n1(P / 60) + ' h', `${P ? pct(otro / P, 1) : '—'} en «Otro»`),
+    (() => { if(TB.calError) return tarjetaSimple('rechazo', 'Rechazo de calidad', '—', 'no se pudo leer Calidad');
+      const tr = tasaRechazo(rechazosTablero(f.desde, f.hasta, f), agg.L);
+      // Sin folios el año anterior no se compara: Calidad empezó a capturar en 2026
+      const ta = ant ? tasaRechazo(rechazosTablero(Tablero.anioAntes(f.desde), Tablero.anioAntes(f.hasta), f), ant.L) : null;
+      return tarjetaSimple('rechazo', 'Rechazo de calidad', n0(tr.metros) + ' m',
+        `${tr.v != null ? pct(tr.v, 2) + ' de lo producido · ' : ''}${n0(tr.folios)} folio${tr.folios === 1 ? '' : 's'}${ta && ta.folios && ta.v != null ? ' · año anterior ' + pct(ta.v, 2) : ''}`); })(),
     tarjetaSimple('acciones', f.op ? 'Acciones a su cargo' : 'Acciones', n0(abiertas.length) + (abiertas.length === 1 ? ' abierta' : ' abiertas'),
       `<span class="${vencidas.length ? 'tb-no' : ''}">${vencidas.length ? '✗ ' : ''}${n0(vencidas.length)} vencida${vencidas.length === 1 ? '' : 's'}</span>`)
   ].join('');
@@ -3555,19 +3699,23 @@ function etiquetaClave(k, gran){
 
 /* ── Tendencia ── */
 function seriesTablero(cerrados, f){
-  if(f.op) return [{id: f.op, nombre: nombreOperador(f.op), color: SERIE[0], es: () => true}];
-  if(f.maq) return [{id: f.maq, nombre: f.maq, color: colorMaquina(f.maq), es: t => t.maquina === f.maq}];
+  if(f.op) return [{id: f.op, nombre: nombreOperador(f.op), color: SERIE[0], es: () => true, esR: () => true}];
+  if(f.maq) return [{id: f.maq, nombre: f.maq, color: colorMaquina(f.maq), es: t => t.maquina === f.maq, esR: r => r.maquina === f.maq}];
   if(f.area) return maquinasDe(f.area, true).filter(([k]) => cerrados.some(t => t.maquina === k))
-    .map(([k]) => ({id: k, nombre: k, color: colorMaquina(k), es: t => t.maquina === k}));
+    .map(([k]) => ({id: k, nombre: k, color: colorMaquina(k), es: t => t.maquina === k, esR: r => r.maquina === k}));
   return areasActivas().filter(([a]) => cerrados.some(t => t.area === a))
-    .map(([a, x]) => ({id: a, nombre: x.nombre, color: colorArea(a), es: t => t.area === a}));
+    .map(([a, x]) => ({id: a, nombre: x.nombre, color: colorArea(a), es: t => t.area === a, esR: r => !!r.maquina && (CAT.maquinas[r.maquina] || {}).area === a}));
 }
 function pintarTendencia(cerrados, f){
   const ind = TB.ind, gran = Tablero.granularidad(f.desde, f.hasta), ks = Tablero.claves(f.desde, f.hasta, gran);
   const series = seriesTablero(cerrados, f);
   const grupo = {}; cerrados.forEach(t => { const k = Tablero.clave(t.fecha, gran); (grupo[k] = grupo[k] || []).push(t); });
-  const datos = series.map(s => ks.map(k => { const ts = (grupo[k] || []).filter(s.es); return ts.length ? valorInd(ts, ind) : null; }));
-  const objComun = ind === 'metros' ? null : ind === 'prod' ? ks.map(() => Math.round(Calculo.OBJ_PROD * 1000) / 10) : ind === 'cumpl' ? ks.map(() => 100)
+  const rGrupo = {};
+  if(ind === 'rechazo') rechazosTablero(f.desde, f.hasta, f).forEach(r => { const k = Tablero.clave(r.fecha, gran); (rGrupo[k] = rGrupo[k] || []).push(r); });
+  const datos = series.map(s => ks.map(k => { const ts = (grupo[k] || []).filter(s.es); if(!ts.length) return null;
+    if(ind !== 'rechazo') return valorInd(ts, ind);
+    const tr = tasaRechazo((rGrupo[k] || []).filter(s.esR), ts.reduce((a, t) => a + t.L, 0)); return {v: tr.v, obj: null}; }));
+  const objComun = ind === 'metros' || ind === 'rechazo' ? null : ind === 'prod' ? ks.map(() => Math.round(Calculo.OBJ_PROD * 1000) / 10) : ind === 'cumpl' ? ks.map(() => 100)
     : series.length === 1 ? datos[0].map(x => x && x.obj != null ? enEje(ind, x.obj) : null) : null;
   $('tb-tend-nota').textContent = `${nombreInd(ind)} por ${gran === 'dia' ? 'día' : gran}${series.length > 1 ? (f.area ? ', por máquina' : ', por área') : f.op ? ' · ' + nombreOperador(f.op) : ''}`;
   const etiquetas = ks.map(k => etiquetaClave(k, gran));
@@ -3586,28 +3734,41 @@ function pintarTendencia(cerrados, f){
           return ` ${ds.label}: ${deEje(ind, c.parsed.y)}${ds.esObjetivo ? '' : o}`; }}}},
       scales: {x: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.s, maxRotation: 0, autoSkip: true, autoSkipPadding: 12}},
                y: Object.assign(ejeComun(unidadEje(ind)), {beginAtZero: ind === 'metros', ticks: {color: TINTA.s,
-                 callback: v => ind === 'metros' ? n0(v) : (Math.round(v * 10) / 10).toLocaleString('es-MX') + (unidadEje(ind) === '%' ? '%' : '')}})}}});
+                 callback: v => ind === 'metros' ? n0(v) : (Math.round(v * 100) / 100).toLocaleString('es-MX') + (unidadEje(ind) === '%' ? '%' : '')}})}}});
   // Tabla
   $('tb-tend-tabla').innerHTML = `<table class="t tb-tabla"><tr><th>${gran === 'dia' ? 'Día' : gran === 'semana' ? 'Semana' : 'Mes'}</th>
-    ${series.map(s => `<th class="num">${esc(s.nombre)}</th>`).join('')}${series.length === 1 && ind !== 'metros' ? '<th class="num">Objetivo</th>' : ''}</tr>
+    ${series.map(s => `<th class="num">${esc(s.nombre)}</th>`).join('')}${series.length === 1 && ind !== 'metros' && ind !== 'rechazo' ? '<th class="num">Objetivo</th>' : ''}</tr>
     ${ks.map((k, j) => `<tr><td>${esc(etiquetas[j])}</td>${datos.map(d => `<td class="num">${d[j] && d[j].v != null ? TB_FMT[ind](d[j].v) : '—'}</td>`).join('')}
-      ${series.length === 1 && ind !== 'metros' ? `<td class="num">${datos[0][j] && datos[0][j].obj != null ? TB_FMT[ind](datos[0][j].obj) : '—'}</td>` : ''}</tr>`).join('')}</table>`;
+      ${series.length === 1 && ind !== 'metros' && ind !== 'rechazo' ? `<td class="num">${datos[0][j] && datos[0][j].obj != null ? TB_FMT[ind](datos[0][j].obj) : '—'}</td>` : ''}</tr>`).join('')}</table>`;
 }
 
 /* ── Por máquina ── */
 function pintarMaquinasTablero(cerrados, f){
-  const ind = TB.ind, menor = ind !== 'metros' && Tablero.IND[ind].menor;
+  const ind = TB.ind, menor = ind !== 'metros' && ind !== 'rechazo' && Tablero.IND[ind].menor;
+  const rsMaq = TB.calError ? [] : rechazosTablero(f.desde, f.hasta, f), rechazoDeMaq = (k, L) => tasaRechazo(rsMaq.filter(r => r.maquina === k), L);
   const maqs = [...new Set(cerrados.map(t => t.maquina))].sort((a, b) => {
     const ma = CAT.maquinas[a] || {}, mb = CAT.maquinas[b] || {};
     return ((CAT.areas[ma.area] || {}).orden || 99) - ((CAT.areas[mb.area] || {}).orden || 99) || (ma.orden || 99) - (mb.orden || 99) || a.localeCompare(b);
   });
   const aggs = maqs.map(k => ({k, a: Tablero.agregar(cerrados.filter(t => t.maquina === k))}));
-  const conObj = ind === 'metros' ? [] : aggs.filter(x => Tablero.contraObjetivo(x.a.ind[ind]) != null)
+  const conObj = ind === 'metros' || ind === 'rechazo' ? [] : aggs.filter(x => Tablero.contraObjetivo(x.a.ind[ind]) != null)
     .sort((x, y) => (Tablero.contraObjetivo(x.a.ind[ind]) - Tablero.contraObjetivo(y.a.ind[ind])) * (menor ? -1 : 1));
-  $('tb-maq-nota').textContent = ind === 'metros' ? 'Metros producidos por máquina' : `${Tablero.IND[ind].nombre} como % de su objetivo${menor ? ' · menos es mejor' : ''}`;
+  $('tb-maq-nota').textContent = ind === 'metros' ? 'Metros producidos por máquina' : ind === 'rechazo' ? 'Rechazo de calidad: % de lo producido por máquina' : `${Tablero.IND[ind].nombre} como % de su objetivo${menor ? ' · menos es mejor' : ''}`;
   const conMetros = aggs.filter(x => x.a.L > 0).sort((x, y) => y.a.L - x.a.L);
-  const unaSola = !!f.maq || (ind === 'metros' ? conMetros.length < 2 : conObj.length < 2);
+  const conRech = conMetros.map(x => Object.assign({r: rechazoDeMaq(x.k, x.a.L)}, x)).sort((x, y) => (y.r.v || 0) - (x.r.v || 0));
+  const unaSola = !!f.maq || ((ind === 'metros' || ind === 'rechazo') ? conMetros.length < 2 : conObj.length < 2);
   $('tb-maqs-caja').classList.toggle('hide', unaSola);
+  if(!unaSola && ind === 'rechazo'){
+    $('tb-maqs-alto').style.height = (48 + 32 * conRech.length) + 'px';
+    const textos = conRech.map(x => `${pct(x.r.v || 0, 2)} · ${n0(x.r.metros)} m`);
+    nuevaGrafica('maqs', 'tb-maqs', {type: 'bar', data: {labels: conRech.map(x => x.k),
+      datasets: [{data: conRech.map(x => enEje('rechazo', x.r.v || 0)), backgroundColor: SERIE[0], borderRadius: 4, borderSkipped: 'start', barThickness: 18}]},
+      plugins: [pluginEtiquetaBarra],
+      options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: false, layout: {padding: {right: anchoTexto(textos) + 12}},
+        plugins: {legend: {display: false}, etiquetaBarra: {texto: i => textos[i]}, tooltip: {callbacks: {label: c => ` ${n0(conRech[c.dataIndex].r.metros)} m rechazados de ${n0(conRech[c.dataIndex].a.L)} m · ${n0(conRech[c.dataIndex].r.folios)} folios`}}},
+        scales: {x: Object.assign(ejeComun('% de lo producido'), {beginAtZero: true, ticks: {color: TINTA.s, callback: v => v + '%'}}),
+                 y: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.p, font: {weight: 600}}}}}});
+  } else
   if(!unaSola && ind === 'metros'){
     $('tb-maqs-alto').style.height = (48 + 32 * conMetros.length) + 'px';
     const textos = conMetros.map(x => n0(x.a.L) + ' m');
@@ -3642,9 +3803,10 @@ function pintarMaquinasTablero(cerrados, f){
   };
   const mes = f.hasta.slice(0, 7);
   $('tb-maq-tabla').innerHTML = aggs.length ? `<table class="t tb-tabla"><tr><th>Máquina</th><th class="num">Turnos</th><th class="num">Producido</th>
-      ${TB_ORDEN.map(k => `<th class="num">${esc(Tablero.IND[k].nombre)}</th>`).join('')}<th></th></tr>
+      ${TB_ORDEN.map(k => `<th class="num">${esc(Tablero.IND[k].nombre)}</th>`).join('')}<th class="num">Rechazo calidad</th><th></th></tr>
     ${aggs.map(({k, a}) => `<tr class="clic" data-maq="${esc(k)}" title="Ver solo ${esc(k)}"><td><b>${esc(k)}</b></td><td class="num">${n0(a.turnos)}</td>
       <td class="num">${n0(a.L)}</td>${TB_ORDEN.map(i => celda(i, a.ind[i])).join('')}
+      <td class="num">${TB.calError ? '—' : (r => r.folios ? `${pct(r.v || 0, 2)} <span class="mini">${n0(r.metros)} m</span>` : '0%')(rechazoDeMaq(k, a.L))}</td>
       <td><button class="btn btn-2 btn-sm" data-rep="${esc(k)}">Ver reportes</button></td></tr>`).join('')}</table>
     <div class="nota">Un clic en una máquina filtra el tablero; «Ver reportes» abre sus reportes de ${esc(nombreMes(mes))}.</div>` : '';
   $('tb-maq-tabla').onclick = e => {
@@ -3882,7 +4044,7 @@ function catMaquinas(){
     <div class="card"><div class="card-t">Familias de Mantenimiento</div>
       <div class="nota" style="margin-bottom:8px">Cada familia del catálogo de Mantenimiento va en un área de Producción, o no se captura (infraestructura, zonas…).</div>
       <div class="tabla-wrap"><table class="t"><tr><th>Familia</th><th>Claves</th><th>Área en Producción</th></tr>${filasFam || '<tr><td colspan="3" class="vacio">Sin datos de Mantenimiento.</td></tr>'}</table></div></div>
-    <div class="card"><div class="card-t">Claves del Excel <span class="der"><button class="btn btn-sm" onclick="editarAlias()">Agregar</button></span></div>
+    <div class="card"><div class="card-t">Claves del Excel y de Calidad <span class="der"><button class="btn btn-sm" onclick="editarAlias()">Agregar</button></span></div>
       <div class="nota" style="margin-bottom:8px">Cuando el Excel escribe una máquina distinto que Mantenimiento. Se traducen al importar y se regresan al exportar (SPEC-016).</div>
       <div class="tabla-wrap"><table class="t"><tr><th>En el Excel</th><th>En Mantenimiento</th><th></th></tr>
       ${alias.map(([x, y]) => `<tr><td>${esc(x)}</td><td><b>${esc(y)}</b></td><td><button class="btn-quitar" onclick="quitarAlias('${esc(x)}')">Quitar</button></td></tr>`).join('') || '<tr><td colspan="3" class="vacio">Ninguna.</td></tr>'}</table></div></div>`;
@@ -3894,8 +4056,8 @@ async function cambiarFamilia(f, area){
   catch(e){ toast('No se pudo guardar: ' + e.message, true); }
 }
 function editarAlias(){
-  abrirModal(`<div class="modal-t">Clave del Excel</div>
-    <div class="row"><div><label>Como aparece en el Excel</label><input id="al-x" placeholder="LAM" autofocus></div>
+  abrirModal(`<div class="modal-t">Clave del Excel o de Calidad</div>
+    <div class="row"><div><label>Como aparece en el Excel o en Calidad</label><input id="al-x" placeholder="LAM" autofocus></div>
       <div><label>Clave en Mantenimiento</label><select id="al-y">${Object.keys(CAT.maquinas).sort().map(k => `<option>${esc(k)}</option>`).join('')}</select></div></div>
     <div class="errores" id="al-err"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="al-ok">Guardar</button></div>`);
