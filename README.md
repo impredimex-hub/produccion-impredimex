@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.7.1
+**Versión vigente:** 1.7.2
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -29,8 +29,8 @@ Mantenimiento.
 - **Acciones**: lo que se va a hacer con una causa, con responsable y fecha.
 - **Tablero** (administrador y consulta): cómo van las máquinas y los
   procesos contra sus indicadores en el periodo que se elija, con tendencia,
-  comparación con el año anterior, en qué se pierde el tiempo y cobertura de
-  turnos.
+  comparación con el año anterior, en qué se pierde el tiempo y por operador
+  (con su reporte en hoja carta).
 - **Catálogos** (administrador): áreas, objetivos y turnos esperados de cada
   máquina, conceptos, causas e importación del histórico (con «Deshacer», que
   quita solo lo importado de un archivo y nunca lo capturado en la app). Las máquinas salen

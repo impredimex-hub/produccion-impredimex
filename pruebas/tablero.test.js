@@ -154,7 +154,19 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     const acc = await kpi(p, 'acciones');
     ok(/1 abierta\b/.test(acc) && /✗ 1 vencida\b/.test(acc), 'acciones abiertas y vencidas: ' + acc);
     ok(/6 h/.test(await kpi(p, 'perdido')) && /50% en «Otro»/.test(await kpi(p, 'perdido')), 'tiempo de paro y cuánto en «Otro»');
+    // Metros producidos: el primero y el que sale de inicio (11 dic 2026)
+    ok(JSON.stringify(await p.$$eval('#tb-inds [data-ind]', x => x.map(e => e.dataset.ind + (e.classList.contains('on') ? '*' : '')))) === '["metros*","prod","vel","disp","merma","cambio","cumpl"]',
+      'la tendencia empieza con «Metros producidos», ya elegido');
     let g = await grafica(p, 'tb-tend');
+    ok(g && g.n === 2 && g.datos[0][10] === 50000 && g.datos[1][10] === 27200 && /^Metros producidos por semana/.test(await txt(p, '#tb-tend-nota')), 'de inicio: metros por semana de Flexografía y Rotograbado, sin objetivo');
+    g = await grafica(p, 'tb-maqs');
+    ok(g && JSON.stringify(g.etiquetas) === '["FL1","RT7"]' && JSON.stringify(g.datos[0]) === '[50000,27200]', 'y por máquina, de más a menos metros');
+    // Sin la columna «Debajo» ni la cobertura de turnos (11 dic 2026)
+    const cab = await p.$$eval('#tb-maq-tabla th', x => x.map(e => e.textContent));
+    ok(JSON.stringify(cab) === '["Máquina","Turnos","Producido","Productividad","Velocidad","Disponibilidad","Merma","Tiempo de cambio","Cumplimiento",""]', 'la tabla por máquina ya no lleva «Debajo»: ' + JSON.stringify(cab));
+    ok(!(await p.$('[data-kpi="cobertura"]')) && !(await p.$('#tb-cob')) && !/Cobertura de turnos/.test(await txt(p, '#pg-tablero')), 'ni la cobertura de turnos');
+    await p.click('#tb-inds [data-ind="prod"]'); await espera(p, 150);
+    g = await grafica(p, 'tb-tend');
     ok(g && g.n === 3 && g.etiquetas.length === 11 && g.etiquetas[0] === 'sem. 28 sep', 'tendencia por semana: Flexografía, Rotograbado y el objetivo: ' + JSON.stringify(g && g.etiquetas.slice(0, 2)));
     ok(g && g.datos[0][10] === 100 && g.datos[1][10] === 90.7 && g.datos[2].every(v => v === 95), 'la última semana: flexo 100%, roto 90.7%, objetivo 95%');
     g = await grafica(p, 'tb-maqs');
@@ -169,9 +181,6 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(await p.inputValue('#tb-maq') === 'FL1' && await p.inputValue('#tb-area') === 'FLEXO', 'clic en la máquina filtra el tablero');
     ok(await p.$eval('#tb-maqs-caja', e => e.classList.contains('hide')), 'con una máquina se oculta la gráfica por máquina');
     ok(/100%/.test(await kpi(p, 'prod')) && /✓ cumple/.test(await kpi(p, 'prod')), 'FL1 sola cumple su productividad');
-    const cob = await kpi(p, 'cobertura');
-    ok(/60%/.test(cob) && /2 sin registro de 5 esperados \(desde el Lun 7 dic\)/.test(cob), 'cobertura desde el primer turno en la app; dos en plazo no cuentan: ' + cob);
-    ok(/Sin programa/.test(await txt(p, '#tb-cob')), 'turnos no trabajados por causa');
     ok((await grafica(p, 'tb-tend')).n === 2, 'una máquina: su línea y su objetivo');
     // Ver reportes
     await p.selectOption('#tb-maq', ''); await p.selectOption('#tb-area', ''); await p.dispatchEvent('#tb-area', 'change'); await espera(p, 150);
@@ -181,13 +190,12 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
     await p.selectOption('#tb-periodo', 'anio_ant'); await listo(p); await espera(p, 200);
     ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso') || '') === false, 'año anterior: el turno importado de 2025 sí cuenta');
-    ok(/sin captura en la app/.test(await kpi(p, 'cobertura')), 'lo importado del Excel no mide cobertura');
     await p.selectOption('#tb-periodo', 'personal'); await p.fill('#tb-desde', '2024-03-01'); await p.dispatchEvent('#tb-desde', 'change');
     await p.fill('#tb-hasta', '2024-03-31'); await p.dispatchEvent('#tb-hasta', 'change'); await listo(p);
     ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso')) && /—/.test(await kpi(p, 'prod')), 'periodo sin datos: lo dice y no inventa números');
     // Cómo se calcula cada indicador
     const formulas = await p.$$eval('#tb-formulas [data-formula]', x => x.map(e => [e.dataset.formula, e.querySelector('h4').textContent, e.querySelector('.tb-ecu').textContent]));
-    ok(JSON.stringify(formulas.map(x => x[0])) === '["prod","vel","disp","merma","cambio","cumpl"]', 'debajo de la cobertura: cómo se calcula cada uno de los seis indicadores');
+    ok(JSON.stringify(formulas.map(x => x[0])) === '["prod","vel","disp","merma","cambio","cumpl"]', 'al final: cómo se calcula cada uno de los seis indicadores');
     ok(formulas[0][2] === 'Producido ÷ Producción esperada' && formulas[1][2] === 'Producido ÷ Minutos efectivos' && formulas[2][2] === 'Minutos efectivos ÷ Tiempo disponible'
        && formulas[3][2] === '(Merma − Arranque descontado) ÷ Producido', 'con su fórmula');
     const fc = await txt(p, '[data-formula="cambio"]'), fm = await txt(p, '[data-formula="merma"]');
@@ -197,9 +205,8 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/Flexografía:[^\n]*Comedor/.test(nc) && /Junta \/ capacitación/.test(nc) && /Falta de programa/.test(nc) && /Falta de operador/.test(nc)
        && /Falla de energía eléctrica/.test(nc) && /Liberación del cliente/.test(nc) && /tiempo de cambio hasta el objetivo/.test(nc), 'dice qué no se le cuenta a la máquina: ' + nc.slice(0, 160));
     ok(/Productividad ÷ 95%, con tope de 100%/.test(await txt(p, '[data-formula="cumpl"]')), 'y cómo entra la productividad en el cumplimiento');
-    const enOrden = await p.evaluate(() => { const c = document.getElementById('tb-cob').closest('.card'), f = document.getElementById('tb-formulas').closest('.card');
-      return !!(c.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); });
-    ok(enOrden, 'va después de la cobertura de turnos');
+    const alFinal = await p.evaluate(() => { const cs = [...document.querySelectorAll('#pg-tablero .card')]; return cs[cs.length - 1].contains(document.getElementById('tb-formulas')); });
+    ok(alFinal, 'es la última tarjeta del tablero');
     // ── Operador (SPEC-014) ──
     await p.setViewportSize({width: 1240, height: 900}); await p.selectOption('#tb-periodo', '3m'); await listo(p); await espera(p, 200);
     const fondos = await p.$$eval('.tb-filtros > div', x => x.map(e => Math.round(e.getBoundingClientRect().bottom)));
@@ -211,7 +218,6 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(!(await p.$eval('#tb-rep', e => e.disabled)), 'con operador se prende');
     ok(/47,200 m/.test(await kpi(p, 'produccion')) && /Turnos trabajados\s*2/.test(await kpi(p, 'turnos')), 'sus metros y sus turnos: ' + await kpi(p, 'produccion'));
     ok(/85\.8%/.test(await kpi(p, 'prod')), 'su productividad: 47,200 de 55,000 esperados');
-    ok(/no aplica a un operador/.test(await kpi(p, 'cobertura')), 'la cobertura no aplica a un operador');
     let gt = await grafica(p, 'tb-tend');
     ok(gt.n === 2 && /ADRIAN/.test(await txt(p, '#tb-tend-nota')), 'tendencia: su línea y el objetivo');
     // Metros producidos

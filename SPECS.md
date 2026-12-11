@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.7.1
+**Versión vigente:** 1.7.2
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -809,36 +809,36 @@ capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
 1. **Tarjetas del periodo:** productividad, velocidad, disponibilidad, merma,
    tiempo de cambio y cumplimiento, cada una con su objetivo, si cumple
    (✓/✗ con texto, no solo color) y el valor del año anterior. Abajo:
-   producción, turnos cerrados y cuántos debajo del objetivo, cobertura de
-   turnos, tiempo perdido con su % en «Otro», y acciones abiertas y vencidas.
-2. **Tendencia** del indicador elegido por día, semana o mes (según el largo
+   producción, turnos cerrados y cuántos debajo del objetivo, tiempo perdido
+   con su % en «Otro», y acciones abiertas y vencidas.
+2. **Tendencia** del indicador elegido (de inicio y primero en la lista,
+   **metros producidos**, desde la v1.7.2) por día, semana o mes (según el largo
    del periodo): una línea por área si el área es «Todas», una por máquina si
    se eligió área, una sola si se eligió máquina. Línea punteada del objetivo
    cuando es el mismo para todas las líneas (productividad 95%, cumplimiento
    100%; o una sola línea). Con su tabla.
 3. **Por máquina:** cada máquina como **% de su objetivo** en el indicador
    elegido (100% = cumple; en merma y cambio, menos es mejor), ordenadas de
-   peor a mejor, y la tabla con todos sus indicadores. Un clic en la tabla
+   peor a mejor (con metros producidos, de más a menos metros), y la tabla con
+   turnos, producido y todos sus indicadores (sin la columna «Debajo» desde la
+   v1.7.2). Un clic en la tabla
    filtra el tablero a esa máquina; «Ver reportes» abre Reportes de esa
    máquina y mes.
 4. **¿Dónde se pierde el tiempo?** Pareto de minutos de paro por concepto o
    por categoría (SPEC-005), en horas y % del total.
 5. **¿Por qué no se cumplió?** Turnos debajo del objetivo por causa principal
    (SPEC-009), con «sin explicar» aparte.
-6. **Cobertura de turnos:** esperados, con reporte, no trabajados por causa
-   y sin registro (los que siguen en plazo de captura no cuentan). Los
-   esperados salen del esquema de turnos que **hoy** tiene cada máquina, así
-   que en periodos viejos es aproximado. Lo importado del Excel no dice qué
-   turnos no se trabajaron: la cobertura se mide **desde el primer turno
-   registrado en la app** (reporte o no trabajado); un periodo solo con datos
-   del Excel no tiene cobertura.
-7. **Cómo se calcula cada indicador** (v1.5.3), debajo de la cobertura: la
+6. ~~Cobertura de turnos~~ (v1.5.0 a v1.7.1): se quitó del tablero, tarjeta y
+   tarjeta pequeña, el 11 de diciembre de 2026; el gerente está pensando cómo
+   evidenciar faltas y retardos de otra manera. La cobertura sigue en
+   Pendientes (SPEC-010).
+7. **Cómo se calcula cada indicador** (v1.5.3), al final del tablero: la
    fórmula de productividad, velocidad, disponibilidad, merma, tiempo de
    cambio y cumplimiento; su objetivo; cómo se suman en el periodo; qué es un
    turno debajo del objetivo y qué no cuenta. Los conceptos del tiempo de
    cambio y del arranque descontado se listan desde el catálogo, por área.
-8. **Metros producidos** (v1.7.0) como opción más de la tendencia y de «por
-   máquina» (suma de metros; sin objetivo).
+8. **Metros producidos** (v1.7.0) en la tendencia y en «por máquina» (suma de
+   metros; sin objetivo); desde la v1.7.2 es el primero y el de inicio.
 
 ### Por operador (v1.7.0)
 Decisión del 10 de diciembre de 2026.
@@ -846,8 +846,7 @@ Decisión del 10 de diciembre de 2026.
   a su nombre en cada turno): metros, minutos, paros, producción esperada,
   merma y cambios. Lo del turno completo se queda del turno: objetivos, si
   quedó debajo del objetivo y su causa.
-- La cobertura no aplica (es por máquina y turno). «Acciones» cuenta las que
-  tiene a su cargo como responsable.
+- «Acciones» cuenta las que tiene a su cargo como responsable.
 - El resumen de cada turno guarda `operadores` (por nómina: nombre, OP,
   renglones, metros, minutos, paros, tiempo que no se cuenta, producción
   esperada, merma, arranque descontado, objetivo de merma, cambios y paros por
@@ -869,8 +868,8 @@ Decisión del 10 de diciembre de 2026.
 - Con los resúmenes (SPEC-018), un mes a la vez y solo los meses del periodo
   (R5). Lo leído se recuerda mientras la app está abierta; «Actualizar» lo
   vuelve a leer.
-- Solo reportes **cerrados** (de la app o importados). Los borradores cuentan
-  para la cobertura, no para los indicadores.
+- Solo reportes **cerrados** (de la app o importados); los borradores no
+  cuentan.
 - **Se suma, no se promedian porcentajes** (como SPEC-008), y cada objetivo se
   pondera por lo que pesa cada turno:
   - Velocidad = Σ cantidad ÷ Σ (minutos − paros); objetivo ponderado por

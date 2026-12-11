@@ -7,6 +7,19 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.7.2] — 2026-12-11
+
+### Cambiado
+
+- Tablero: la tendencia y «por máquina» empiezan con **metros producidos**,
+  que también es el primer botón.
+- Tablero: se quitó la columna «Debajo» de la tabla por máquina.
+- Tablero: se quitó la **cobertura de turnos** (la tarjeta y la tarjeta
+  pequeña); el tablero ya no lee los turnos no trabajados. La cobertura sigue
+  en Pendientes.
+
+---
+
 ## [1.7.1] — 2026-12-10
 
 ### Corregido

@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.7.1';
+  const VERSION = '1.7.2';
 </script>
 
 <style>
@@ -558,10 +558,6 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
           <div class="tb-graf" id="tb-cau-alto"><canvas id="tb-cau" role="img" aria-label="Turnos debajo del objetivo por causa"></canvas></div>
           <div class="mini" id="tb-cau-nota" style="margin-top:6px"></div>
         </div>
-      </div>
-      <div class="card" style="margin-top:12px">
-        <div class="card-t">Cobertura de turnos</div>
-        <div id="tb-cob"></div>
       </div>
       <div class="card" style="margin-top:12px">
         <div class="card-t">Cómo se calcula cada indicador</div>
@@ -2985,11 +2981,11 @@ function textoError(e){
 const SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const ESTADO = {si: '#0aac23', no: '#dc3c3d'};
 const TINTA = {p: '#191919', s: '#666666', rejilla: '#e7e7e7', eje: '#c2c2c2'};
-const TB = {cache: {}, graf: {}, ind: 'prod', paretoPor: 'concepto', acciones: null, listo: false, turno: 0, sinGraficas: null};
+const TB = {cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', acciones: null, listo: false, turno: 0, sinGraficas: null};
 const TB_FMT = {prod: v => pct(v, 1), vel: v => n1(v) + ' m/min', disp: v => pct(v, 1), merma: v => pct(v, 2), cambio: v => n0(v) + ' min', cumpl: v => pct(v, 1)};
 const TB_ORDEN = ['prod', 'vel', 'disp', 'merma', 'cambio', 'cumpl'];
-// La tendencia y «por máquina» también enseñan los metros producidos (no tienen objetivo)
-const TB_SEG = TB_ORDEN.concat(['metros']);
+// La tendencia y «por máquina» empiezan con los metros producidos (no tienen objetivo)
+const TB_SEG = ['metros'].concat(TB_ORDEN);
 TB_FMT.metros = v => n0(v) + ' m';
 const nombreInd = k => k === 'metros' ? 'Metros producidos' : Tablero.IND[k].nombre;
 /** Valor de un indicador para un grupo de turnos: {v, obj}. */
@@ -3053,14 +3049,13 @@ function filtrosTablero(){
 /** Los meses que hacen falta, sin pasar del mes en curso. */
 function mesesTablero(f){
   const tope = Calculo.aFecha(new Date()).slice(0, 7);
-  const ms = Tablero.meses(Calculo.sumarDias(f.desde.slice(0, 7) + '-01', -1), f.hasta);
+  const ms = Tablero.meses(f.desde, f.hasta);
   if(f.comp) Tablero.meses(Tablero.anioAntes(f.desde), Tablero.anioAntes(f.hasta)).forEach(m => ms.push(m));
   return [...new Set(ms)].filter(m => m <= tope && m >= '2024-01');
 }
 async function leerMesTablero(mes){
   if(TB.cache[mes]) return;
-  const [r, n] = await Promise.all([R('resumen/' + mes).once('value'), R('noTrabajados/' + mes).once('value')]);
-  TB.cache[mes] = {resumen: r.val() || {}, nt: n.val() || {}};
+  TB.cache[mes] = {resumen: (await R('resumen/' + mes).once('value')).val() || {}};
 }
 async function actualizarTablero(){
   const f = filtrosTablero();
@@ -3412,7 +3407,6 @@ const tarjetaSimple = (id, t, v, o) => `<div class="kpi" data-kpi="${id}"><div c
 function pintarTarjetas(agg, ant, cerrados, f){
   $('tb-kpis').innerHTML = TB_ORDEN.map(k => tarjeta(k, agg.ind[k], ant)).join('');
   const P = agg.P, otro = cerrados.reduce((s, t) => s + (+t.paros.p_otro || 0), 0);
-  const cob = coberturaTablero(f);
   const hoy = Calculo.aFecha(new Date());
   const nomOp = f.op ? ((TB.operadores || {})[f.op] || {}).nomina : null;
   const acc = Object.values(TB.acciones || {}).filter(a => f.op ? !!nomOp && String(a.responsableNomina || '') === String(nomOp)
@@ -3421,64 +3415,10 @@ function pintarTarjetas(agg, ant, cerrados, f){
   $('tb-kpis2').innerHTML = [
     tarjetaSimple('produccion', 'Producción', n0(agg.L) + ' m', ant ? `año anterior: ${n0(ant.L)} m` : f.op ? 'metros de sus OP' : 'metros de turnos cerrados'),
     tarjetaSimple('turnos', f.op ? 'Turnos trabajados' : 'Turnos cerrados', n0(agg.turnos), `${n0(agg.debajo)} debajo del objetivo${agg.turnos ? ' (' + pct(agg.debajo / agg.turnos, 0) + ')' : ''}`),
-    f.op ? tarjetaSimple('cobertura', 'Cobertura de turnos', '—', 'es por máquina; no aplica a un operador')
-    : tarjetaSimple('cobertura', 'Cobertura de turnos', cob.base ? pct(cob.registrados / cob.base, 0) : '—',
-      cob.sinDatos ? 'sin captura en la app en este periodo' : `${n0(cob.sinRegistro)} sin registro de ${n0(cob.base)} esperados${cob.desde ? ' (desde el ' + fechaCorta(cob.desde) + ')' : ''}`),
     tarjetaSimple('perdido', 'Tiempo de paro', n1(P / 60) + ' h', `${P ? pct(otro / P, 1) : '—'} en «Otro»`),
     tarjetaSimple('acciones', f.op ? 'Acciones a su cargo' : 'Acciones', n0(abiertas.length) + (abiertas.length === 1 ? ' abierta' : ' abiertas'),
       `<span class="${vencidas.length ? 'tb-no' : ''}">${vencidas.length ? '✗ ' : ''}${n0(vencidas.length)} vencida${vencidas.length === 1 ? '' : 's'}</span>`)
   ].join('');
-  pintarCobertura(cob);
-}
-
-/* ── Cobertura (SPEC-010, con el esquema que hoy tiene cada máquina) ── */
-// Lo importado del Excel no trae los turnos no trabajados: la cobertura se mide
-// desde el primer turno registrado en la app (reporte o no trabajado).
-function inicioCaptura(){
-  let ini = null;
-  Object.values(TB.cache).forEach(c => {
-    Object.values(c.resumen).forEach(r => { if(r && r.origen !== 'excel' && r.fecha && (!ini || r.fecha < ini)) ini = r.fecha; });
-    Object.keys(c.nt).forEach(id => { const d = id.slice(0, 10); if(!ini || d < ini) ini = d; });
-  });
-  return ini;
-}
-function coberturaTablero(f){
-  const hoy = Calculo.aFecha(new Date()), hasta = f.hasta < hoy ? f.hasta : hoy, ahora = Date.now();
-  const c = {esperados: 0, conReporte: 0, noTrabajados: 0, sinRegistro: 0, porCapturar: 0, causas: {}, registrados: 0, base: 0};
-  const ini = inicioCaptura();
-  if(!ini || ini > hasta){ c.sinDatos = true; return c; }
-  const desde = ini > f.desde ? ini : f.desde;
-  if(desde > f.desde) c.desde = desde;
-  const maqs = Object.entries(CAT.maquinas).filter(([k, m]) => m.activa && (CAT.areas[m.area] || {}).activa && (!f.area || m.area === f.area) && (!f.maq || k === f.maq));
-  for(let d = desde; d <= hasta; d = Calculo.sumarDias(d, 1)){
-    const mc = TB.cache[d.slice(0, 7)]; if(!mc) continue;
-    maqs.forEach(([k]) => esquemaDe(k, d).forEach(t => {
-      if(ahora < empiezaEn(d, t)) return;
-      const id = idReporte(d, k, t), r = mc.resumen[id], n = mc.nt[id];
-      c.esperados++;
-      if(r && !r.anulado) c.conReporte++;
-      else if(n){ c.noTrabajados++; c.causas[n.causa] = (c.causas[n.causa] || 0) + 1; }
-      else if(ahora > venceEn(d, t)) c.sinRegistro++;
-      else c.porCapturar++;
-    }));
-  }
-  c.registrados = c.conReporte + c.noTrabajados;
-  c.base = c.esperados - c.porCapturar;
-  return c;
-}
-function pintarCobertura(c){
-  if(filtrosTablero().op){ $('tb-cob').innerHTML = '<div class="nota">La cobertura es por máquina y turno; no aplica a un operador. Quita el filtro de operador para verla.</div>'; return; }
-  if(c.sinDatos){ $('tb-cob').innerHTML = '<div class="nota">En este periodo no hay turnos registrados en la app. Lo importado del Excel no dice qué turnos no se trabajaron, así que la cobertura se mide desde que se captura en la app.</div>'; return; }
-  const causas = Object.entries(c.causas).sort((a, b) => b[1] - a[1]);
-  $('tb-cob').innerHTML = `${c.desde ? `<div class="nota" style="margin-bottom:8px">Desde el ${esc(fechaCorta(c.desde))}, primer turno registrado en la app. Lo importado del Excel no dice qué turnos no se trabajaron.</div>` : ''}<div class="tb-kpis" style="margin-bottom:8px">
-      ${tarjetaSimple('esperados', 'Esperados', n0(c.esperados), 'según los turnos programados')}
-      ${tarjetaSimple('con-reporte', 'Con reporte', n0(c.conReporte), c.esperados ? pct(c.conReporte / c.esperados, 0) + ' de los esperados' : '')}
-      ${tarjetaSimple('no-trabajados', 'No trabajados', n0(c.noTrabajados), 'con su causa')}
-      ${tarjetaSimple('sin-registro', 'Sin registro', `<span class="${c.sinRegistro ? 'tb-no' : ''}">${n0(c.sinRegistro)}</span>`, c.porCapturar ? `y ${n0(c.porCapturar)} todavía en plazo` : 'ni reporte ni marca')}
-    </div>
-    ${causas.length ? `<div class="tabla-wrap"><table class="t tb-tabla"><tr><th>No trabajados por causa</th><th class="num">Turnos</th><th>¿Cuenta en contra?</th></tr>
-      ${causas.map(([k, n]) => `<tr><td>${esc((CAT.noTrabajado[k] || {}).nombre || k)}</td><td class="num">${n0(n)}</td><td>${(CAT.noTrabajado[k] || {}).cuentaEnContra ? 'Sí' : 'No'}</td></tr>`).join('')}</table></div>` : ''}
-    <div class="nota" style="margin-top:6px">Los turnos esperados salen del esquema que hoy tiene cada máquina (Catálogos → Turnos esperados); en periodos pasados es aproximado.</div>`;
 }
 
 /* ── Gráficas ── */
@@ -3627,10 +3567,10 @@ function pintarMaquinasTablero(cerrados, f){
     return `<td class="num" title="${x.obj != null ? 'objetivo ' + esc(TB_FMT[k](x.obj)) : 'sin objetivo'}">${TB_FMT[k](x.v)}${c == null ? '' : ` <span class="${c ? 'tb-si' : 'tb-no'}">${c ? '✓' : '✗'}</span>`}</td>`;
   };
   const mes = f.hasta.slice(0, 7);
-  $('tb-maq-tabla').innerHTML = aggs.length ? `<table class="t tb-tabla"><tr><th>Máquina</th><th class="num">Turnos</th><th class="num">Debajo</th><th class="num">Producido</th>
+  $('tb-maq-tabla').innerHTML = aggs.length ? `<table class="t tb-tabla"><tr><th>Máquina</th><th class="num">Turnos</th><th class="num">Producido</th>
       ${TB_ORDEN.map(k => `<th class="num">${esc(Tablero.IND[k].nombre)}</th>`).join('')}<th></th></tr>
     ${aggs.map(({k, a}) => `<tr class="clic" data-maq="${esc(k)}" title="Ver solo ${esc(k)}"><td><b>${esc(k)}</b></td><td class="num">${n0(a.turnos)}</td>
-      <td class="num">${n0(a.debajo)}</td><td class="num">${n0(a.L)}</td>${TB_ORDEN.map(i => celda(i, a.ind[i])).join('')}
+      <td class="num">${n0(a.L)}</td>${TB_ORDEN.map(i => celda(i, a.ind[i])).join('')}
       <td><button class="btn btn-2 btn-sm" data-rep="${esc(k)}">Ver reportes</button></td></tr>`).join('')}</table>
     <div class="nota">Un clic en una máquina filtra el tablero; «Ver reportes» abre sus reportes de ${esc(nombreMes(mes))}.</div>` : '';
   $('tb-maq-tabla').onclick = e => {
