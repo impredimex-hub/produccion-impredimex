@@ -234,7 +234,15 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     const imp = await txt(p, '#impresion');
     ok(/ADRIAN GUADALUPE SOSA BAUTISTA/.test(imp) && /Nómina 489/.test(imp) && /Máquinas: FL1, RT7/.test(imp), 'el reporte lleva nombre, nómina, periodo y máquinas');
     ok(/47,200 m/.test(imp) && /Productividad\s*85\.8%\s*95%\s*✗ no cumple/.test(imp.replace(/\s+/g, ' ')), 'sus resultados contra el objetivo');
-    ok(/Planta en sus máquinas/.test(imp) && (await p.$$('#impresion .ri-det tbody tr')).length === 2 && (await p.$$('#impresion img')).length === 2, 'comparación con la planta, sus dos turnos y dos gráficas');
+    ok(/Planta en sus máquinas/.test(imp) && (await p.$$('#impresion .ri-det tbody tr')).length === 2 && (await p.$$('#impresion img')).length === 4, 'comparación con la planta, sus dos turnos y cuatro gráficas');
+    // 11 dic 2026: merma y tiempo de cambio, sin el texto del pie, y firma de enterado al final
+    const titulos = await p.$$eval('#impresion .ri-graf .ri-h', x => x.map(e => e.textContent));
+    ok(JSON.stringify(titulos) === '["Metros producidos por semana","Productividad por semana","Merma por semana","Tiempo de cambio por semana"]', 'gráficas: ' + JSON.stringify(titulos));
+    ok(!/Emitido el|«Planta en sus máquinas»: todos los turnos/.test(imp), 'ya no lleva el texto del pie');
+    const firma = (await txt(p, '#impresion .ri-firma')).replace(/\s+/g, ' ');
+    ok(/Enterado/.test(firma) && /ADRIAN GUADALUPE SOSA BAUTISTA · Nómina 489/.test(firma) && /Nombre y firma/.test(firma) && /Fecha/.test(firma)
+       && await p.evaluate(() => { const h = [...document.querySelectorAll('#impresion .ri-hoja')]; return h[h.length - 1].lastElementChild.classList.contains('ri-firma'); }),
+      'al final, firma de enterado del operador: ' + firma.slice(0, 120));
     ok(await p.evaluate(() => document.body.classList.contains('imprimiendo')), 'al imprimir solo sale el reporte');
     await p.emulateMedia({media: 'print'});
     const visibles = await p.evaluate(() => [...document.body.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id));
@@ -276,6 +284,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/Productividad\s*100%\s*95%\s*✓ cumple/.test(mio), 'sus indicadores contra el objetivo');
     const ops = await s.$$eval('#impresion .ri-ops tbody tr td:first-child', x => x.map(e => e.textContent));
     ok(JSON.stringify(ops) === '["BERTA LUNA","ADRIAN GUADALUPE SOSA BAUTISTA"]', 'y sus operadores en esos turnos: ' + JSON.stringify(ops));
+    ok(/CABRERA MARTINEZ RICARDO · Nómina 1237/.test((await txt(s, '#impresion .ri-firma')).replace(/\s+/g, ' ')) && /turnos que supervisé/.test(await txt(s, '#impresion .ri-firma')), 'firma de enterado del supervisor');
     await s.evaluate(() => window.dispatchEvent(new Event('afterprint')));
     ok(s.errores.length === 0, 'supervisor sin errores ' + s.errores);
     await s.close();

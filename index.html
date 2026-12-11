@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.8.0';
+  const VERSION = '1.8.1';
 </script>
 
 <style>
@@ -255,7 +255,11 @@ textarea{min-height:64px;resize:vertical}
 .ri-h{font-weight:700;font-size:9pt;color:#002060;margin:2px 0 3px}
 .ri-si{color:#0a7a1f;font-weight:600}.ri-no{color:#c0272d;font-weight:600}.ri-gris{color:#888}
 .ri-nota{font-size:8.3pt;color:#444;margin-top:4px}
-.ri-pie{margin-top:8px;font-size:7.6pt;color:#666;border-top:1px solid #d6dde8;padding-top:5px}
+.ri-graf{break-inside:avoid}
+.ri-firma{margin-top:22px;break-inside:avoid;page-break-inside:avoid;font-size:9pt}
+.ri-firma p{margin:2px 0 30px;color:#333}
+.ri-firmas{display:grid;grid-template-columns:2fr 1fr;gap:40px}
+.ri-linea{border-bottom:1px solid #191919;height:34px;margin-bottom:4px}
 .tb-terminos{font-size:12.5px;line-height:1.6;background:var(--navy-light);color:var(--navy-dark);border-radius:9px;padding:9px 12px;margin:8px 0 12px}
 .tb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
 .tb-f{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -3295,21 +3299,29 @@ function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOpera
   ts.forEach(t => { const k = Tablero.clave(t.fecha, gran); (grupo[k] = grupo[k] || []).push(t); });
   planta.forEach(t => { const k = Tablero.clave(t.fecha, gran); (grupoP[k] = grupoP[k] || []).push(t); });
   const etiquetas = ks.map(k => etiquetaClave(k, gran)), porGran = gran === 'dia' ? 'día' : gran;
-  const prodOp = ks.map(k => grupo[k] ? enEje('prod', Tablero.agregar(grupo[k]).ind.prod.v) : null);
-  const prodPl = ks.map(k => grupoP[k] ? enEje('prod', Tablero.agregar(grupoP[k]).ind.prod.v) : null);
   const metros = ks.map(k => grupo[k] ? Math.round(grupo[k].reduce((s, t) => s + t.L, 0)) : 0);
   const fuente = getComputedStyle(document.body).fontFamily;
   if(window.Chart){ prepararChart(); }
   const ejeX = {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.s, maxRotation: 0, autoSkip: true, autoSkipPadding: 8, font: {size: 11, family: fuente}}};
-  const imgProd = graficaImagen({type: 'line', data: {labels: etiquetas, datasets: [
-      {label: nombre, data: prodOp, borderColor: SERIE[0], backgroundColor: SERIE[0], borderWidth: 2, pointRadius: ks.length > 40 ? 0 : 2.5, spanGaps: true},
-      {label: esSup ? 'Planta en esas máquinas' : 'Planta en sus máquinas', data: prodPl, borderColor: SERIE[1], backgroundColor: SERIE[1], borderWidth: 1.5, pointRadius: 0, spanGaps: true},
-      {label: 'Objetivo', data: ks.map(() => Math.round(Calculo.OBJ_PROD * 1000) / 10), borderColor: TINTA.s, borderDash: [5, 4], borderWidth: 1.2, pointRadius: 0}]},
-    options: {plugins: {legend: {display: true, position: 'top', align: 'start', labels: {usePointStyle: true, pointStyle: 'line', boxWidth: 18, font: {size: 11, family: fuente}, color: TINTA.s}}},
-      scales: {x: ejeX, y: {beginAtZero: true, grid: {color: TINTA.rejilla}, border: {display: false}, ticks: {color: TINTA.s, font: {size: 11, family: fuente}, callback: v => v + '%'}}}}}, 300, 175);
+  // Valor de un indicador para la gráfica: % con 1 decimal (merma con 2), minutos con 1
+  const enGrafica = (ind, v) => v == null || !isFinite(v) ? null : ind === 'merma' ? Math.round(v * 10000) / 100 : ind === 'cambio' ? Math.round(v * 10) / 10 : Math.round(v * 1000) / 10;
+  const marcaEje = ind => ind === 'cambio' ? (v => n0(v) + ' min') : ind === 'merma' ? (v => (Math.round(v * 100) / 100).toLocaleString('es-MX') + '%') : (v => v + '%');
+  const lineaReporte = ind => {
+    const op = ks.map(k => grupo[k] ? Tablero.agregar(grupo[k]).ind[ind] : null);
+    const pl = ks.map(k => grupoP[k] ? Tablero.agregar(grupoP[k]).ind[ind] : null);
+    const obj = ind === 'prod' ? ks.map(() => Math.round(Calculo.OBJ_PROD * 1000) / 10) : op.map(x => x && x.obj != null ? enGrafica(ind, x.obj) : null);
+    return graficaImagen({type: 'line', data: {labels: etiquetas, datasets: [
+        {label: nombre, data: op.map(x => x ? enGrafica(ind, x.v) : null), borderColor: SERIE[0], backgroundColor: SERIE[0], borderWidth: 2, pointRadius: ks.length > 40 ? 0 : 2.5, spanGaps: true},
+        {label: esSup ? 'Planta en esas máquinas' : 'Planta en sus máquinas', data: pl.map(x => x ? enGrafica(ind, x.v) : null), borderColor: SERIE[1], backgroundColor: SERIE[1], borderWidth: 1.5, pointRadius: 0, spanGaps: true},
+        {label: 'Objetivo', data: obj, borderColor: TINTA.s, borderDash: [5, 4], borderWidth: 1.2, pointRadius: 0, spanGaps: true}]},
+      options: {plugins: {legend: {display: true, position: 'top', align: 'start', labels: {usePointStyle: true, pointStyle: 'line', boxWidth: 18, font: {size: 11, family: fuente}, color: TINTA.s}}},
+        scales: {x: ejeX, y: {beginAtZero: true, grid: {color: TINTA.rejilla}, border: {display: false}, ticks: {color: TINTA.s, font: {size: 11, family: fuente}, callback: marcaEje(ind)}}}}}, 300, 165);
+  };
+  const imgProd = lineaReporte('prod'), imgMerma = lineaReporte('merma'), imgCambio = lineaReporte('cambio');
   const imgMetros = graficaImagen({type: 'bar', data: {labels: etiquetas, datasets: [{label: 'Metros', data: metros, backgroundColor: SERIE[0], borderRadius: 3, borderSkipped: 'start', maxBarThickness: 22}]},
     options: {plugins: {legend: {display: false}},
-      scales: {x: ejeX, y: {beginAtZero: true, grid: {color: TINTA.rejilla}, border: {display: false}, ticks: {color: TINTA.s, font: {size: 11, family: fuente}, callback: v => n0(v)}}}}}, 300, 175);
+      scales: {x: ejeX, y: {beginAtZero: true, grid: {color: TINTA.rejilla}, border: {display: false}, ticks: {color: TINTA.s, font: {size: 11, family: fuente}, callback: v => n0(v)}}}}}, 300, 165);
+  const grafica = (t, img) => `<div class="ri-graf"><div class="ri-h">${t} por ${porGran}</div>${img ? `<img src="${img}" alt="${t} por ${porGran}">` : '<div class="ri-gris">Sin gráfica</div>'}</div>`;
   const fmt = (k, x) => x && x.v != null ? TB_FMT[k](x.v) : '—';
   const marca = (k, x) => { const c = Tablero.cumple(k, x); return c == null ? '<span class="ri-gris">sin objetivo</span>' : c ? '<span class="ri-si">✓ cumple</span>' : '<span class="ri-no">✗ no cumple</span>'; };
   const debajo = ts.filter(t => t.debajo), causas = {};
@@ -3341,10 +3353,11 @@ function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOpera
         <td class="n">${agg.ind[k] && agg.ind[k].obj != null ? TB_FMT[k](agg.ind[k].obj) : '—'}</td><td>${marca(k, agg.ind[k])}</td>
         <td class="n">${ap ? fmt(k, ap.ind[k]) : '—'}</td></tr>`).join('')}
     </tbody></table>
-    <div class="ri-dos">
-      <div><div class="ri-h">Productividad por ${porGran}</div>${imgProd ? `<img src="${imgProd}" alt="Productividad por ${porGran}">` : '<div class="ri-gris">Sin gráfica</div>'}</div>
-      <div><div class="ri-h">Metros producidos por ${porGran}</div>${imgMetros ? `<img src="${imgMetros}" alt="Metros producidos por ${porGran}">` : '<div class="ri-gris">Sin gráfica</div>'}</div>
-    </div>
+    <div class="ri-dos">${grafica('Metros producidos', imgMetros)}${grafica('Productividad', imgProd)}</div>
+    <div class="ri-dos">${grafica('Merma', imgMerma)}${grafica('Tiempo de cambio', imgCambio)}</div>
+  </div>
+  <div class="ri-hoja ri-salto">
+    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${esc(nombre)} · ${esSup ? 'máquinas, operadores y turnos' : 'máquinas y turnos'}</div></div>
     <div class="ri-dos">
       <div><div class="ri-h">Por máquina</div>
         <table class="ri-t"><thead><tr><th>Máquina</th><th class="n">Turnos</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th></tr></thead><tbody>
@@ -3356,24 +3369,26 @@ function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOpera
         </tbody></table>
         ${topCausas.length ? `<div class="ri-nota"><b>Por qué no se cumplió</b> (turnos debajo): ${topCausas.map(([c, n]) => `${esc(c)} ${n0(n)}`).join(' · ')}</div>` : ''}</div>
     </div>
-    <div class="ri-pie">«Planta ${esSup ? 'en esas' : 'en sus'} máquinas»: todos los turnos cerrados de ${esc(maqs.join(', '))} en el mismo periodo.
-      ${esSup ? 'Son los turnos que supervisó: por su nómina, y lo importado del Excel por su nombre.' : 'Los indicadores del operador son de sus OP; «debajo del objetivo» es del turno completo.'}
-      Productividad objetivo ${pct(Calculo.OBJ_PROD, 0)}. Cálculo con las reglas vigentes (Catálogos → Indicadores).
-      Emitido el ${esc(new Date().toLocaleString('es-MX', {dateStyle: 'short', timeStyle: 'short'}))} por ${esc(sesion.nombre || sesion.nomina)} · App Producción ${esc(VERSION)}.</div>
-  </div>
-  <div class="ri-hoja ri-salto">
-    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${esc(nombre)} · ${esSup ? 'operadores y turnos' : 'detalle de turnos'}</div></div>
     ${esSup && porOperador && porOperador.length ? `<div class="ri-h">Sus operadores (en los turnos que supervisó)</div>
       <table class="ri-t ri-ops"><thead><tr><th>Operador</th><th class="n">Turnos</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th class="n">Cambio</th></tr></thead><tbody>
       ${porOperador.map(({nombre: nom, a}) => `<tr><td>${esc(nom)}</td><td class="n">${n0(a.turnos)}</td><td class="n">${n0(a.L)}</td><td class="n">${fmt('prod', a.ind.prod)}</td>
         <td class="n">${fmt('vel', a.ind.vel)}</td><td class="n">${fmt('disp', a.ind.disp)}</td><td class="n">${fmt('merma', a.ind.merma)}</td><td class="n">${fmt('cambio', a.ind.cambio)}</td></tr>`).join('')}
-      </tbody></table><div class="ri-h" style="margin-top:8px">Turnos</div>` : ''}
+      </tbody></table>` : ''}
+    <div class="ri-h" style="margin-top:8px">Turnos</div>
     <table class="ri-t ri-det"><thead><tr><th>Fecha</th><th class="n">Turno</th><th>Máquina</th><th>${esSup ? 'Operadores' : 'OP'}</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th>Turno debajo en · causa</th></tr></thead><tbody>
     ${detalle.map(t => { const x = indicadoresTurno(t);
       return `<tr><td>${esc(fechaDMA(t.fecha))}</td><td class="n">${t.turno}</td><td>${esc(t.maquina)}</td><td>${esc(t.quien || '')}</td><td class="n">${n0(t.L)}</td>
         <td class="n">${x.prod != null ? pct(x.prod, 0) : '—'}</td><td class="n">${x.vel != null ? n1(x.vel) : '—'}</td><td class="n">${x.disp != null ? pct(x.disp, 0) : '—'}</td>
         <td class="n">${x.merma != null ? pct(x.merma, 2) : '—'}</td><td>${t.debajo ? '✗ ' + esc(fueraCorto(t)) + (t.causa ? ' · ' + esc(nombreCausa(t.causa)) : '') : '✓'}</td></tr>`; }).join('')}
     </tbody></table>
+    <div class="ri-firma">
+      <div class="ri-h">Enterado</div>
+      <p>Recibí este reporte de ${esSup ? 'los turnos que supervisé' : 'mis resultados'} del periodo ${esc(fechaDMA(f.desde))} a ${esc(fechaDMA(f.hasta))} y estoy enterado de su contenido.</p>
+      <div class="ri-firmas">
+        <div><div class="ri-linea"></div><b>${esc(nombre)}</b>${nomina ? ' · Nómina ' + esc(nomina) : ''}<div class="ri-gris">Nombre y firma</div></div>
+        <div><div class="ri-linea"></div>&nbsp;<div class="ri-gris">Fecha</div></div>
+      </div>
+    </div>
   </div>`;
   $('impresion').innerHTML = html;
   document.body.classList.add('imprimiendo');

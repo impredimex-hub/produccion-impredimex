@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.8.0
+**Versión vigente:** 1.8.1
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -866,7 +866,7 @@ operador», para supervisores y administradores (no para consulta).
   debajo quedaron sin explicar, horas, los seis indicadores contra el objetivo
   y contra la planta en esas mismas máquinas, gráficas, por máquina, paros y
   causas. En hojas siguientes: **sus operadores** (lo de cada uno en esos
-  turnos) y el detalle de los turnos.
+  turnos) y el detalle de los turnos, y al final su firma de enterado.
 - Si no tiene turnos en el periodo, lo dice y no imprime.
 
 - **Turnos guardados antes de la v1.7.0** (v1.7.1): al abrir el tablero, el
@@ -877,9 +877,12 @@ operador», para supervisores y administradores (no para consulta).
 - **Reporte operador** (hoja carta, para imprimir o guardar en PDF): nombre,
   nómina, periodo y máquinas; metros, turnos (y cuántos debajo), OP, horas
   trabajadas y de paro; los seis indicadores contra su objetivo (✓/✗) y
-  contra la **planta en sus mismas máquinas y periodo**; productividad y
-  metros por día, semana o mes; por máquina; dónde se pierde el tiempo; por
-  qué no se cumplió. En hojas siguientes, el detalle de sus turnos.
+  contra la **planta en sus mismas máquinas y periodo**; gráficas por día,
+  semana o mes de metros producidos, productividad, **merma y tiempo de
+  cambio** (estas tres contra la planta y el objetivo). En hojas siguientes:
+  por máquina, dónde se pierde el tiempo, por qué no se cumplió y el detalle
+  de sus turnos; al final, **firma de enterado** de la persona (nombre,
+  nómina, firma y fecha). Sin texto de pie (v1.8.1, 11 de diciembre de 2026).
 
 ### Cómo se calcula
 - Con los resúmenes (SPEC-018), un mes a la vez y solo los meses del periodo

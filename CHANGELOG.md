@@ -7,6 +7,17 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.8.1] — 2026-12-11
+
+### Cambiado
+
+- Reporte para imprimir (operador y «Mi reporte»): gráficas de **merma** y
+  **tiempo de cambio** junto a metros y productividad; se quitó el texto del
+  pie; al final, **firma de enterado** de la persona del reporte. La primera
+  hoja lleva los indicadores y las cuatro gráficas; lo demás va después.
+
+---
+
 ## [1.8.0] — 2026-12-11
 
 ### Agregado
