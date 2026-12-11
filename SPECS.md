@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.7.2
+**Versión vigente:** 1.8.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -206,7 +206,8 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 | Qué | CONSULTA | SUPERVISOR | ADMIN |
 |---|:-:|:-:|:-:|
 | Ver reportes y pendientes | ✓ | ✓ | ✓ |
-| Ver el tablero (SPEC-014) | ✓ | | ✓ |
+| Ver el tablero (SPEC-014) | ✓ | ✓ | ✓ |
+| «Mi reporte»: su reporte como supervisor (SPEC-014) | ✓ | ✓ | |
 | Exportar a Excel | ✓ | ✓ | ✓ |
 | Capturar reporte de turno | | ✓ | ✓ |
 | Registrar turno no trabajado | | ✓ | ✓ |
@@ -793,8 +794,9 @@ Ver cómo avanzan las máquinas y los procesos contra sus indicadores, sin
 armar tablas dinámicas en el Excel. Decisión del 9 de diciembre de 2026.
 
 ### Actor
-`ADMIN` y `CONSULTA` («visualizador»). El supervisor no lo ve: su trabajo es
-capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
+`ADMIN`, `SUPERVISOR` y `CONSULTA` («visualizador»), todos con los mismos
+datos. Del 9 al 10 de diciembre de 2026 el supervisor no lo veía; desde la
+v1.8.0 (11 de diciembre de 2026) sí, y tiene «Mi reporte».
 
 ### Filtros (una fila, arriba; todo lo de abajo obedece)
 - **Periodo:** esta semana, este mes, mes anterior, últimos 3 meses, este año,
@@ -852,6 +854,21 @@ Decisión del 10 de diciembre de 2026.
   esperada, merma, arranque descontado, objetivo de merma, cambios y paros por
   concepto). La clave es la nómina con solo sus dígitos («489|» es el 489), y
   el nombre que se enseña es el del padrón.
+### Mi reporte (v1.8.0)
+Decisión del 11 de diciembre de 2026. Botón a la derecha de «Reporte
+operador», para supervisores y administradores (no para consulta).
+- Hoja carta con los **turnos que supervisó quien tiene la sesión**, en el
+  periodo y con el filtro de área y máquina (el de operador no cuenta). Son
+  suyos por su nómina; lo importado del Excel no trae nómina y se reconoce por
+  el nombre (sin acentos y sin importar el orden de nombres y apellidos).
+- Lo mismo que el reporte del operador, con los turnos completos: metros,
+  turnos supervisados (y cuántos debajo), sus operadores y cuántos turnos
+  debajo quedaron sin explicar, horas, los seis indicadores contra el objetivo
+  y contra la planta en esas mismas máquinas, gráficas, por máquina, paros y
+  causas. En hojas siguientes: **sus operadores** (lo de cada uno en esos
+  turnos) y el detalle de los turnos.
+- Si no tiene turnos en el periodo, lo dice y no imprime.
+
 - **Turnos guardados antes de la v1.7.0** (v1.7.1): al abrir el tablero, el
   desglose se arma solo con lo que ya está guardado en cada reporte (no
   recalcula indicadores, así cuadra con el turno). Si lo abre el

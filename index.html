@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.7.2';
+  const VERSION = '1.8.0';
 </script>
 
 <style>
@@ -216,15 +216,15 @@ textarea{min-height:64px;resize:vertical}
 #pg-tablero.cargando .tb-cuerpo{opacity:.45;transition:opacity .2s}
 .tb-tabla td.num,.tb-tabla th.num{font-variant-numeric:tabular-nums}
 .tb-tabla tr.clic:hover td{background:var(--navy-light)}
-.tb-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.tb-filtros{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}
 .tb-filtros>div{flex:0 0 auto}
 .tb-filtros label{margin:4px 0 3px;font-size:11px}
 .tb-filtros select,.tb-filtros input[type=date]{font-size:13px;padding:6px 8px;height:34px;border-radius:8px}
-.tf-periodo{width:118px}.tf-fecha{width:124px}.tf-area{width:112px}.tf-maq{width:84px}
-.tb-filtros .tf-op{flex:1 1 150px;min-width:140px;max-width:300px}
-.tf-comp label{display:flex;gap:5px;align-items:center;color:var(--text);font-size:11.5px;font-weight:500;margin:0 0 9px;max-width:104px;line-height:1.2}
+.tf-periodo{width:124px}.tf-fecha{width:124px}.tf-area{width:112px}.tf-maq{width:84px}
+.tb-filtros .tf-op{flex:1 1 150px;min-width:118px;max-width:300px}
+.tf-comp label{display:flex;gap:5px;align-items:center;color:var(--text);font-size:11.5px;font-weight:500;margin:0 0 9px;max-width:98px;line-height:1.2}
 .tf-comp input{width:auto;height:auto;margin:0}
-.tf-btn .btn-sm{height:34px;padding:0 12px;white-space:nowrap}
+.tf-btn .btn-sm{height:34px;padding:0 10px;white-space:nowrap}
 .tf-btn .btn-sm:disabled{opacity:.45;cursor:not-allowed}
 /* Reporte del operador: solo se ve al imprimir, en hoja carta */
 #impresion{display:none}
@@ -519,7 +519,7 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
       <div class="tb-filtros">
         <div class="tf-periodo"><label for="tb-periodo">Periodo</label>
           <select id="tb-periodo"><option value="semana">Esta semana</option><option value="mes">Este mes</option><option value="mes_ant">Mes anterior</option>
-            <option value="3m">Últimos 3 meses</option><option value="anio">Este año</option><option value="anio_ant">Año anterior</option><option value="personal">Personalizado</option></select></div>
+            <option value="3m">Últ. 3 meses</option><option value="anio">Este año</option><option value="anio_ant">Año anterior</option><option value="personal">Personalizado</option></select></div>
         <div class="tf-fecha"><label for="tb-desde">Desde</label><input id="tb-desde" type="date"></div>
         <div class="tf-fecha"><label for="tb-hasta">Hasta</label><input id="tb-hasta" type="date"></div>
         <div class="tf-area"><label for="tb-area">Área</label><select id="tb-area"></select></div>
@@ -528,6 +528,7 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
         <div class="tf-comp"><label><input type="checkbox" id="tb-comp" checked> Comparar con el año anterior</label></div>
         <div class="tf-btn"><button class="btn btn-2 btn-sm" id="tb-act">Actualizar</button></div>
         <div class="tf-btn"><button class="btn btn-sm" id="tb-rep" disabled title="Reporte del operador en hoja carta (elige un operador)">Reporte operador</button></div>
+        <div class="tf-btn hide" id="tb-mio-caja"><button class="btn btn-sm" id="tb-mio" title="Tu reporte como supervisor en hoja carta: los turnos que supervisaste en el periodo">Mi reporte</button></div>
       </div>
       <div class="mini hide" id="tb-op-nota" style="margin-top:6px"></div>
     </div>
@@ -1667,7 +1668,7 @@ function esquemaDe(maq, fecha){
 /* ═══════════════ NAVEGACIÓN POR PAPEL (SPEC-002) ═══════════════ */
 const PAGINAS = [
   {id:'captura',    nom:'Captura',    roles:['SUPERVISOR','ADMIN']},
-  {id:'tablero',    nom:'Tablero',    roles:['ADMIN','CONSULTA']},
+  {id:'tablero',    nom:'Tablero',    roles:['ADMIN','SUPERVISOR','CONSULTA']},
   {id:'pendientes', nom:'Pendientes', roles:['SUPERVISOR','ADMIN','CONSULTA']},
   {id:'reportes',   nom:'Reportes',   roles:['SUPERVISOR','ADMIN','CONSULTA']},
   {id:'acciones',   nom:'Acciones',   roles:['SUPERVISOR','ADMIN','CONSULTA']},
@@ -3021,6 +3022,8 @@ function prepararTablero(){
     $('tb-maq').onchange = () => pintarTablero();
     $('tb-op').onchange = () => pintarTablero();
     $('tb-rep').onclick = () => reporteOperador();
+    $('tb-mio-caja').classList.toggle('hide', !['SUPERVISOR', 'ADMIN'].includes(sesion.rol));
+    $('tb-mio').onclick = () => reporteSupervisor();
     $('tb-comp').onchange = () => actualizarTablero();
     $('tb-act').onclick = () => { TB.cache = {}; TB.acciones = null; actualizarTablero(); };
     $('tb-inds').innerHTML = TB_SEG.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(nombreInd(k))}</button>`).join('');
@@ -3161,7 +3164,12 @@ function operadoresGuardados(d, conNoImp){
 }
 const sinDesglose = mes => Object.entries((TB.cache[mes] || {}).resumen || {})
   .filter(([, r]) => r && !r.anulado && r.estado === 'cerrado' && r.tramos && !r.operadores && !r._sinReporte).map(([id]) => id);
-async function completarOperadores(){
+function completarOperadores(){
+  if(TB.completandoP) return TB.completandoP;
+  TB.completandoP = completarOperadores2().finally(() => { TB.completandoP = null; });
+  return TB.completandoP;
+}
+async function completarOperadores2(){
   if(TB.completando) return;
   const meses = Object.keys(TB.cache).filter(m => sinDesglose(m).length).sort().reverse();
   if(!meses.length) return;
@@ -3231,14 +3239,56 @@ function indicadoresTurno(t){
   return {prod: t.objProd ? t.L / t.objProd : null, vel: t.Mef > 0 ? t.L / t.Mef : null, disp: t.D > 0 ? t.Mef / t.D : null,
           merma: t.L > 0 ? t.mermaNeta / t.L : null, cambio: t.cambios.length ? t.cambios.reduce((s, x) => s + x, 0) / t.cambios.length : null};
 }
+/** Turnos cerrados del periodo con el filtro de área y máquina, con su resumen. */
+function resumenesPeriodo(f, pred){
+  const out = [];
+  Tablero.meses(f.desde, f.hasta).forEach(m => Object.values((TB.cache[m] || {}).resumen || {}).forEach(r => {
+    if(!r || r.anulado || r.estado !== 'cerrado' || r.fecha < f.desde || r.fecha > f.hasta) return;
+    if(f.area && r.area !== f.area) return;
+    if(f.maq && r.maquina !== f.maq) return;
+    if(pred && !pred(r)) return;
+    out.push(r);
+  }));
+  return out;
+}
+const porFechaTurno = (a, b) => a.fecha.localeCompare(b.fecha) || a.turno - b.turno || a.maquina.localeCompare(b.maquina);
+// Nombres comparables: sin acentos, en mayúsculas y sin importar el orden («SAMUEL ZARATE» = «ZARATE SAMUEL»)
+const nombreComparable = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().split(/\s+/).filter(Boolean).sort().join(' ');
+/** ¿Lo supervisó él? Por nómina; lo importado del Excel no trae nómina y se reconoce por el nombre. */
+function esDelSupervisor(r, s){
+  if(r.supervisorNomina) return String(r.supervisorNomina) === String(s.nomina);
+  return !!r.supervisorNombre && nombreComparable(r.supervisorNombre) === nombreComparable(s.nombre);
+}
 function reporteOperador(){
   const f = filtrosTablero(); if(!f.op) return;
   const o = (TB.operadores || {})[f.op] || {};
-  const ts = turnosTablero(f.desde, f.hasta, f).filter(t => t.cerrado).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.turno - b.turno || a.maquina.localeCompare(b.maquina));
+  const ts = turnosTablero(f.desde, f.hasta, f).filter(t => t.cerrado).sort(porFechaTurno);
   if(!ts.length){ toast('Ese operador no tiene turnos cerrados en el periodo con este filtro.', true); return; }
+  const maqs = [...new Set(ts.map(t => t.maquina))];
+  imprimirReporte({tipo: 'operador', nombre: nombreOperador(f.op), nomina: o.nomina, f, ts,
+    planta: turnosTablero(f.desde, f.hasta, Object.assign({}, f, {op: ''})).filter(t => t.cerrado && maqs.includes(t.maquina)),
+    detalle: ts.map(t => Object.assign({quien: (t.ops || []).join(', ')}, t))});
+}
+/** «Mi reporte»: los turnos que supervisó quien tiene la sesión (SPEC-014). */
+async function reporteSupervisor(){
+  const f = Object.assign(filtrosTablero(), {op: ''});
+  if(TB.completandoP) await TB.completandoP;
+  const yo = {nomina: sesion.nomina, nombre: sesion.nombre};
+  const rs = resumenesPeriodo(f, r => esDelSupervisor(r, yo)).sort(porFechaTurno);
+  if(!rs.length){ toast('No tienes turnos cerrados como supervisor en este periodo con este filtro.', true); return; }
+  const ts = rs.map(r => Object.assign(Tablero.deResumen(r), {quien: Object.keys(r.operadores || {}).map(nombreOperador).join(', ')}));
+  const maqs = [...new Set(ts.map(t => t.maquina))];
+  // Sus operadores: lo de cada uno en los turnos que él supervisó
+  const ops = {};
+  rs.forEach(r => Object.keys(r.operadores || {}).forEach(k => { if(k === 'sin-operador') return; (ops[k] = ops[k] || []).push(Tablero.deOperador(r, k)); }));
+  const porOperador = Object.entries(ops).map(([k, x]) => ({k, nombre: nombreOperador(k), a: Tablero.agregar(x)})).sort((a, b) => b.a.L - a.a.L);
+  imprimirReporte({tipo: 'supervisor', nombre: sesion.nombre || sesion.nomina, nomina: sesion.nomina, f, ts, porOperador,
+    planta: resumenesPeriodo(f, r => maqs.includes(r.maquina)).map(Tablero.deResumen), detalle: ts});
+}
+/** El reporte en hoja carta (operador o supervisor), listo para imprimir o guardar en PDF. */
+function imprimirReporte({tipo, nombre, nomina, f, ts, planta, detalle, porOperador}){
+  const esSup = tipo === 'supervisor', quien = esSup ? 'Supervisor' : 'Operador';
   const agg = Tablero.agregar(ts), maqs = [...new Set(ts.map(t => t.maquina))].sort();
-  // La planta en las mismas máquinas y el mismo periodo, para comparar
-  const planta = turnosTablero(f.desde, f.hasta, Object.assign({}, f, {op: ''})).filter(t => t.cerrado && maqs.includes(t.maquina));
   const ap = planta.length ? Tablero.agregar(planta) : null;
   const gran = Tablero.granularidad(f.desde, f.hasta), ks = Tablero.claves(f.desde, f.hasta, gran);
   const grupo = {}, grupoP = {};
@@ -3252,8 +3302,8 @@ function reporteOperador(){
   if(window.Chart){ prepararChart(); }
   const ejeX = {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.s, maxRotation: 0, autoSkip: true, autoSkipPadding: 8, font: {size: 11, family: fuente}}};
   const imgProd = graficaImagen({type: 'line', data: {labels: etiquetas, datasets: [
-      {label: nombreOperador(f.op), data: prodOp, borderColor: SERIE[0], backgroundColor: SERIE[0], borderWidth: 2, pointRadius: ks.length > 40 ? 0 : 2.5, spanGaps: true},
-      {label: 'Planta en sus máquinas', data: prodPl, borderColor: SERIE[1], backgroundColor: SERIE[1], borderWidth: 1.5, pointRadius: 0, spanGaps: true},
+      {label: nombre, data: prodOp, borderColor: SERIE[0], backgroundColor: SERIE[0], borderWidth: 2, pointRadius: ks.length > 40 ? 0 : 2.5, spanGaps: true},
+      {label: esSup ? 'Planta en esas máquinas' : 'Planta en sus máquinas', data: prodPl, borderColor: SERIE[1], backgroundColor: SERIE[1], borderWidth: 1.5, pointRadius: 0, spanGaps: true},
       {label: 'Objetivo', data: ks.map(() => Math.round(Calculo.OBJ_PROD * 1000) / 10), borderColor: TINTA.s, borderDash: [5, 4], borderWidth: 1.2, pointRadius: 0}]},
     options: {plugins: {legend: {display: true, position: 'top', align: 'start', labels: {usePointStyle: true, pointStyle: 'line', boxWidth: 18, font: {size: 11, family: fuente}, color: TINTA.s}}},
       scales: {x: ejeX, y: {beginAtZero: true, grid: {color: TINTA.rejilla}, border: {display: false}, ticks: {color: TINTA.s, font: {size: 11, family: fuente}, callback: v => v + '%'}}}}}, 300, 175);
@@ -3265,24 +3315,28 @@ function reporteOperador(){
   const debajo = ts.filter(t => t.debajo), causas = {};
   debajo.forEach(t => { const c = t.causa ? nombreCausa(t.causa) : 'Sin explicar'; causas[c] = (causas[c] || 0) + 1; });
   const topCausas = Object.entries(causas).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const sinExplicar = debajo.filter(t => !t.causa && t.origen !== 'excel').length;
   const paros = Tablero.pareto(ts, id => (CAT.conceptos[id] || {}).nombre || id), totalP = paros.reduce((s, x) => s + x[1], 0);
   const porMaq = maqs.map(k => ({k, a: Tablero.agregar(ts.filter(t => t.maquina === k))}));
   const filtro = [f.area ? 'Área: ' + ((CAT.areas[f.area] || {}).nombre || f.area) : '', f.maq ? 'Máquina: ' + f.maq : ''].filter(Boolean).join(' · ');
   const nTramos = ts.reduce((s, t) => s + (t.tramos || 0), 0), nOps = new Set(ts.flatMap(t => t.ops || [])).size;
   const caja = (t, v, s2) => `<div class="ri-kpi"><div class="ri-kt">${t}</div><div class="ri-kv">${v}</div>${s2 ? `<div class="ri-ks">${s2}</div>` : ''}</div>`;
-  const html = `<div class="ri-hoja">
-    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>Reporte del operador</div></div>
-    <h1>${esc(nombreOperador(f.op))}</h1>
-    <div class="ri-sub">${o.nomina ? 'Nómina <b>' + esc(o.nomina) + '</b> · ' : ''}Periodo <b>${esc(fechaDMA(f.desde))} a ${esc(fechaDMA(f.hasta))}</b>${filtro ? ' · ' + esc(filtro) : ''}
+  const fueraCorto = t => t.fuera.map(id => ({productividad: 'prod.', velocidad: 'vel.', disponibilidad: 'disp.', merma: 'merma', cambio: 'cambio'})[id] || id).join(', ');
+  const titulo = esSup ? 'Reporte del supervisor' : 'Reporte del operador';
+  const html = `<div class="ri-hoja" data-reporte="${tipo}">
+    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${titulo}</div></div>
+    <h1>${esc(nombre)}</h1>
+    <div class="ri-sub">${nomina ? 'Nómina <b>' + esc(nomina) + '</b> · ' : ''}Periodo <b>${esc(fechaDMA(f.desde))} a ${esc(fechaDMA(f.hasta))}</b>${filtro ? ' · ' + esc(filtro) : ''}
       · Máquinas: ${esc(maqs.join(', '))}</div>
     <div class="ri-kpis">
       ${caja('Metros producidos', n0(agg.L) + ' m')}
-      ${caja('Turnos trabajados', n0(agg.turnos), `${n0(debajo.length)} debajo del objetivo (${pct(debajo.length / agg.turnos, 0)})`)}
-      ${caja('OP trabajadas', n0(nOps || nTramos), nTramos ? `${n0(nTramos)} renglones` : '')}
+      ${caja(esSup ? 'Turnos supervisados' : 'Turnos trabajados', n0(agg.turnos), `${n0(debajo.length)} debajo del objetivo (${pct(debajo.length / agg.turnos, 0)})`)}
+      ${esSup ? caja('Operadores', n0((porOperador || []).length), sinExplicar ? `<span class="ri-no">${n0(sinExplicar)} turnos debajo sin explicar</span>` : 'todos los debajo con su causa')
+              : caja('OP trabajadas', n0(nOps || nTramos), nTramos ? `${n0(nTramos)} renglones` : '')}
       ${caja('Horas trabajadas', n1(agg.M / 60) + ' h', agg.X ? `${n1(agg.X / 60)} h no se le cuentan` : '')}
       ${caja('Horas de paro', n1(agg.P / 60) + ' h', agg.M ? pct(agg.P / agg.M, 0) + ' del tiempo' : '')}
     </div>
-    <table class="ri-t"><thead><tr><th>Indicador</th><th class="n">Operador</th><th class="n">Objetivo</th><th>Resultado</th><th class="n">Planta en sus máquinas</th></tr></thead><tbody>
+    <table class="ri-t"><thead><tr><th>Indicador</th><th class="n">${quien}</th><th class="n">Objetivo</th><th>Resultado</th><th class="n">${esSup ? 'Planta en esas máquinas' : 'Planta en sus máquinas'}</th></tr></thead><tbody>
       ${TB_ORDEN.map(k => `<tr><td><b>${esc(Tablero.IND[k].nombre)}</b></td><td class="n"><b>${fmt(k, agg.ind[k])}</b></td>
         <td class="n">${agg.ind[k] && agg.ind[k].obj != null ? TB_FMT[k](agg.ind[k].obj) : '—'}</td><td>${marca(k, agg.ind[k])}</td>
         <td class="n">${ap ? fmt(k, ap.ind[k]) : '—'}</td></tr>`).join('')}
@@ -3302,17 +3356,23 @@ function reporteOperador(){
         </tbody></table>
         ${topCausas.length ? `<div class="ri-nota"><b>Por qué no se cumplió</b> (turnos debajo): ${topCausas.map(([c, n]) => `${esc(c)} ${n0(n)}`).join(' · ')}</div>` : ''}</div>
     </div>
-    <div class="ri-pie">«Planta en sus máquinas»: todos los turnos cerrados de ${esc(maqs.join(', '))} en el mismo periodo. Los indicadores del operador son de sus OP;
-      «debajo del objetivo» es del turno completo. Productividad objetivo ${pct(Calculo.OBJ_PROD, 0)}. Cálculo con las reglas vigentes (Catálogos → Indicadores).
+    <div class="ri-pie">«Planta ${esSup ? 'en esas' : 'en sus'} máquinas»: todos los turnos cerrados de ${esc(maqs.join(', '))} en el mismo periodo.
+      ${esSup ? 'Son los turnos que supervisó: por su nómina, y lo importado del Excel por su nombre.' : 'Los indicadores del operador son de sus OP; «debajo del objetivo» es del turno completo.'}
+      Productividad objetivo ${pct(Calculo.OBJ_PROD, 0)}. Cálculo con las reglas vigentes (Catálogos → Indicadores).
       Emitido el ${esc(new Date().toLocaleString('es-MX', {dateStyle: 'short', timeStyle: 'short'}))} por ${esc(sesion.nombre || sesion.nomina)} · App Producción ${esc(VERSION)}.</div>
   </div>
   <div class="ri-hoja ri-salto">
-    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${esc(nombreOperador(f.op))} · detalle de turnos</div></div>
-    <table class="ri-t ri-det"><thead><tr><th>Fecha</th><th class="n">Turno</th><th>Máquina</th><th>OP</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th>Turno debajo en · causa</th></tr></thead><tbody>
-    ${ts.map(t => { const x = indicadoresTurno(t);
-      return `<tr><td>${esc(fechaDMA(t.fecha))}</td><td class="n">${t.turno}</td><td>${esc(t.maquina)}</td><td>${esc((t.ops || []).join(', '))}</td><td class="n">${n0(t.L)}</td>
+    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${esc(nombre)} · ${esSup ? 'operadores y turnos' : 'detalle de turnos'}</div></div>
+    ${esSup && porOperador && porOperador.length ? `<div class="ri-h">Sus operadores (en los turnos que supervisó)</div>
+      <table class="ri-t ri-ops"><thead><tr><th>Operador</th><th class="n">Turnos</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th class="n">Cambio</th></tr></thead><tbody>
+      ${porOperador.map(({nombre: nom, a}) => `<tr><td>${esc(nom)}</td><td class="n">${n0(a.turnos)}</td><td class="n">${n0(a.L)}</td><td class="n">${fmt('prod', a.ind.prod)}</td>
+        <td class="n">${fmt('vel', a.ind.vel)}</td><td class="n">${fmt('disp', a.ind.disp)}</td><td class="n">${fmt('merma', a.ind.merma)}</td><td class="n">${fmt('cambio', a.ind.cambio)}</td></tr>`).join('')}
+      </tbody></table><div class="ri-h" style="margin-top:8px">Turnos</div>` : ''}
+    <table class="ri-t ri-det"><thead><tr><th>Fecha</th><th class="n">Turno</th><th>Máquina</th><th>${esSup ? 'Operadores' : 'OP'}</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th>Turno debajo en · causa</th></tr></thead><tbody>
+    ${detalle.map(t => { const x = indicadoresTurno(t);
+      return `<tr><td>${esc(fechaDMA(t.fecha))}</td><td class="n">${t.turno}</td><td>${esc(t.maquina)}</td><td>${esc(t.quien || '')}</td><td class="n">${n0(t.L)}</td>
         <td class="n">${x.prod != null ? pct(x.prod, 0) : '—'}</td><td class="n">${x.vel != null ? n1(x.vel) : '—'}</td><td class="n">${x.disp != null ? pct(x.disp, 0) : '—'}</td>
-        <td class="n">${x.merma != null ? pct(x.merma, 2) : '—'}</td><td>${t.debajo ? '✗ ' + esc(t.fuera.map(id => ({productividad: 'prod.', velocidad: 'vel.', disponibilidad: 'disp.', merma: 'merma', cambio: 'cambio'})[id] || id).join(', ')) + (t.causa ? ' · ' + esc(nombreCausa(t.causa)) : '') : '✓'}</td></tr>`; }).join('')}
+        <td class="n">${x.merma != null ? pct(x.merma, 2) : '—'}</td><td>${t.debajo ? '✗ ' + esc(fueraCorto(t)) + (t.causa ? ' · ' + esc(nombreCausa(t.causa)) : '') : '✓'}</td></tr>`; }).join('')}
     </tbody></table>
   </div>`;
   $('impresion').innerHTML = html;
@@ -3323,7 +3383,6 @@ function reporteOperador(){
   Promise.all([...$('impresion').querySelectorAll('img')].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; })))
     .then(() => setTimeout(() => window.print(), 50));
 }
-
 /* ── Cómo se calcula cada indicador (SPEC-014) ── */
 // Los conceptos que entran en el tiempo de cambio y en el arranque salen del
 // catálogo, así el texto siempre dice lo mismo que hace el cálculo.

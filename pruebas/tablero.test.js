@@ -122,9 +122,10 @@ const id = (f, m, t) => `${f}_${m}_${t}`;
 function base(){
   const resumen = {'2026-12': {}, '2025-12': {}};
   const pon = (r) => { resumen[r.fecha.slice(0, 7)][id(r.fecha, r.maquina, r.turno)] = r; };
-  pon(rs('2026-12-07', 'FL1', 1, 20000, 25000));
-  pon(rs('2026-12-07', 'FL1', 2, 30000, 25000));
-  pon(rs('2026-12-07', 'RT7', 1, 27200, 30000));
+  // Supervisores: 1237 por nómina; lo del Excel por su nombre (otro orden y con acento); RT7 es de otro
+  pon(rs('2026-12-07', 'FL1', 1, 20000, 25000, {supervisorNomina: '1237', supervisorNombre: 'CABRERA MARTINEZ RICARDO'}));
+  pon(rs('2026-12-07', 'FL1', 2, 30000, 25000, {origen: 'excel', supervisorNombre: 'Ricardo Cabrera Martínez'}));
+  pon(rs('2026-12-07', 'RT7', 1, 27200, 30000, {supervisorNomina: '2432', supervisorNombre: 'LOPEZ RUIZ SAMUEL'}));
   pon(rs('2026-12-08', 'FL2', 1, 99999, 35000, {estado: 'borrador'}));
   pon(rs('2026-12-07', 'FL2', 1, 99999, 35000, {anulado: true}));
   pon(rs('2025-12-08', 'FL1', 1, 10000, 25000, {origen: 'excel', fuera: ['productividad'], causa: null}));
@@ -253,11 +254,39 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
     ok(/96\.5%/.test(await kpi(p, 'prod')) && !(await txt(p, '#tb-aviso')) && /1 abierta/.test(await kpi(p, 'acciones')), 'y las reglas lo dejan leer resúmenes, no trabajados y acciones');
     ok((await p.$$('#tb-formulas [data-formula]')).length === 6, 'consulta también ve cómo se calcula');
+    ok(await p.$eval('#tb-mio-caja', e => e.classList.contains('hide')), 'consulta no tiene «Mi reporte»');
     ok(p.errores.length === 0, 'consulta sin errores ' + p.errores);
     await p.close();
-    const s = await abrir(b, '1237', {fecha: HOY, db: base()});
-    ok(await s.$('#nav button:has-text("Tablero")') == null, 'el supervisor no ve el tablero');
+    // Supervisores (11 dic 2026): ven el tablero y tienen «Mi reporte»
+    const s = await abrir(b, '1237', {fecha: HOY, db: base(), viewport: {width: 1240, height: 900}});
+    ok(await s.$('#nav button:has-text("Tablero")') != null, 'el supervisor ve el tablero');
+    await s.click('#nav button:has-text("Tablero")'); await listo(s);
+    ok(/96\.5%/.test(await kpi(s, 'prod')) && !(await txt(s, '#tb-aviso')), 'con los mismos datos que todos');
+    const orden = await s.$$eval('.tb-filtros button', x => x.map(e => e.textContent.trim()));
+    ok(JSON.stringify(orden) === '["Actualizar","Reporte operador","Mi reporte"]', '«Mi reporte» a la derecha de «Reporte operador»: ' + JSON.stringify(orden));
+    const fondos = await s.$$eval('.tb-filtros > div:not(.hide)', x => x.map(e => Math.round(e.getBoundingClientRect().bottom)));
+    ok(Math.max(...fondos) - Math.min(...fondos) <= 12, 'todo sigue en un renglón: ' + JSON.stringify(fondos));
+    await s.evaluate(() => { window.print = () => { window.__impreso = (window.__impreso || 0) + 1; }; });
+    await s.click('#tb-mio');
+    await s.waitForFunction(() => window.__impreso === 1);
+    const mio = (await txt(s, '#impresion')).replace(/\s+/g, ' ');
+    ok(/Reporte del supervisor/.test(mio) && /CABRERA MARTINEZ RICARDO/.test(mio) && /Nómina 1237/.test(mio), 'su reporte, con su nombre y nómina: ' + mio.slice(0, 120));
+    ok(/50,000 m/.test(mio) && /Turnos supervisados\s*2/.test(mio) && (await s.$$('#impresion .ri-det tbody tr')).length === 2,
+      'sus dos turnos: el suyo por nómina y el del Excel por su nombre; el de otro supervisor no');
+    ok(/Productividad\s*100%\s*95%\s*✓ cumple/.test(mio), 'sus indicadores contra el objetivo');
+    const ops = await s.$$eval('#impresion .ri-ops tbody tr td:first-child', x => x.map(e => e.textContent));
+    ok(JSON.stringify(ops) === '["BERTA LUNA","ADRIAN GUADALUPE SOSA BAUTISTA"]', 'y sus operadores en esos turnos: ' + JSON.stringify(ops));
+    await s.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    ok(s.errores.length === 0, 'supervisor sin errores ' + s.errores);
     await s.close();
+    // Si no supervisó turnos en el periodo, lo dice
+    const ad = await abrir(b, '2058', {fecha: HOY, db: base()});
+    await ad.click('#nav button:has-text("Tablero")'); await listo(ad);
+    ok(!(await ad.$eval('#tb-mio-caja', e => e.classList.contains('hide'))), 'el administrador también tiene «Mi reporte»');
+    await ad.evaluate(() => { window.print = () => { window.__impreso = 1; }; });
+    await ad.click('#tb-mio'); await espera(ad, 400);
+    ok(/No tienes turnos cerrados como supervisor/.test(await txt(ad, '#toast') || '') && !(await ad.evaluate(() => window.__impreso)), 'sin turnos suyos, avisa y no imprime');
+    await ad.close();
   }
   // ── Sin la librería de gráficas ──
   {

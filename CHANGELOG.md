@@ -7,6 +7,18 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.8.0] — 2026-12-11
+
+### Agregado
+
+- Los **supervisores ven el Tablero** (con los mismos datos que todos).
+- **Mi reporte**, a la derecha de «Reporte operador»: hoja carta con los
+  turnos que supervisó quien tiene la sesión (por su nómina, y lo importado
+  del Excel por su nombre), contra el objetivo y contra la planta, con sus
+  operadores y el detalle de los turnos.
+
+---
+
 ## [1.7.2] — 2026-12-11
 
 ### Cambiado
