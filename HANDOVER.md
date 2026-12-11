@@ -152,9 +152,9 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; las reglas de la empresa (tiempo disponible, cambio hasta su objetivo, productividad en el cumplimiento); con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (70 casos por papel) | `node pruebas/reglas.test.js` |
-| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (154 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
-| `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, cobertura, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95% y tiempo disponible (72 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
-| `pruebas/indicadores.test.js` | Reglas de la empresa (SPEC-008): se activan al entrar el administrador a una base de antes, se prenden y apagan en Catálogos → Indicadores y en Conceptos, y el recálculo pone parejo lo guardado sin tocar lo capturado ni la merma ni los anulados (31 casos) | `NODE_PATH=$(npm root -g) node pruebas/indicadores.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono (155 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, cobertura, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos y reporte del operador en hoja carta (92 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
+| `pruebas/indicadores.test.js` | Reglas de la empresa (SPEC-008): se activan al entrar el administrador a una base de antes, se prenden y apagan en Catálogos → Indicadores y en Conceptos, y el recálculo pone parejo lo guardado sin tocar lo capturado ni la merma ni los anulados (32 casos) | `NODE_PATH=$(npm root -g) node pruebas/indicadores.test.js` |
 | `pruebas/deshacer.test.js` | Deshacer una importación con dos Excel armados en la prueba: solo se borra lo de ese archivo, lo de la app queda idéntico (reportes, resúmenes, acumulados de OP, no trabajados, acciones), se conservan los turnos tocados en la app, revisar y cancelar no borran, se recupera reimportando, cargas viejas sin meses (27 casos) | `NODE_PATH=$(npm root -g) node pruebas/deshacer.test.js` |
 | `pruebas/importar.test.js` | Importación de 2025 y 2026 (con LAM → LAM1) y exportación con los Excel reales | `EXCEL_2025=… EXCEL_2026=… NODE_PATH=$(npm root -g) node pruebas/importar.test.js` |
 
@@ -216,6 +216,10 @@ Procesos. El reporte se puede cerrar eligiendo el tipo a mano.
 v1.5.2 un turno cerrado queda bloqueado para el supervisor), pasó su plazo
 (fin del día siguiente al turno) o lo capturó otro supervisor. Lo corrige un
 administrador, con motivo (SPEC-012).
+
+**Un operador no aparece en el filtro del tablero** — Sus turnos se
+guardaron antes de la v1.7.0 sin el desglose por operador. Catálogos →
+Indicadores → Recalcular (SPEC-014). El tablero dice cuántos turnos faltan.
 
 **Los indicadores de turnos viejos no cuadran con los nuevos** — Cambiaron
 las reglas, los objetivos o las marcas de los conceptos después de que se

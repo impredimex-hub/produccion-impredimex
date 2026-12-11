@@ -152,6 +152,9 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(acc.length === 2 && acc.every(x => x.reportes['2026-12-08_FL1_1'] === '2026-12') && Object.keys(r.noCumplimiento.acciones).length === 2, 'las dos acciones quedan ligadas al reporte');
     ok(acc[1].responsableNomina === '1502' && acc[1].responsable === 'ERICK ROMAN SANTIAGO TICANTE' && acc[0].responsableNomina === '489', 'cada acción guarda nómina y nombre del responsable');
     ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].causa === 'cambios', 'el resumen lleva la causa');
+    const opr = (a.prod.resumen['2026-12']['2026-12-08_FL1_1'].operadores || {})['489'] || {};
+    ok(opr.tramos === 2 && opr.L === 24000 && opr.M === 480 && opr.P === 165 && opr.X === 100 && JSON.stringify(Object.values(opr.ops || {})) === '["52001","52002"]' && /ADRIAN/.test(opr.nombre || ''),
+      'el resumen lleva lo de cada operador (para el tablero y su reporte): ' + JSON.stringify(opr).slice(0, 160));
     ok(Object.keys(a.prod.ops['52001_FL1'].t).length === 1 && Object.keys(a.prod.ops['52002_FL1'].t).length === 1, 'acumulados por OP');
     ok(a.prod.componentes.FL1 && Object.values(a.prod.componentes.FL1)[0].nombre === 'Bomba de tinta', '«¿Qué falló?» alimenta los componentes');
     ok(!(await p.evaluate(() => localStorage.getItem('prod:rep:2026-12-08_FL1_1'))), 'sin copia local después de enviar');

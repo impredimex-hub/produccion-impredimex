@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.6.0
+**Versión vigente:** 1.7.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -799,8 +799,11 @@ capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
 ### Filtros (una fila, arriba; todo lo de abajo obedece)
 - **Periodo:** esta semana, este mes, mes anterior, últimos 3 meses, este año,
   año anterior, o desde–hasta a mano.
-- **Área** (proceso) y **máquina**.
+- **Área** (proceso), **máquina** y **operador** (v1.7.0; los que trabajaron
+  en el periodo, por nombre y nómina).
 - **Comparar con el año anterior** (mismas fechas, un año antes).
+- Todo en un renglón a partir de unos 1,200 px de ancho, con «Actualizar» y
+  «Reporte operador»; en el teléfono se acomodan en varios.
 
 ### Qué muestra
 1. **Tarjetas del periodo:** productividad, velocidad, disponibilidad, merma,
@@ -834,6 +837,28 @@ capturar (decisión del 9 de diciembre de 2026; cambia la matriz de SPEC-002).
    cambio y cumplimiento; su objetivo; cómo se suman en el periodo; qué es un
    turno debajo del objetivo y qué no cuenta. Los conceptos del tiempo de
    cambio y del arranque descontado se listan desde el catálogo, por área.
+8. **Metros producidos** (v1.7.0) como opción más de la tendencia y de «por
+   máquina» (suma de metros; sin objetivo).
+
+### Por operador (v1.7.0)
+Decisión del 10 de diciembre de 2026.
+- Con un operador elegido, todo el tablero cuenta **sus OP** (las que capturó
+  a su nombre en cada turno): metros, minutos, paros, producción esperada,
+  merma y cambios. Lo del turno completo se queda del turno: objetivos, si
+  quedó debajo del objetivo y su causa.
+- La cobertura no aplica (es por máquina y turno). «Acciones» cuenta las que
+  tiene a su cargo como responsable.
+- El resumen de cada turno guarda `operadores` (por nómina: nombre, OP,
+  renglones, metros, minutos, paros, tiempo que no se cuenta, producción
+  esperada, merma, arranque descontado, objetivo de merma, cambios y paros por
+  concepto). Los turnos guardados antes de la v1.7.0 lo tienen al
+  recalcularlos (Catálogos → Indicadores); el tablero avisa cuántos faltan.
+- **Reporte operador** (hoja carta, para imprimir o guardar en PDF): nombre,
+  nómina, periodo y máquinas; metros, turnos (y cuántos debajo), OP, horas
+  trabajadas y de paro; los seis indicadores contra su objetivo (✓/✗) y
+  contra la **planta en sus mismas máquinas y periodo**; productividad y
+  metros por día, semana o mes; por máquina; dónde se pierde el tiempo; por
+  qué no se cumplió. En hojas siguientes, el detalle de sus turnos.
 
 ### Cómo se calcula
 - Con los resúmenes (SPEC-018), un mes a la vez y solo los meses del periodo

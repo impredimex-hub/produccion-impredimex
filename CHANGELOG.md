@@ -7,6 +7,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.7.0] — 2026-12-10
+
+### Agregado
+
+- Tablero: filtro de **operador**; con él, todo cuenta sus OP. Los filtros
+  se hicieron más compactos para seguir en un solo renglón.
+- **Reporte operador**: hoja carta para imprimir o guardar en PDF, con sus
+  resultados contra el objetivo y contra la planta en sus mismas máquinas,
+  gráficas, por máquina, paros, causas y el detalle de sus turnos.
+- Tendencia y «por máquina»: **metros producidos**.
+- El resumen del turno guarda lo de cada operador. Para lo guardado antes,
+  recalcular en Catálogos → Indicadores.
+
+---
+
 ## [1.6.0] — 2026-12-10
 
 ### Cambiado (reglas de la empresa, SPEC-008)

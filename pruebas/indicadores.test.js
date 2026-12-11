@@ -96,6 +96,7 @@ function capturado(d){
   ok(cerca(o1.objProd, o1.objVel * 150 * o1.objDisp) && cerca(R2['2026-12-07_FL1_1'].objProd, o1.objProd), 'y la producción esperada es sobre 150 min');
   ok(cerca(R2['2026-12-08_FL2_1'].ind.disp, (480 - 90) / (480 - 30)) && R2['2026-12-08_FL2_1'].noImp === 30, 'FL2: la junta no resta; la falla mecánica sí');
   ok(R2['2026-12-08_FL3_1'].M === 200 && cerca(R2['2026-12-08_FL3_1'].ind.disp, (200 - 90) / (200 - 30)), 'el importado usa los minutos del Excel');
+  ok(R2['2026-12-07_FL1_1'].operadores && R2['2026-12-07_FL1_1'].operadores['489'].L === 15000, 'recalcular también deja el desglose por operador (para el tablero)');
   ok(['2026-12-07_FL1_1', '2026-12-08_FL2_1', '2026-12-08_FL3_1'].every(id => ordenado(capturado(P2[id])) === ordenado(capturado(t1.prod.reportes['2026-12'][id]))), 'lo capturado no cambia ni un dato');
   ok(['2026-12-07_FL1_1', '2026-12-08_FL2_1'].every(id => P2[id].tramos.a.ind.mermaPct === t1.prod.reportes['2026-12'][id].tramos.a.ind.mermaPct
     && P2[id].tramos.a.ind.arrDesc === t1.prod.reportes['2026-12'][id].tramos.a.ind.arrDesc), 'la merma de cada OP se conserva');

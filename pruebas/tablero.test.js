@@ -78,6 +78,20 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   ok(JSON.stringify(Calculo.fueraVigente({fuera: ['productividad'], ind: {prod: .90}})) === '["productividad"]', 'y uno de 90% sigue debajo');
 }
 
+{
+  // Lo de un operador en un turno (SPEC-014)
+  const r = {estado: 'cerrado', area: 'FLEXO', maquina: 'FL1', fecha: '2026-12-07', turno: 1, L: 30000, M: 480, P: 100, noImp: 40, objProd: 32000,
+    ind: {objVel: 95, objDisp: .55, objMerma: .05, objCambio: 90}, fuera: ['velocidad'], causa: 'cambios',
+    operadores: {'489': {nomina: '489', nombre: 'ADRIAN', tramos: 2, L: 20000, M: 300, P: 60, X: 30, objProd: 21000, merma: 500, arrDesc: 100, objMerma: .048, cambios: {0: 50, 1: 70}, paros: {p_comedor: 30}, ops: {0: '52001', 1: '52002'}},
+                 '490': {nomina: '490', nombre: 'BERTA', tramos: 1, L: 10000, M: 180, P: 40, X: 10, objProd: 11000, merma: 200, arrDesc: 0}}};
+  const t = Tablero.deOperador(r, '489');
+  ok(t.L === 20000 && t.M === 300 && t.Mef === 240 && t.D === 270 && t.objProd === 21000 && t.mermaNeta === 400 && t.objMerma === .048, 'lo de un operador: sus metros, minutos y esperado');
+  ok(JSON.stringify(t.cambios) === '[50,70]' && JSON.stringify(t.ops) === '["52001","52002"]' && t.debajo && t.causa === 'cambios' && t.objVel === 95, 'sus cambios y OP; lo del turno (debajo, causa, objetivos) es del turno');
+  ok(Tablero.deOperador(r, '999') === null, 'si no trabajó ese turno, nada');
+  const a = Tablero.agregar([t, Tablero.deOperador(r, '490')]);
+  ok(a.L === 30000 && cerca(a.ind.prod.v, 30000 / 32000) && cerca(a.ind.disp.v, (240 + 140) / (270 + 170)), 'dos operadores suman lo mismo que el turno');
+}
+
 /* ── 2. Periodos ── */
 {
   const R = (p, h) => JSON.stringify(Tablero.rango(p, h));
@@ -98,8 +112,12 @@ const rs = (fecha, maquina, turno, L, objProd, extra) => {
   const area = /^FL/.test(maquina) ? 'FLEXO' : 'ROTO', M = 480, P = 120;
   return Object.assign({area, maquina, fecha, turno, estado: 'cerrado', origen: 'app', L, M, P, merma: L * .03, objProd, arrDesc: 0, cambios: [60],
     paros: {p_cambio_trabajo: 60, p_otro: 60}, ind: {vel: L / (M - P), disp: (M - P) / M, prod: L / objProd, mermaPct: .03, objVel: 95, objDisp: .55, objMerma: .05, cambioMax: 60, objCambio: 90},
-    fuera: L < objProd ? ['productividad'] : [], causa: L < objProd ? 'mantenimiento' : null}, extra || {});
+    fuera: L < objProd ? ['productividad'] : [], causa: L < objProd ? 'mantenimiento' : null,
+    // Un operador por turno (SPEC-014); toda la producción del turno es suya
+    operadores: {[OPERADOR[fecha + maquina + turno] || '489']: {nomina: OPERADOR[fecha + maquina + turno] || '489', nombre: NOMBRES[OPERADOR[fecha + maquina + turno] || '489'],
+      tramos: 1, L, M, P, objProd, merma: L * .03, arrDesc: 0, cambios: [60], paros: {p_cambio_trabajo: 60, p_otro: 60}, ops: ['5' + turno + maquina.slice(-1)]}}}, extra || {});
 };
+const OPERADOR = {'2026-12-07FL12': '490'}, NOMBRES = {489: 'ADRIAN GUADALUPE SOSA BAUTISTA', 490: 'BERTA LUNA'};
 const id = (f, m, t) => `${f}_${m}_${t}`;
 function base(){
   const resumen = {'2026-12': {}, '2025-12': {}};
@@ -182,6 +200,43 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     const enOrden = await p.evaluate(() => { const c = document.getElementById('tb-cob').closest('.card'), f = document.getElementById('tb-formulas').closest('.card');
       return !!(c.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING); });
     ok(enOrden, 'va después de la cobertura de turnos');
+    // ── Operador (SPEC-014) ──
+    await p.setViewportSize({width: 1240, height: 900}); await p.selectOption('#tb-periodo', '3m'); await listo(p); await espera(p, 200);
+    const fondos = await p.$$eval('.tb-filtros > div', x => x.map(e => Math.round(e.getBoundingClientRect().bottom)));
+    ok(Math.max(...fondos) - Math.min(...fondos) <= 12, 'en 1240 px los filtros, el operador y los botones caben en un renglón: ' + JSON.stringify(fondos));
+    const opciones = await p.$$eval('#tb-op option', x => x.map(e => e.textContent));
+    ok(JSON.stringify(opciones) === '["Todos","ADRIAN GUADALUPE SOSA BAUTISTA · 489","BERTA LUNA · 490"]', 'operadores del periodo: ' + JSON.stringify(opciones));
+    ok(await p.$eval('#tb-rep', e => e.disabled), 'sin operador, el reporte está apagado');
+    await p.selectOption('#tb-op', '489'); await espera(p, 300);
+    ok(!(await p.$eval('#tb-rep', e => e.disabled)), 'con operador se prende');
+    ok(/47,200 m/.test(await kpi(p, 'produccion')) && /Turnos trabajados\s*2/.test(await kpi(p, 'turnos')), 'sus metros y sus turnos: ' + await kpi(p, 'produccion'));
+    ok(/85\.8%/.test(await kpi(p, 'prod')), 'su productividad: 47,200 de 55,000 esperados');
+    ok(/no aplica a un operador/.test(await kpi(p, 'cobertura')), 'la cobertura no aplica a un operador');
+    let gt = await grafica(p, 'tb-tend');
+    ok(gt.n === 2 && /ADRIAN/.test(await txt(p, '#tb-tend-nota')), 'tendencia: su línea y el objetivo');
+    // Metros producidos
+    await p.click('#tb-inds [data-ind="metros"]'); await espera(p, 200);
+    gt = await grafica(p, 'tb-tend');
+    ok(gt.n === 1 && gt.datos[0][10] === 47200 && /^Metros producidos por semana/.test(await txt(p, '#tb-tend-nota')), 'metros producidos en la tendencia, sin objetivo: ' + gt.datos[0][10]);
+    let gm = await grafica(p, 'tb-maqs');
+    ok(gm && JSON.stringify(gm.etiquetas) === '["RT7","FL1"]' && JSON.stringify(gm.datos[0]) === '[27200,20000]', 'y por máquina, de más a menos metros');
+    // Reporte tamaño carta
+    await p.evaluate(() => { window.print = () => { window.__impreso = (window.__impreso || 0) + 1; }; });
+    await p.click('#tb-rep');
+    await p.waitForFunction(() => window.__impreso === 1);
+    const imp = await txt(p, '#impresion');
+    ok(/ADRIAN GUADALUPE SOSA BAUTISTA/.test(imp) && /Nómina 489/.test(imp) && /Máquinas: FL1, RT7/.test(imp), 'el reporte lleva nombre, nómina, periodo y máquinas');
+    ok(/47,200 m/.test(imp) && /Productividad\s*85\.8%\s*95%\s*✗ no cumple/.test(imp.replace(/\s+/g, ' ')), 'sus resultados contra el objetivo');
+    ok(/Planta en sus máquinas/.test(imp) && (await p.$$('#impresion .ri-det tbody tr')).length === 2 && (await p.$$('#impresion img')).length === 2, 'comparación con la planta, sus dos turnos y dos gráficas');
+    ok(await p.evaluate(() => document.body.classList.contains('imprimiendo')), 'al imprimir solo sale el reporte');
+    await p.emulateMedia({media: 'print'});
+    const visibles = await p.evaluate(() => [...document.body.children].filter(e => getComputedStyle(e).display !== 'none').map(e => e.id));
+    ok(JSON.stringify(visibles) === '["impresion"]', 'en la impresión no sale nada más: ' + JSON.stringify(visibles));
+    await p.pdf({path: '/tmp/tb-reporte.pdf', format: 'Letter', printBackground: true});
+    await p.emulateMedia({media: 'screen'});
+    await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    ok(!(await p.evaluate(() => document.body.classList.contains('imprimiendo'))), 'después de imprimir vuelve el tablero');
+    await p.selectOption('#tb-op', ''); await espera(p, 200);
     ok(p.errores.length === 0, 'tablero sin errores ' + p.errores);
     await p.close();
   }
