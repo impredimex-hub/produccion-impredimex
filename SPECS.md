@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.7.0
+**Versión vigente:** 1.7.1
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -851,8 +851,13 @@ Decisión del 10 de diciembre de 2026.
 - El resumen de cada turno guarda `operadores` (por nómina: nombre, OP,
   renglones, metros, minutos, paros, tiempo que no se cuenta, producción
   esperada, merma, arranque descontado, objetivo de merma, cambios y paros por
-  concepto). Los turnos guardados antes de la v1.7.0 lo tienen al
-  recalcularlos (Catálogos → Indicadores); el tablero avisa cuántos faltan.
+  concepto). La clave es la nómina con solo sus dígitos («489|» es el 489), y
+  el nombre que se enseña es el del padrón.
+- **Turnos guardados antes de la v1.7.0** (v1.7.1): al abrir el tablero, el
+  desglose se arma solo con lo que ya está guardado en cada reporte (no
+  recalcula indicadores, así cuadra con el turno). Si lo abre el
+  administrador, se guarda en el resumen y ya no se vuelve a armar; consulta
+  lo arma en memoria.
 - **Reporte operador** (hoja carta, para imprimir o guardar en PDF): nombre,
   nómina, periodo y máquinas; metros, turnos (y cuántos debajo), OP, horas
   trabajadas y de paro; los seis indicadores contra su objetivo (✓/✗) y

@@ -335,7 +335,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 2);
     const [t] = await tramos(p);
     const sel = `[data-t="${t}"][data-f="tipoEtiqueta"]`;
-    await llenarTramo(p, t, {operadorNomina: 20, inicio: '17:00', fin: '18:00', op: 50210, etiqueta: 30210, cantidad: 10000});
+    await llenarTramo(p, t, {operadorNomina: 489, inicio: '17:00', fin: '18:00', op: 50210, etiqueta: 30210, cantidad: 10000});
     ok(await p.inputValue(sel) === 'E' && await p.$eval(sel, e => e.disabled) && /de la galería/.test(await txt(p, '#tr-' + t)), 'tipo «Envolvente» de la galería → E, fijo');
     await p.fill(`[data-t="${t}"][data-f="etiqueta"]`, '30211'); await p.press(`[data-t="${t}"][data-f="etiqueta"]`, 'Tab'); await espera(p, 400);
     ok(await p.inputValue(sel) === '' && !(await p.$eval(sel, e => e.disabled)) && /no dice si es envolvente, manga o autoadherible \(dice «0»\)/.test(await txt(p, '#etq-' + t)),
@@ -363,13 +363,28 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p2.close();
   }
 
+  // ── 6f. Nómina del operador: solo números y que esté en el padrón ──
+  {
+    const p = await abrir(b, '1237', {fecha: HOY});
+    await abrirReporte(p, 'FLEXO', 'FL4', '2026-12-08', 2);
+    const [t] = await tramos(p);
+    const sel = `[data-t="${t}"][data-f="operadorNomina"]`;
+    await p.fill(sel, '489|'); await p.dispatchEvent(sel, 'change'); await espera(p, 400);
+    ok(await p.inputValue(sel) === '489' && /ADRIAN GUADALUPE SOSA BAUTISTA/.test(await txt(p, '#pn-' + t)), 'la nómina se queda solo con números («489|» → 489) y trae el nombre');
+    await p.fill(sel, '99999'); await p.dispatchEvent(sel, 'change'); await espera(p, 400);
+    await llenarTramo(p, t, {inicio: '14:00', fin: '21:30', op: 50300, etiqueta: 30120, cantidad: 9000});
+    await p.click('#b-cerrar'); await espera(p, 500);
+    ok(/La nómina 99999 no está en el padrón/.test(await txt(p, '#err-' + t) || ''), 'una nómina que no está en el padrón no deja cerrar: ' + await txt(p, '#err-' + t));
+    ok(p.errores.length === 0, 'sin errores ' + p.errores);
+    await p.close();
+  }
   // ── 6e. Guardar máquina pliega las OP en pestañas (SPEC-007) ──
   {
     const p = await abrir(b, '1237', {fecha: HOY});
     await abrirReporte(p, 'FLEXO', 'FL3', '2026-12-08', 2);
     ok(await p.$eval('#b-guardar', e => e.textContent.trim()) === 'Guardar máquina', 'el botón dice «Guardar máquina»');
     const [t1] = await tramos(p);
-    await llenarTramo(p, t1, {operadorNomina: 20, inicio: '14:00', fin: '17:00', op: 50210, etiqueta: 30210, cantidad: 8000});
+    await llenarTramo(p, t1, {operadorNomina: 489, inicio: '14:00', fin: '17:00', op: 50210, etiqueta: 30210, cantidad: 8000});
     ok(!(await p.$('.ind-tramo')), 'sin indicadores repetidos en la tarjeta');
     await p.click('#b-guardar'); await espera(p, 600);
     let tab = await txt(p, '#tr-' + t1);
@@ -382,7 +397,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const ts = await p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '') + (e.classList.contains('plegado') ? ':p' : ':a')));
     ok(ts.length === 2 && ts[0] === t1 + ':p' && /:a$/.test(ts[1]), 'al agregar otra OP, la anterior se pliega: ' + ts);
     const t2 = ts[1].split(':')[0];
-    await llenarTramo(p, t2, {operadorNomina: 20, inicio: '17:00', fin: '21:30', op: 50211, etiqueta: 30120});
+    await llenarTramo(p, t2, {operadorNomina: 489, inicio: '17:00', fin: '21:30', op: 50211, etiqueta: 30120});
     await p.click('#b-guardar'); await espera(p, 600);
     ok((await p.$$eval('.tramo.plegado', x => x.length)) === 2 && /falta 1 dato/.test(await txt(p, '#tr-' + t2)), 'la pestaña avisa si a la OP le falta algo');
     // Plegar a mano

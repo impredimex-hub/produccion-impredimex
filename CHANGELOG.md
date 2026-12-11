@@ -7,6 +7,22 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.7.1] — 2026-12-10
+
+### Corregido
+
+- El tablero no mostraba a todos los operadores ni todas sus producciones:
+  los turnos guardados antes de la v1.7.0 no traían el desglose por operador.
+  Ahora se arma solo al abrir el tablero, con lo que ya tiene guardado cada
+  reporte (sin recalcular indicadores); el administrador lo deja guardado.
+- Una nómina capturada con un carácter de más («489|») salía como otro
+  operador «Sin nombre». Ahora la nómina se queda solo con números, se junta
+  con la del mismo operador y el nombre sale del padrón.
+- Al capturar, una nómina que el padrón dice que no existe ya no deja cerrar.
+- El eje de la tendencia enseñaba decimales larguísimos (94.80000000001%).
+
+---
+
 ## [1.7.0] — 2026-12-10
 
 ### Agregado

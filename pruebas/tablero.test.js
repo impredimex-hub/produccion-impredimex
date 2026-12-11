@@ -106,7 +106,7 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
 }
 
 /* ── 3. Pantalla ── */
-const {abrir, espera, txt, chromium, baseConCatalogos} = require('./arnes.js');
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos} = require('./arnes.js');
 const HOY = new Date(2026, 11, 9, 10).getTime();   // miércoles 9 de diciembre, 10:00
 const rs = (fecha, maquina, turno, L, objProd, extra) => {
   const area = /^FL/.test(maquina) ? 'FLEXO' : 'ROTO', M = 480, P = 120;
@@ -260,6 +260,44 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/No se pudo cargar la librería de gráficas/.test(await txt(p, '#tb-aviso')) && /96\.5%/.test(await kpi(p, 'prod')) && /RT7/.test(await txt(p, '#tb-maq-tabla')), 'sin gráficas: avisa y deja números y tablas');
     ok(p.errores.length === 0, 'sin gráficas no truena ' + p.errores);
     await p.close();
+  }
+  // ── Turnos guardados antes de la v1.7.0: el desglose por operador se completa solo ──
+  {
+    const viejo = (fecha, maq, turno, tramos) => ({area: /^FL/.test(maq) ? 'FLEXO' : 'ROTO', maquina: maq, fecha, turno, estado: 'cerrado', origen: 'excel', archivo: 'Base 2026.xlsx', tramos});
+    const tr = (nom, nombre, op, cant, objProd) => ({operadorNomina: nom, operadorNombre: nombre, inicio: '06:00', fin: '10:00', op, etiqueta: '30120', tipoEtiqueta: 'M', cantidad: cant,
+      paros: {p_cambio_trabajo: {min: 30}, p_otro: {min: 30}}, merma: {m_arranque: {cant: 100}}, ind: {objProd, arrDesc: 100, objMerma: .05, cambio: 30}});
+    const db = base();
+    db.prod.reportes = {'2026-12': {
+      '2026-12-07_FL3_1': viejo('2026-12-07', 'FL3', 1, {a: tr('489|', '', '6001', 9000, 10000), b: Object.assign(tr('1502', 'ERICK ROMAN', '6002', 4000, 5000), {inicio: '10:00', fin: '14:00'})}),
+      '2026-12-07_FL4_1': viejo('2026-12-07', 'FL4', 1, {a: tr('1502', 'ERICK ROMAN', '6003', 7000, 8000)})}};
+    const sinDesglose = (id, L, objProd) => Object.assign(rs('2026-12-07', id.split('_')[1], 1, L, objProd, {origen: 'excel'}), {tramos: 2});
+    const r1 = sinDesglose('2026-12-07_FL3_1', 13000, 15000), r2 = sinDesglose('2026-12-07_FL4_1', 7000, 8000);
+    delete r1.operadores; delete r2.operadores;
+    db.prod.resumen['2026-12']['2026-12-07_FL3_1'] = r1; db.prod.resumen['2026-12']['2026-12-07_FL4_1'] = r2;
+    for(const [nom, guarda] of [['2058', true], ['900', false]]){
+      const p = await abrir(b, nom, {fecha: HOY, db: JSON.parse(JSON.stringify(db))});
+      await p.click('#nav button:has-text("Tablero")'); await listo(p);
+      await p.waitForFunction(() => { const o = [...document.querySelectorAll('#tb-op option')].map(e => e.textContent).join('|'); return /ERICK/.test(o); }, null, {timeout: 30000});
+      await espera(p, 400);
+      const ops = await p.$$eval('#tb-op option', x => x.map(e => e.textContent));
+      ok(ops.includes('ERICK ROMAN SANTIAGO TICANTE · 1502') && ops.filter(o => /· 489$/.test(o)).length === 1 && !ops.some(o => /\|/.test(o) || /Sin nombre/.test(o)),
+        (guarda ? 'administrador' : 'consulta') + ': aparecen los operadores de lo guardado antes, con su nombre del padrón; «489|» es el 489: ' + JSON.stringify(ops));
+      await p.selectOption('#tb-op', '1502'); await espera(p, 300);
+      ok(/11,000 m/.test(await kpi(p, 'produccion')) && /84\.6%/.test(await kpi(p, 'prod')), 'y sus producciones: 4,000 + 7,000 m de 13,000 esperados: ' + await kpi(p, 'prod'));
+      await p.selectOption('#tb-op', '489'); await espera(p, 300);
+      ok(/56,200 m/.test(await kpi(p, 'produccion')), 'el 489 suma lo de «489|» (9,000) a sus 47,200');
+      ok(!(await txt(p, '#tb-op-nota')) || await p.$eval('#tb-op-nota', e => e.classList.contains('hide')), 'ya no avisa que falte el desglose');
+      const g = await p.evaluate(() => Chart.getChart(document.getElementById('tb-tend')).scales.y.ticks.map(t => t.label));
+      ok(g.every(x => !/\d\.\d{3,}/.test(x)), 'el eje no enseña decimales larguísimos: ' + JSON.stringify(g));
+      await espera(p, 500);
+      const a = await arbol(p);
+      const guardado = !!(a.prod.resumen['2026-12']['2026-12-07_FL3_1'].operadores || {})['1502'];
+      ok(guardado === guarda, guarda ? 'el administrador lo deja guardado en el resumen' : 'consulta no escribe nada');
+      if(guarda){ const o = a.prod.resumen['2026-12']['2026-12-07_FL3_1'].operadores;
+        ok(o['489'].L === 9000 && o['489'].objProd === 10000 && o['1502'].tramos === 1 && JSON.stringify(Object.values(o['489'].ops)) === '["6001"]', 'con lo que ya tenía guardado cada OP'); }
+      ok(p.errores.length === 0, 'sin errores ' + p.errores);
+      await p.close();
+    }
   }
   // ── Teléfono ──
   {

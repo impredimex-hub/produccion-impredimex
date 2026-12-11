@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.1';
 </script>
 
 <style>
@@ -1702,11 +1702,13 @@ function verPagina(id){
 
 /* ═══════════════ PADRÓN Y ETIQUETAS ═══════════════ */
 const PERSONAS = {};
+// Nóminas que el padrón contestó que no existen (no las que no se pudieron consultar)
+const NO_EXISTE = {};
 function personaDe(nomina){
   nomina = String(nomina || '').trim();
   if(!/^\d{1,8}$/.test(nomina)) return Promise.resolve(null);
   if(!PERSONAS[nomina]) PERSONAS[nomina] = suiteDb.collection('colaboradores').doc(nomina).get()
-    .then(d => d.exists ? {nombre: (d.data() || {}).nombreCompleto || nomina, estatus: (d.data() || {}).estatus} : null)
+    .then(d => { if(!d.exists){ NO_EXISTE[nomina] = true; return null; } return {nombre: (d.data() || {}).nombreCompleto || nomina, estatus: (d.data() || {}).estatus}; })
     .catch(() => null);
   return PERSONAS[nomina];
 }
@@ -2058,6 +2060,7 @@ function alCambiar(e){
   if(c === 'tramo'){
     const f = el.dataset.f;
     if(f === 'prueba'){ t.prueba = el.checked || null; el.closest('.tramo').classList.toggle('prueba', el.checked); }
+    else if(f === 'operadorNomina'){ const v = el.value.replace(/\D/g, '').slice(0, 8); if(v !== el.value) el.value = v; t.operadorNomina = v; }
     else if(f === 'cantidad') t.cantidad = num(el.value);
     else t[f] = el.value.trim() === '' ? '' : (f === 'inicio' || f === 'fin' || f === 'comentarios' ? el.value : el.value.trim());
     if(f === 'inicio' || f === 'fin') $('min-' + el.dataset.t).value = Calculo.minutos(t.inicio, t.fin) ?? '';
@@ -2255,6 +2258,8 @@ function validarReporte(d, calc, paraCerrar){
     const M = Calculo.minutos(t.inicio, t.fin);
     if(paraCerrar){
       if(!t.operadorNomina) add(tid, 'Falta la nómina del operador.');
+      else if(!/^\d{1,8}$/.test(String(t.operadorNomina).trim())) add(tid, 'La nómina del operador lleva solo números.');
+      else if(NO_EXISTE[String(t.operadorNomina).trim()]) add(tid, `La nómina ${t.operadorNomina} no está en el padrón; revísala.`);
       if(!t.inicio || !t.fin) add(tid, 'Faltan la hora de inicio o de fin.');
       else if(!M && !Calculo.fueraDeTurno(d.turno, t.inicio, t.fin)) add(tid, 'El tramo dura 0 minutos.');
       if(!t.op) add(tid, 'Falta la orden de producción.');
@@ -2373,13 +2378,14 @@ function resumenDe(d, calc){
  * SPEC-014: lo de cada operador en el turno (sus OP, sin las de prueba), para
  * el tablero y el reporte del operador. La clave es su nómina.
  */
-const claveOperador = t => limpiaClave(String(t.operadorNomina || '').trim()) || (t.operadorNombre ? 'nombre-' + limpiaClave(String(t.operadorNombre).trim().toLowerCase()).slice(0, 40) : 'sin-operador');
+const nominaLimpia = v => String(v == null ? '' : v).replace(/\D/g, '').slice(0, 8);
+const claveOperador = t => nominaLimpia(t.operadorNomina) || (t.operadorNombre ? 'nombre-' + limpiaClave(String(t.operadorNombre).trim().toLowerCase()).slice(0, 40) : 'sin-operador');
 function operadoresDe(d, calc){
   const ops = {}, red = v => Math.round(v * 1e6) / 1e6;
   tramosOrdenados(d).forEach(([tid, t]) => {
     const c = calc.porTramo && calc.porTramo[tid]; if(!c || t.prueba) return;
     const k = claveOperador(t);
-    const o = ops[k] = ops[k] || {nomina: String(t.operadorNomina || '').trim() || null, nombre: String(t.operadorNombre || '').trim() || null,
+    const o = ops[k] = ops[k] || {nomina: nominaLimpia(t.operadorNomina) || null, nombre: String(t.operadorNombre || '').trim() || null,
       tramos: 0, L: 0, M: 0, P: 0, X: 0, objProd: 0, merma: 0, arrDesc: 0, objMermaL: 0, cambios: [], paros: {}, ops: []};
     if(!o.nombre && t.operadorNombre) o.nombre = String(t.operadorNombre).trim();
     o.tramos++; o.L += c.L || 0; o.M += c.M || 0; o.P += c.P || 0; o.X += c.X || 0; o.merma += c.merma || 0; o.arrDesc += c.arrDesc || 0;
@@ -2472,7 +2478,7 @@ async function guardar(estado, op){
   Object.entries(d.tramos).forEach(([tid, t]) => {
     const c = calc.porTramo[tid]; if(!c) return;
     t.ind = JSON.parse(JSON.stringify({vel:c.vel, disp:c.disp, prod:c.prod, mermaPct:c.mermaPct, cumplimiento:c.cumplimiento,
-      cambio:c.cambio, arrDesc:c.arrDesc, objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma}));
+      cambio:c.cambio, arrDesc:c.arrDesc, objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma, noImp: c.X || null}));
   });
   if(rep.estadoServidor === 'cerrado' && previo){
     const cambios = diferencias(previo, d);
@@ -3079,6 +3085,7 @@ async function actualizarTablero(){
   $('pg-tablero').classList.remove('cargando');
   $('tb-estado').textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit'})}`;
   pintarTablero();
+  completarOperadores();
 }
 function prepararChart(){
   if(!window.Chart || prepararChart.hecho) return;
@@ -3112,21 +3119,81 @@ function llenarOperadores(f){
       if(!r || r.anulado || r.estado !== 'cerrado' || r.fecha < f.desde || r.fecha > f.hasta) return;
       if(f.area && r.area !== f.area) return;
       if(f.maq && r.maquina !== f.maq) return;
-      if(!r.operadores){ if(r.tramos) sinDato++; return; }
+      if(!r.operadores){ if(r.tramos && !r._sinReporte) sinDato++; return; }
       Object.entries(r.operadores).forEach(([k, o]) => { const x = ops[k] = ops[k] || {nombre: o.nombre || '', nomina: o.nomina || '', turnos: 0}; x.turnos++; if(!x.nombre && o.nombre) x.nombre = o.nombre; });
     }); });
   TB.operadores = Object.assign({}, TB.operadores || {}, ops);
+  nombresDelPadron(Object.keys(ops));
   const sel = $('tb-op'), antes = sel.value;
-  const lista = Object.entries(ops).filter(([k]) => k !== 'sin-operador').sort((a, b) => (a[1].nombre || a[0]).localeCompare(b[1].nombre || b[0], 'es'));
+  const lista = Object.entries(ops).filter(([k]) => k !== 'sin-operador').sort((a, b) => nombreOperador(a[0]).localeCompare(nombreOperador(b[0]), 'es'));
   if(antes && !ops[antes]) lista.unshift([antes, Object.assign({}, (TB.operadores || {})[antes] || {}, {turnos: 0})]);
   sel.innerHTML = '<option value="">Todos</option>' + lista.map(([k, o]) =>
-    `<option value="${esc(k)}" ${k === antes ? 'selected' : ''}>${esc(o.nombre || 'Sin nombre')}${o.nomina ? ' · ' + esc(o.nomina) : ''}${o.turnos ? '' : ' (sin turnos aquí)'}</option>`).join('');
+    `<option value="${esc(k)}" ${k === antes ? 'selected' : ''}>${esc(nombreOperador(k) === k ? 'Sin nombre' : nombreOperador(k))}${o.nomina ? ' · ' + esc(o.nomina) : ''}${o.turnos ? '' : ' (sin turnos aquí)'}</option>`).join('');
   sel.value = antes && lista.some(([k]) => k === antes) ? antes : '';
   const nota = $('tb-op-nota');
   nota.classList.toggle('hide', !sinDato);
-  if(sinDato) nota.innerHTML = `${n0(sinDato)} turnos cerrados del periodo se guardaron sin el desglose por operador. Para verlos por operador, recalcula en <b>Catálogos → Indicadores</b> (no cambia nada capturado).`;
+  if(sinDato) nota.innerHTML = TB.completando ? `Completando el desglose por operador de ${n0(sinDato)} turnos guardados antes… (se hace una sola vez)`
+    : `${n0(sinDato)} turnos cerrados del periodo no tienen el desglose por operador.`;
 }
-const nombreOperador = k => { const o = (TB.operadores || {})[k] || {}; return o.nombre || o.nomina || k; };
+// El nombre sale del padrón (el mismo para lo capturado y lo importado); si no, el que se guardó
+const nombreOperador = k => { const o = (TB.operadores || {})[k] || {}; return (TB.padron || {})[k] || o.nombre || o.nomina || k; };
+function nombresDelPadron(claves){
+  TB.padron = TB.padron || {};
+  const faltan = claves.filter(k => /^\d{1,8}$/.test(k) && !(k in TB.padron));
+  if(!faltan.length) return;
+  faltan.forEach(k => { TB.padron[k] = ''; });
+  Promise.all(faltan.map(k => personaDe(k).then(p => { TB.padron[k] = p ? p.nombre : ''; })))
+    .then(() => { if(TB.listo && !$('pg-tablero').classList.contains('hide')) pintarTablero(); });
+}
+/**
+ * SPEC-014: los turnos guardados antes de la v1.7.0 no traen el desglose por
+ * operador. Se arma con lo que ya está guardado en cada reporte (sin
+ * recalcular indicadores) y, si es el administrador, se guarda en el resumen
+ * para no volver a leer los reportes.
+ */
+function operadoresGuardados(d, conNoImp){
+  const obj = Calculo.objetivosEn(CAT.maquinas[d.maquina], d.fecha), porTramo = {};
+  Object.entries(d.tramos || {}).forEach(([tid, t]) => {
+    const c = Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
+      {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: null});
+    const i = t.ind || {};
+    ['objProd', 'arrDesc', 'objMerma', 'cambio'].forEach(k => { if(i[k] !== undefined) c[k] = i[k]; });
+    // Así lo del operador cuadra con lo que el turno ya tiene guardado
+    c.X = i.noImp !== undefined ? (+i.noImp || 0) : conNoImp ? (c.X || 0) : 0;
+    porTramo[tid] = c;
+  });
+  return operadoresDe(d, {porTramo});
+}
+const sinDesglose = mes => Object.entries((TB.cache[mes] || {}).resumen || {})
+  .filter(([, r]) => r && !r.anulado && r.estado === 'cerrado' && r.tramos && !r.operadores && !r._sinReporte).map(([id]) => id);
+async function completarOperadores(){
+  if(TB.completando) return;
+  const meses = Object.keys(TB.cache).filter(m => sinDesglose(m).length).sort().reverse();
+  if(!meses.length) return;
+  TB.completando = true;
+  try{
+    for(const mes of meses){
+      const ids = sinDesglose(mes); if(!ids.length) continue;
+      $('tb-estado').textContent = `Completando operadores de ${nombreMes(mes)}…`;
+      const reps = (await R('reportes/' + mes).once('value')).val() || {}, up = {};
+      ids.forEach(id => {
+        const r = TB.cache[mes].resumen[id], d = reps[id];
+        if(!d || !d.tramos){ r._sinReporte = true; return; }
+        const ops = operadoresGuardados(d, !!r.noImp);
+        if(!ops){ r._sinReporte = true; return; }
+        r.operadores = ops;
+        up[`resumen/${mes}/${id}/operadores`] = ops;
+      });
+      if(sesion.rol === 'ADMIN' && Object.keys(up).length) R('').update(JSON.parse(JSON.stringify(up))).catch(e => console.warn('Desglose por operador:', e));
+      if(TB.listo) pintarTablero();
+    }
+  }catch(e){ console.warn('Desglose por operador:', e); }
+  finally{
+    TB.completando = false;
+    $('tb-estado').textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit'})}`;
+    if(TB.listo) pintarTablero();
+  }
+}
 function pintarTablero(){
   if(!TB.listo) return;
   let f = filtrosTablero();
@@ -3210,7 +3277,7 @@ function reporteOperador(){
   const caja = (t, v, s2) => `<div class="ri-kpi"><div class="ri-kt">${t}</div><div class="ri-kv">${v}</div>${s2 ? `<div class="ri-ks">${s2}</div>` : ''}</div>`;
   const html = `<div class="ri-hoja">
     <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>Reporte del operador</div></div>
-    <h1>${esc(o.nombre || nombreOperador(f.op))}</h1>
+    <h1>${esc(nombreOperador(f.op))}</h1>
     <div class="ri-sub">${o.nomina ? 'Nómina <b>' + esc(o.nomina) + '</b> · ' : ''}Periodo <b>${esc(fechaDMA(f.desde))} a ${esc(fechaDMA(f.hasta))}</b>${filtro ? ' · ' + esc(filtro) : ''}
       · Máquinas: ${esc(maqs.join(', '))}</div>
     <div class="ri-kpis">
@@ -3245,7 +3312,7 @@ function reporteOperador(){
       Emitido el ${esc(new Date().toLocaleString('es-MX', {dateStyle: 'short', timeStyle: 'short'}))} por ${esc(sesion.nombre || sesion.nomina)} · App Producción ${esc(VERSION)}.</div>
   </div>
   <div class="ri-hoja ri-salto">
-    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${esc(o.nombre || '')} · detalle de turnos</div></div>
+    <div class="ri-cab"><div><b>IMPREDIMEX</b> · Producción</div><div>${esc(nombreOperador(f.op))} · detalle de turnos</div></div>
     <table class="ri-t ri-det"><thead><tr><th>Fecha</th><th class="n">Turno</th><th>Máquina</th><th>OP</th><th class="n">Metros</th><th class="n">Product.</th><th class="n">Veloc.</th><th class="n">Dispon.</th><th class="n">Merma</th><th>Turno debajo en · causa</th></tr></thead><tbody>
     ${ts.map(t => { const x = indicadoresTurno(t);
       return `<tr><td>${esc(fechaDMA(t.fecha))}</td><td class="n">${t.turno}</td><td>${esc(t.maquina)}</td><td>${esc((t.ops || []).join(', '))}</td><td class="n">${n0(t.L)}</td>
@@ -3504,7 +3571,8 @@ function pintarTendencia(cerrados, f){
           const o = ds.objs && ds.objs[c.dataIndex] != null ? ` (objetivo ${TB_FMT[ind](ds.objs[c.dataIndex])})` : '';
           return ` ${ds.label}: ${deEje(ind, c.parsed.y)}${ds.esObjetivo ? '' : o}`; }}}},
       scales: {x: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.s, maxRotation: 0, autoSkip: true, autoSkipPadding: 12}},
-               y: Object.assign(ejeComun(unidadEje(ind)), {beginAtZero: ind === 'metros', ticks: {color: TINTA.s, callback: v => unidadEje(ind) === '%' ? v + '%' : ind === 'metros' ? n0(v) : v}})}}});
+               y: Object.assign(ejeComun(unidadEje(ind)), {beginAtZero: ind === 'metros', ticks: {color: TINTA.s,
+                 callback: v => ind === 'metros' ? n0(v) : (Math.round(v * 10) / 10).toLocaleString('es-MX') + (unidadEje(ind) === '%' ? '%' : '')}})}}});
   // Tabla
   $('tb-tend-tabla').innerHTML = `<table class="t tb-tabla"><tr><th>${gran === 'dia' ? 'Día' : gran === 'semana' ? 'Semana' : 'Mes'}</th>
     ${series.map(s => `<th class="num">${esc(s.nombre)}</th>`).join('')}${series.length === 1 && ind !== 'metros' ? '<th class="num">Objetivo</th>' : ''}</tr>
@@ -4225,7 +4293,7 @@ async function ejecutarImportacion(){
             {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: t.op ? ctx : null});
           calcs[tid] = c;
           t.ind = JSON.parse(JSON.stringify({vel:c.vel, disp:c.disp, prod:c.prod, mermaPct:c.mermaPct, cumplimiento:c.cumplimiento, cambio:c.cambio, arrDesc:c.arrDesc,
-            objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma}));
+            objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma, noImp: c.X || null}));
           // Contra el Excel se compara con sus fórmulas (sin las reglas de la empresa)
           if(t.excel && t.excel.prod != null){
             const cx = Calculo.reglas() ? Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
