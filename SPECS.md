@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.10.0
+**Versión vigente:** 1.11.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -1006,9 +1006,12 @@ sin doble captura.
 `ADMIN`.
 
 ### Flujo principal
-1. Sube el Excel de un año (2024, 2025, 2026…).
+1. Sube el Excel de un año (2024, 2025, 2026…), o el de acondicionado.
 2. La app lee las hojas REPORTE IMPRESIÓN, REPORTE LAMINADORA y REPORTE
-   DEPURADORA, **por nombre de columna, no por posición**.
+   DEPURADORA, y desde la v1.11.0 REPORTE REFILADO, REPORTE PEGADO, REPORTE
+   REVISADO y REPORTE CORTE (SPEC-020), **por nombre de columna, no por
+   posición**. Cuando una columna puede llamarse de dos formas, manda la
+   primera de la lista.
 3. Muestra el resumen: renglones por hoja y por mes, renglones con error,
    renglones que ya existen.
 4. El administrador confirma y se graba por mes.
@@ -1187,7 +1190,7 @@ como hoy la lee Calidad.
 
 # SPEC-020 — Acondicionado
 
-**Estado:** implementado (v1.10.0, fase 1: captura)
+**Estado:** implementado (v1.10.0, fase 1: captura; v1.11.0, fase 2: importación del Excel 2026)
 
 ### Por qué
 Refilado, Pegado, Revisado y Corte se capturan en «Captura acondicionado
@@ -1288,8 +1291,48 @@ kg), `mermaEst` ({m, L, kgSin}: metros estimados, metros producidos de los
 tramos que se pudieron estimar y kg que no) y `mermaPrevia` (por origen, en la
 unidad del área).
 
-### Pendiente (fases 2 y 3)
-- Importar el Excel de acondicionado 2026 con «Deshacer importación».
+### Importación del Excel (fase 2, v1.11.0)
+Con el mismo flujo de SPEC-016 (Catálogos → Importar histórico, por nombre
+de columna, sin duplicar, `origen: excel`, «Deshacer importación»), más:
+- **Antes, el catálogo de acondicionado.** Sin él (`catalogos/acondicionado`)
+  no se importa ninguna de las cuatro pestañas: no se sabría que la merma de
+  pegado, revisado y corte viene en kg.
+- **Encabezados:** cada pestaña tiene el suyo en otro renglón (4, 8, 7 y 7);
+  se busca el renglón con «Fecha» y «Máquina». La cantidad es «Metros
+  procesados» (refilado y revisado), «Metros pegados» (pegado) y «Total de
+  piezas» (corte). «# empleado», «Cometarios» y «Comentarios» se reconocen.
+- **Columnas:** cada concepto guarda su columna en cada pestaña. Si la base
+  tiene un catálogo anterior, también vale la columna de la semilla. Dos
+  columnas pueden ir al mismo concepto y se suman: «Falta de MP» y «Falta de
+  Core» de pegado, y su «Mal refilado» con el «Mal refilado previo a pegar».
+  Los «eventos de impresión no registrados» de refilado y Manchas, Registro
+  movido y Velo de pegado son merma que se le carga a impresión; «Arranque de
+  impresión» de refilado también. Una columna sin concepto solo se avisa si
+  trae datos.
+- **Máquina:** se quitan los espacios («PEG 1» → PEG1); «ref1» entra como
+  REF1. «RFE3», «CO1» o vacía no se importan.
+- **Corte:** el desarrollo es metros procesados ÷ piezas × 100 del mismo
+  renglón; si no hay metros, el de la pestaña «BASE DE DATOS».
+- **Etiqueta:** de «BASE DE DATOS» salen el eje y los sustratos (para la
+  merma estimada) y el tipo cuando la pestaña no lo trae.
+- **Jornada:** de 12 horas si el turno 1 termina después de las 14:40 o el
+  turno 2 empieza a las 17:30 o después; si no, de 8.
+- **Unidad:** cada turno guarda la de su área en su fecha (`mermaUnidad`).
+- **Avisos** (se importa, pero hay que revisarlo en el Excel): texto en una
+  celda de número («.316.20»), que no se importa, y más de 720 minutos en un
+  renglón, que se importa como está.
+- No se compara con lo que calculó el Excel: en 2026 perdió la columna de
+  metros recibidos.
+- **Recalcular** (SPEC-008) también pasa por la conversión: piezas a metros,
+  solo la merma propia y sin evaluar la de kg.
+
+Con el archivo de 2026 (al 11 de diciembre): 9,152 renglones en 4,957 turnos,
+1,101 de ellos de 12 horas, en 10 segundos en las pruebas. No entran 8: 5
+fechas escritas como texto («2108/2026», « 03/08/2026»), RFE3, CO1 y uno sin
+máquina. Avisos: 8 textos en celdas de número y 49 renglones de más de 720
+minutos. La merma de refilado de 2026 da 0.25%, contra 0.8% de objetivo.
+
+### Pendiente (fase 3)
 - Tablero y reportes con el grupo Acondicionado y la merma de otro proceso
   cargada, por OP, a la máquina que la generó.
 

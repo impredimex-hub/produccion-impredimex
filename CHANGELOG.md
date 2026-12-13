@@ -7,6 +7,32 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.11.0] — 2026-12-13
+
+### Agregado
+
+- **Importar el Excel de acondicionado** (SPEC-020, fase 2): Catálogos →
+  Importar histórico lee REPORTE REFILADO, REPORTE PEGADO, REPORTE REVISADO y
+  REPORTE CORTE con «Deshacer importación».
+  - Corte: el desarrollo sale de los metros y piezas del Excel.
+  - Eje, sustratos y tipo de etiqueta salen de su pestaña «BASE DE DATOS»,
+    para la merma estimada.
+  - La jornada de 12 horas se deduce de las horas.
+  - Columnas que se suman al mismo concepto (Falta de MP y Falta de Core).
+  - Avisos de texto en celdas de número y de renglones de más de 720 minutos.
+  - Pide primero el catálogo de acondicionado.
+
+### Cambiado
+
+- Al leer columnas con nombres alternos manda el primero de la lista.
+- Una columna sin concepto solo se avisa si trae datos.
+- «Recalcular» respeta piezas, kilos y merma de otro proceso de acondicionado.
+- Semilla: «Falta de Core», el «Mal refilado» de pegado y los defectos de
+  impresión de refilado y pegado ya tienen su columna; «Arranque de
+  impresión» de refilado se le carga a impresión.
+
+---
+
 ## [1.10.0] — 2026-12-13
 
 ### Agregado

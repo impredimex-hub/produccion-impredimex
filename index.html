@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.0';
 </script>
 
 <style>
@@ -1370,7 +1370,8 @@ const SEMILLA = (function(){
   acond('p_cambio_trabajo',      {REFILADO:'Cambio de trabajo / Preparación y despeje de maquina', PEGADO:'Cambio de trabajo, preparación y despeje de maquina', REVISADO:'Cambio de trabajo', CORTE:'Cambio de trabajo'});
   acond('p_cambio_bobina',       {REFILADO:'Cambio de bobina / Core', REVISADO:'Cambio de rollo', CORTE:'Cambio de bobina'});
   acond('p_falta_documentacion', {REFILADO:'Falta de documentación', PEGADO:'Falta de documentación', REVISADO:'Falta de documentación', CORTE:'Falta de documentación'});
-  acond('p_falta_mp',            {REFILADO:'Falta de MP / Core', PEGADO:'Falta de MP', REVISADO:'Falta MP / Core', CORTE:'Falta de MP / Core'});
+  // «|» separa dos columnas de la misma pestaña que van al mismo concepto: se suman al importar (SPEC-020)
+  acond('p_falta_mp',            {REFILADO:'Falta de MP / Core', PEGADO:'Falta de MP|Falta de Core', REVISADO:'Falta MP / Core', CORTE:'Falta de MP / Core'});
   acond('p_autorizacion_calidad',{REFILADO:'Autorización Calidad', PEGADO:'Autorización Calidad', REVISADO:'Autorización Calidad', CORTE:'Autorización Calidad'});
   acond('p_falla_mecanica',      {REFILADO:'Falla mecánica', PEGADO:'Falla mecanica', REVISADO:'Falla mecánica', CORTE:'Falla mecánica'});
   acond('p_junta',               {REFILADO:'Junta/ Capacitación', PEGADO:'Junta/Capacitacion', REVISADO:'Junta/ Capacitación', CORTE:'Junta/ Capacitación'});
@@ -1394,15 +1395,17 @@ const SEMILLA = (function(){
   acond('m_otro',                {REFILADO:'Otro ', PEGADO:'Otro ', REVISADO:'Otros ', CORTE:'Otro'});
   acond('m_empalmes',            {PEGADO:'Empalmes', REVISADO:'Empalmes2', CORTE:'Empalmes'});
   acond('m_cambio_cinta',        {PEGADO:'Cambio de cinta/Fin de rollo', CORTE:'Cambio de cinta/Fin de rollo'});
-  ['m_nubes','m_rayas','m_repinte','m_tonalidad'].forEach(id => acond(id, {REFILADO:null}, {origen:{REFILADO:'IMPRESION'}}));
-  ['m_manchas','m_registro','m_velo'].forEach(id => acond(id, {REFILADO:null, PEGADO:null}, {origen:{REFILADO:'IMPRESION', PEGADO:'IMPRESION'}}));
+  // «Eventos de impresión no registrados» de refilado y los de impresión de pegado: se le cargan a impresión
+  [['m_nubes','Nubes'],['m_rayas','Rayas'],['m_repinte','Repinte'],['m_tonalidad','Tonos']].forEach(([id, col]) => acond(id, {REFILADO:col}, {origen:{REFILADO:'IMPRESION'}}));
+  [['m_manchas','Manchas','Manchas'],['m_registro','Registro','Registro Movido'],['m_velo','Velo','Velo']]
+    .forEach(([id, ref, peg]) => acond(id, {REFILADO:ref, PEGADO:peg}, {origen:{REFILADO:'IMPRESION', PEGADO:'IMPRESION'}}));
   nuevo('m_muestras',            'Muestras',               'merma', 'operacion', {REFILADO:'Muestras'});
-  nuevo('m_mal_refilado',        'Mal refilado',           'merma', 'proceso',   {REFILADO:'Mal refilado', PEGADO:'Mal refilado previo a pegar  '}, {origen:{PEGADO:'REFILADO'}});
+  nuevo('m_mal_refilado',        'Mal refilado',           'merma', 'proceso',   {REFILADO:'Mal refilado', PEGADO:'Mal refilado|Mal refilado previo a pegar'}, {origen:{PEGADO:'REFILADO'}});
   nuevo('m_mal_doblez',          'Mal doblez',             'merma', 'proceso',   {PEGADO:'Mal doblez (medidas incorrectas)', CORTE:'Mal doblez / Registro de doblez movido'}, {origen:{CORTE:'PEGADO'}});
   nuevo('m_ancho_plano',         'Material de distinto ancho plano','merma','proceso', {PEGADO:'Material de distinto ancho plano', CORTE:'Material distinto ancho plano'}, {origen:{CORTE:'PEGADO'}});
   nuevo('m_falla_adhesivo',      'Falla de adhesivo (mal pegado)','merma','proceso', {PEGADO:'Falla de adhesivo (mal pegado)', CORTE:'Falla de adhesivo (mal pegado)'}, {origen:{CORTE:'PEGADO'}});
   nuevo('m_falla_material',      'Falla de material',      'merma', 'calidad_mp',{REVISADO:'Falla en material / Falla en máquina'});
-  nuevo('m_arranque_previo',     'Arranque del proceso anterior','merma','cambios', {PEGADO:'Arranque proceso previo'}, {origen:{PEGADO:'REFILADO'}});
+  nuevo('m_arranque_previo',     'Arranque del proceso anterior','merma','cambios', {PEGADO:'Arranque proceso previo', REFILADO:'Arranque de impresión'}, {origen:{PEGADO:'REFILADO', REFILADO:'IMPRESION'}});
   nuevo('m_empalmes_previo',     'Empalmes del proceso anterior','merma','operacion',{PEGADO:'Empalmes proceso previo '}, {origen:{PEGADO:'REFILADO'}});
   nuevo('m_otro_previo',         'Otro del proceso anterior','merma', 'otra',    {PEGADO:'Otro proceso previo '}, {origen:{PEGADO:'REFILADO'}, pide:['descripcion']});
   nuevo('m_def_pegado',          'Defectos de pegado',     'merma', 'proceso',   {REVISADO:'Defectos de pegado'}, {origen:{REVISADO:'PEGADO'}});
@@ -1412,7 +1415,7 @@ const SEMILLA = (function(){
   Object.entries({REFILADO: ['p_depuracion_defecto','p_cambio_trabajo','p_cambio_bobina','p_comedor','p_reajustes','p_falta_mp','p_material_telescopiado',
                'p_falla_mecanica','p_cambio_anillos','p_junta','p_falta_documentacion','p_autorizacion_calidad','p_falla_aire','p_falla_energia','p_falta_operador','p_otro',
                'm_arranque','m_muestras','m_reajuste','m_material_reventado','m_mal_refilado','m_falla_mecanica',
-               'm_manchas','m_registro','m_tonalidad','m_rayas','m_velo','m_nubes','m_repinte','m_otro'],
+               'm_manchas','m_registro','m_tonalidad','m_rayas','m_velo','m_nubes','m_repinte','m_arranque_previo','m_otro'],
     PEGADO:   ['p_autorizacion_calidad','p_cambio_trabajo','p_aporte_adhesivo','p_comedor','p_limpieza_general','p_reajustes','p_falla_mecanica',
                'p_falta_mp','p_junta','p_falla_energia','p_falta_documentacion','p_falla_aire','p_otro',
                'm_cambio_cinta','m_arranque','m_falla_mecanica','m_ancho_plano','m_material_reventado','m_mal_doblez','m_falla_adhesivo','m_empalmes','m_otro',
@@ -4725,12 +4728,19 @@ async function buscarEtiquetaCat(){
 }
 
 /* ── Importación del histórico (SPEC-016) ── */
-const HOJAS_IMPORTAR = {'REPORTE IMPRESIÓN': 'impresion', 'REPORTE LAMINADORA': 'LAMINADO', 'REPORTE DEPURADORA': 'DEPURADO'};
+const HOJAS_IMPORTAR = {'REPORTE IMPRESIÓN': 'impresion', 'REPORTE LAMINADORA': 'LAMINADO', 'REPORTE DEPURADORA': 'DEPURADO',
+  // SPEC-020: «Captura acondicionado», una pestaña por área
+  'REPORTE REFILADO': 'REFILADO', 'REPORTE PEGADO': 'PEGADO', 'REPORTE REVISADO': 'REVISADO', 'REPORTE CORTE': 'CORTE'};
+const HOJAS_ACOND = new Set(['REPORTE REFILADO', 'REPORTE PEGADO', 'REPORTE REVISADO', 'REPORTE CORTE']);
+// Qué columna trae la cantidad en cada pestaña
+const CANTIDAD_HOJA = {'REPORTE DEPURADORA': 'metros depurados', 'REPORTE LAMINADORA': 'metros laminados', 'REPORTE REFILADO': 'metros procesados',
+  'REPORTE PEGADO': 'metros pegados', 'REPORTE REVISADO': 'metros procesados', 'REPORTE CORTE': 'total de piezas'};
 let IMPORT = null;
 function catImportar(){
   $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Importar un año del Excel</div>
-    <p class="mini">Sube el Excel «Base de datos impresión captura» de un año (2024, 2025, 2026…). Se leen REPORTE IMPRESIÓN, REPORTE LAMINADORA y
-      REPORTE DEPURADORA por nombre de columna. Se importan los datos capturados; los indicadores los recalcula la app y se guardan aparte los del Excel para comparar.
+    <p class="mini">Sube el Excel «Base de datos impresión captura» de un año (2024, 2025, 2026…) o el de «Captura acondicionado». Se leen REPORTE IMPRESIÓN,
+      REPORTE LAMINADORA, REPORTE DEPURADORA, REPORTE REFILADO, REPORTE PEGADO, REPORTE REVISADO y REPORTE CORTE por nombre de columna.
+      Se importan los datos capturados; los indicadores los recalcula la app y se guardan aparte los del Excel para comparar.
       Un renglón que ya está en la base (misma fecha, máquina, turno, OP, hora de inicio y empleado) se salta. Un turno que ya se capturó en la app no se toca.</p>
     <input type="file" id="im-archivo" accept=".xlsx,.xlsm,.xls">
     <button class="btn" id="im-analizar" onclick="analizarImportacion()">Revisar el archivo</button>
@@ -4739,14 +4749,17 @@ function catImportar(){
 }
 function mapaColumnas(hdr, hoja){
   const n = hdr.map(normal);
-  const pos = (...nombres) => n.findIndex(x => nombres.map(normal).includes(x));
-  const base = {operador: pos('operador'), inicio: pos('hora de inicio'), fin: pos('hora de fin'), empleado: pos('# de empleado'),
+  // Con varios nombres manda el orden: el primero que exista (p. ej. «productividad» antes que «resultado productividad»)
+  const pos = (...nombres) => { for(const x of nombres.map(normal)){ const i = n.indexOf(x); if(i >= 0) return i; } return -1; };
+  const base = {operador: pos('operador'), inicio: pos('hora de inicio'), fin: pos('hora de fin'), empleado: pos('# de empleado', '# empleado'),
     fecha: pos('fecha'), supervisor: pos('supervisor'), maquina: pos('máquina'), turno: pos('turno'), op: pos('orden de producción'),
-    etiqueta: pos('etiqueta'), etiquetaNombre: pos('nombre etiqueta', 'clave'), minutos: pos('minutos del turno'),
-    comentarios: pos('comentarios (prueba=x)'), tipoEtiqueta: pos('tipo de etiqueta'),
-    xVel: pos('resultado velocidad'), xDisp: pos('resultado disponibilidad'), xProd: pos('productividad'), xMerma: pos('resultado merma'), xCumpl: pos('cumplimiento')};
-  base.cantidad = pos(hoja === 'REPORTE DEPURADORA' ? 'metros depurados' : hoja === 'REPORTE LAMINADORA' ? 'metros laminados' : 'metros impresos');
+    etiqueta: pos('etiqueta'), etiquetaNombre: pos('nombre etiqueta', 'clave', 'nombre de etiqueta'), minutos: pos('minutos del turno'),
+    comentarios: pos('comentarios (prueba=x)', 'comentarios', 'cometarios'), tipoEtiqueta: pos('tipo de etiqueta'),
+    xVel: pos('resultado velocidad'), xDisp: pos('resultado disponibilidad'), xProd: pos('productividad', 'resultado productividad'),
+    xMerma: pos('resultado merma', 'resultado merma refilado'), xCumpl: pos('cumplimiento')};
+  base.cantidad = pos(CANTIDAD_HOJA[hoja] || 'metros impresos');
   if(hoja === 'REPORTE DEPURADORA') base.recibidos = pos('metros impresos');
+  if(hoja === 'REPORTE CORTE') base.metrosCorte = pos('metros procesados');     // piezas × desarrollo ÷ 100, del Excel
   const extra = {};
   ['surt1','adic1','dev1','surt2','adic2','dev2'].forEach((id, i) => {
     const nm = ['metros surtidos sustrato 1','metros adicionales sustrato 1','metros de devolución sustrato 1','metros surtidos sustrato 2','metros adicionales sustrato 2','metros de devolución sustrato 2'][i];
@@ -4757,7 +4770,11 @@ function mapaColumnas(hdr, hoja){
   if(base.minutos >= 0 && hasta > desde) for(let i = desde; i < hasta; i++){
     if(!hdr[i] || /^(metros|resultado|objetivo)/.test(n[i])) continue;
     const tipo = iArr >= 0 && i >= iArr ? 'merma' : 'paro';
-    let id = Object.keys(CAT.conceptos).find(k => CAT.conceptos[k].tipo === tipo && CAT.conceptos[k].excel && normal(CAT.conceptos[k].excel[hoja]) === n[i]);
+    // La columna de cada pestaña: la del catálogo y, si no está ahí, la de la semilla; «|» separa columnas que se suman
+    const enCol = x => String(x || '').split('|').some(y => normal(y) === n[i]);
+    const deCat = k => (CAT.conceptos[k].excel || {})[hoja], deSemilla = k => ((SEMILLA.conceptos[k] || {}).excel || {})[hoja];
+    let id = Object.keys(CAT.conceptos).find(k => CAT.conceptos[k].tipo === tipo && enCol(deCat(k)))
+          || Object.keys(CAT.conceptos).find(k => CAT.conceptos[k].tipo === tipo && enCol(deSemilla(k)));
     if(!id) id = Object.keys(CAT.conceptos).find(k => CAT.conceptos[k].tipo === tipo && normal(CAT.conceptos[k].nombre) === n[i]);
     if(id) conceptos.push([i, id, tipo]); else sinConcepto.push([i, hdr[i], tipo]);
   }
@@ -4768,29 +4785,63 @@ async function analizarImportacion(){
   $('im-analizar').disabled = true; $('im-res').innerHTML = '<div class="mini" style="margin-top:10px">Leyendo el archivo (puede tardar unos segundos)…</div>';
   try{
     await cargarXLSX();
-    const wb = XLSX.read(await leerArchivo(f), {type:'array', sheets: Object.keys(HOJAS_IMPORTAR)});
+    const wb = XLSX.read(await leerArchivo(f), {type:'array', sheets: Object.keys(HOJAS_IMPORTAR).concat(['BASE DE DATOS'])});
     IMPORT = analizarLibro(wb, f.name);
     pintarAnalisis();
   }catch(e){ $('im-res').innerHTML = `<div class="aviso aviso-red" style="margin-top:10px">No se pudo leer: ${esc(e.message)}</div>`; }
   finally{ $('im-analizar').disabled = false; }
 }
+/** Etiquetas de la pestaña «BASE DE DATOS» del Excel de acondicionado: desarrollo, eje, sustratos y tipo (SPEC-020). */
+function etiquetasDelLibro(wb){
+  const ws = wb.Sheets['BASE DE DATOS']; if(!ws) return {};
+  const filas = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+  const hdr = (filas[0] || []).map(normal), c = (...ns) => hdr.findIndex(x => ns.map(normal).includes(x));
+  const k = c('#etiq'), d = c('medida de desarrollo'), e = c('medida de eje'), t = c('tipo de etiqueta'), su = [c('sustrato 1'), c('sustrato 2'), c('sustrato 3')];
+  const out = {};
+  if(k < 0) return out;
+  filas.slice(1).forEach(r => {
+    if(!r || r[k] == null || String(r[k]).trim() === '') return;
+    const x = {}, n = v => typeof v === 'number' && v > 0 ? v : null;
+    if(d >= 0 && n(r[d])) x.d = r[d];
+    if(e >= 0 && n(r[e])) x.e = r[e];
+    if(t >= 0 && /^[EMA]$/.test(String(r[t] || '').trim())) x.t = String(r[t]).trim();
+    const s = su.filter(i => i >= 0).map(i => String(r[i] == null ? '' : r[i]).trim().toUpperCase()).filter(v => v && v !== '0');
+    if(s.length) x.su = s;
+    out[String(r[k]).trim()] = x;
+  });
+  return out;
+}
+/** SPEC-020: jornada de 12 horas si el turno 1 pasa de las 14:40 o el turno 2 empieza después de las 17:30. */
+function jornadaDe(d){
+  const ts = Object.values(d.tramos || {}).filter(t => t.inicio && t.fin);
+  if(!ts.length || ![1, 2].includes(+d.turno)) return 8;
+  const hm = Calculo.hm;
+  if(+d.turno === 1) return ts.some(t => { const a = hm(t.inicio), b = hm(t.fin); return a != null && b != null && b > a && b > 14 * 60 + 40 && b <= 18 * 60 + 40; }) ? 12 : 8;
+  const ini = Math.min(...ts.map(t => { const a = hm(t.inicio); return a == null ? 1e9 : a < 6 * 60 ? a + 1440 : a; }));
+  return ini >= 17 * 60 + 30 && ini < 1e9 ? 12 : 8;
+}
 /** Convierte las hojas en reportes con tramos. Puro: no toca la base. */
 function analizarLibro(wb, archivo){
-  const res = {archivo, hojas: {}, errores: [], sinConcepto: [], reportes: {}, meses: {}};
+  const res = {archivo, hojas: {}, errores: [], avisos: [], sinConcepto: [], reportes: {}, meses: {}};
+  let etqLibro = null;
   Object.keys(HOJAS_IMPORTAR).forEach(hoja => {
     const ws = wb.Sheets[hoja]; if(!ws) return;
+    const acond = HOJAS_ACOND.has(hoja);
+    if(acond && !CAT.acondicionado){ res.errores.push(`${hoja}: primero carga el catálogo de acondicionado (Catálogos → Áreas).`); return; }
+    if(acond && !etqLibro) etqLibro = etiquetasDelLibro(wb);
     const filas = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
     const ih = filas.findIndex(r => r && r.some(x => normal(x) === 'fecha') && r.some(x => normal(x) === 'maquina'));
     if(ih < 0){ res.errores.push(`${hoja}: no encontré el renglón de encabezados.`); return; }
     const hdr = filas[ih].map(x => x == null ? '' : String(x));
     const M = mapaColumnas(hdr, hoja);
-    M.sinConcepto.forEach(([i, h, tipo]) => res.sinConcepto.push(`${hoja}: «${h}» (${tipo})`));
+    const usoSin = {};
     let n = 0, vistos = {};
     for(let i = ih + 1; i < filas.length; i++){
       const r = filas[i]; if(!r) continue;
       const g = c => c >= 0 ? r[c] : null;
       const maqExcel = g(M.base.maquina) != null ? String(g(M.base.maquina)).trim().toUpperCase() : '';
-      const maq = (CAT.alias || {})[maqExcel] || maqExcel;          // SPEC-016: LAM → LAM1, DEP → DEP1
+      const maqLimpia = acond ? maqExcel.replace(/\s+/g, '') : maqExcel;          // «PEG 1» → PEG1
+      const maq = (CAT.alias || {})[maqLimpia] || maqLimpia;          // SPEC-016: LAM → LAM1, DEP → DEP1
       const rawF = g(M.base.fecha);
       const cant = g(M.base.cantidad);
       if(!maq && (rawF == null || rawF === '') && (cant == null || cant === '')) continue;   // renglón vacío
@@ -4814,13 +4865,31 @@ function analizarLibro(wb, archivo){
       const com = g(M.base.comentarios);
       if(com != null && String(com).trim().toUpperCase() === 'X') t.prueba = true;
       else if(com != null && String(com).trim()) t.comentarios = String(com).trim();
-      M.conceptos.forEach(([ci, cid, tipo]) => { const v = r[ci]; if(typeof v === 'number' && v) (tipo === 'paro' ? t.paros : t.merma)[cid] = tipo === 'paro' ? {min: v} : {cant: v}; });
+      // Dos columnas del mismo concepto (p. ej. «Falta de MP» y «Falta de Core» en pegado) se suman
+      M.conceptos.forEach(([ci, cid, tipo]) => {
+        const v = r[ci];
+        if(typeof v === 'number'){ if(!v) return;
+          const dest = tipo === 'paro' ? t.paros : t.merma, k = tipo === 'paro' ? 'min' : 'cant';
+          dest[cid] = {[k]: (Number((dest[cid] || {})[k]) || 0) + v}; }
+        else if(v != null && String(v).trim()) res.avisos.push(`${fila}: «${esc(String(v).trim())}» en «${esc(hdr[ci].trim())}» no es un número; ese valor no se importa.`);
+      });
       M.sinConcepto.forEach(([ci, h, tipo]) => { const v = r[ci]; if(typeof v === 'number' && v){
+        usoSin[ci] = (usoSin[ci] || 0) + 1;
         const cid = tipo === 'paro' ? 'p_otro' : 'm_otro'; const dest = tipo === 'paro' ? t.paros : t.merma;
         dest[cid] = {[tipo === 'paro' ? 'min' : 'cant']: (Number((dest[cid] || {})[tipo === 'paro' ? 'min' : 'cant']) || 0) + v, det: {descripcion: `Columna «${h}» del Excel`}}; } });
       const ex = {}; Object.entries(M.extra).forEach(([k, ci]) => { if(typeof r[ci] === 'number') ex[k] = r[ci]; });
       if(M.base.recibidos >= 0 && typeof r[M.base.recibidos] === 'number') ex.recibidos = r[M.base.recibidos];
       if(Object.keys(ex).length) t.extra = ex;
+      if(acond){
+        // SPEC-020: desarrollo (corte), eje y sustratos para pasar piezas y kg a metros
+        const e = etqLibro[t.etiqueta] || {};
+        if(M.base.metrosCorte >= 0 && typeof r[M.base.metrosCorte] === 'number' && t.cantidad > 0) t.desarrollo = Math.round(r[M.base.metrosCorte] / t.cantidad * 1e6) / 1e4;
+        else if(e.d && (CAT.areas[m.area] || {}).aMetros) t.desarrollo = e.d;
+        if(e.e) t.eje = e.e;
+        if(e.su) t.sustratos = e.su;
+        if(!t.tipoEtiqueta && e.t) t.tipoEtiqueta = e.t;
+        if(t.minutos > 720) res.avisos.push(`${fila}: ${n0(t.minutos)} minutos (de ${t.inicio} a ${t.fin}); se importa como está.`);
+      }
       const xv = c => typeof g(c) === 'number' ? Math.round(g(c) * 1e6) / 1e6 : null;
       t.excel = {vel: xv(M.base.xVel), disp: xv(M.base.xDisp), prod: xv(M.base.xProd), merma: xv(M.base.xMerma), cumpl: xv(M.base.xCumpl)};
       const llave = [fecha, maq, turno, t.op, t.inicio, t.operadorNomina].join('|');
@@ -4829,14 +4898,17 @@ function analizarLibro(wb, archivo){
       t.fila = i + 1;
       t.archivo = archivo;
       const id = idReporte(fecha, maq, turno);
-      const rep = res.reportes[id] = res.reportes[id] || {area: m.area, maquina: maq, fecha, turno, supervisorNomina: null,
-        supervisorNombre: g(M.base.supervisor) ? String(g(M.base.supervisor)).trim() : null, estado:'cerrado', origen:'excel', archivo, tramos: {}};
+      const rep = res.reportes[id] = res.reportes[id] || Object.assign({area: m.area, maquina: maq, fecha, turno, supervisorNomina: null,
+        supervisorNombre: g(M.base.supervisor) ? String(g(M.base.supervisor)).trim() : null, estado:'cerrado', origen:'excel', archivo, tramos: {}},
+        acond ? {mermaUnidad: unidadMermaEn(m.area, fecha)} : {});
       rep.tramos['x' + hashTexto(t.llave)] = t;
       res.meses[mesDe(fecha)] = (res.meses[mesDe(fecha)] || 0) + 1;
       n++;
     }
+    M.sinConcepto.filter(([ci]) => usoSin[ci]).forEach(([ci, h, tipo]) => res.sinConcepto.push(`${hoja}: «${h}» (${tipo}, ${n0(usoSin[ci])} renglones)`));
     res.hojas[hoja] = n;
   });
+  Object.values(res.reportes).forEach(r => { if(esAcond(r.area)) r.jornada = jornadaDe(r); });
   return res;
 }
 function hashTexto(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
@@ -4846,6 +4918,7 @@ function pintarAnalisis(){
     <b>${esc(I.archivo)}</b>: ${Object.entries(I.hojas).map(([h, n]) => `${esc(h)} ${n0(n)}`).join(' · ')} renglones,
     ${n0(Object.keys(I.reportes).length)} turnos, de ${meses.length ? nombreMes(meses[0]) + ' a ' + nombreMes(meses[meses.length - 1]) : '—'}.</div>
     ${I.sinConcepto.length ? `<div class="aviso aviso-amber">Columnas sin concepto en el catálogo (se importan como «Otro» con el nombre de la columna): ${I.sinConcepto.map(esc).join(', ')}</div>` : ''}
+    ${(I.avisos || []).length ? `<div class="aviso aviso-amber"><b>${n0(I.avisos.length)} avisos</b> (se importan, revísalos en el Excel):<div style="max-height:180px;overflow:auto;margin-top:6px">${I.avisos.slice(0, 300).map(e => `<div>${e}</div>`).join('')}</div></div>` : ''}
     ${I.errores.length ? `<div class="aviso aviso-red"><b>${I.errores.length} renglones no se importan</b> hasta corregirlos en el Excel:<div style="max-height:180px;overflow:auto;margin-top:6px">${I.errores.slice(0, 300).map(e => `<div>${e}</div>`).join('')}</div></div>` : ''}
     <div class="tabla-wrap"><table class="t"><tr><th>Mes</th><th class="num">Renglones</th></tr>${meses.map(m => `<tr><td>${nombreMes(m)}</td><td class="num">${n0(I.meses[m])}</td></tr>`).join('')}</table></div>
     <div class="progreso hide" id="im-prog"><i></i></div><div class="mini" id="im-estado"></div>
@@ -4860,13 +4933,14 @@ async function ejecutarImportacion(){
   const meses = Object.keys(porMes).sort();
   // Acumulados de OP como el SUMIFS del Excel: toda la OP en la máquina, en el orden del archivo.
   const opTot = {}, arrPrev = {};
-  Object.values(I.reportes).forEach(r => Object.values(r.tramos).forEach(t => { const k = claveOP(t.op, r.maquina);
+  // Acondicionado (SPEC-020): en metros y solo la merma propia
+  Object.values(I.reportes).forEach(r => Object.values(r.tramos).forEach(t0 => { const t = aCalculo(t0, r), k = claveOP(t.op, r.maquina);
     opTot[k] = opTot[k] || {cantidad:0, merma:0}; opTot[k].cantidad += Number(t.cantidad) || 0; opTot[k].merma += Calculo.sumaMerma(t); }));
   const ordenFila = [];
   Object.entries(I.reportes).forEach(([id, r]) => Object.entries(r.tramos).forEach(([tid, t]) => ordenFila.push([id, tid, t.fila, r])));
   ordenFila.sort((a, b) => a[2] - b[2]);
   const arrPrevDe = {};
-  ordenFila.forEach(([id, tid, , r]) => { const t = r.tramos[tid], k = claveOP(t.op, r.maquina);
+  ordenFila.forEach(([id, tid, , r]) => { const t = aCalculo(r.tramos[tid], r), k = claveOP(t.op, r.maquina);
     arrPrevDe[id + '_' + tid] = arrPrev[k] || 0; arrPrev[k] = (arrPrev[k] || 0) + Calculo.mermaArranque(t, CAT.conceptos, r.area); });
   let importados = 0, saltados = 0, deApp = 0, distintos = 0;
   try{
@@ -4886,18 +4960,20 @@ async function ejecutarImportacion(){
         if(!nuevos) return;
         importados += nuevos;
         d.importado = Date.now(); d.importadoPor = sesion.nomina; d.actualizado = Date.now();
-        const obj = Calculo.objetivosEn(CAT.maquinas[d.maquina], d.fecha);
+        if(esAcond(d.area)){ d.jornada = jornadaDe(d); if(!d.mermaUnidad) d.mermaUnidad = unidadMermaEn(d.area, d.fecha); }
+        const obj = Calculo.objetivosEn(CAT.maquinas[d.maquina], d.fecha), sinMerma = mermaEnKg(d);
         const lista = tramosOrdenados(d), calcs = {};
-        lista.forEach(([tid, t]) => {
-          const k = claveOP(t.op, d.maquina);
+        lista.forEach(([tid, t0]) => {
+          const t = aCalculo(t0, d), k = claveOP(t.op, d.maquina);
           const ctx = {cantidad: (opTot[k] || {}).cantidad, merma: (opTot[k] || {}).merma, arrPrevio: arrPrevDe[id + '_' + tid] || 0};
           const c = Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
-            {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: t.op ? ctx : null});
+            {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: t.op ? ctx : null, sinMerma});
           calcs[tid] = c;
-          t.ind = JSON.parse(JSON.stringify({vel:c.vel, disp:c.disp, prod:c.prod, mermaPct:c.mermaPct, cumplimiento:c.cumplimiento, cambio:c.cambio, arrDesc:c.arrDesc,
+          t0.ind = JSON.parse(JSON.stringify({vel:c.vel, disp:c.disp, prod:c.prod, mermaPct:c.mermaPct, cumplimiento:c.cumplimiento, cambio:c.cambio, arrDesc:c.arrDesc,
             objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma, noImp: c.X || null}));
-          // Contra el Excel se compara con sus fórmulas (sin las reglas de la empresa)
-          if(t.excel && t.excel.prod != null){
+          // Contra el Excel se compara con sus fórmulas (sin las reglas de la empresa). El de acondicionado
+          // perdió columnas en 2026 y no tiene con qué compararse (SPEC-020).
+          if(t.excel && t.excel.prod != null && !esAcond(d.area)){
             const cx = Calculo.reglas() ? Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
               {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: t.op ? ctx : null, reglas: null}) : c;
             if(cx.prod != null && Math.abs(t.excel.prod - cx.prod) > 0.001) distintos++;
@@ -4905,8 +4981,9 @@ async function ejecutarImportacion(){
           up[`ops/${k}/t/${id}_${tid}`] = {cant: Number(t.cantidad) || 0, merma: Calculo.sumaMerma(t), arrTon: Calculo.mermaArranque(t, CAT.conceptos, d.area),
             ts: tsTramo(d, t), fecha: d.fecha};
         });
-        const tr = Calculo.turno(lista.map(([tid]) => calcs[tid]), lista.map(([, t]) => t));
-        const ind = (CAT.areas[d.area] || {}).indicadores || {};
+        const tr = Calculo.turno(lista.map(([tid]) => calcs[tid]), lista.map(([, t]) => aCalculo(t, d)));
+        let ind = (CAT.areas[d.area] || {}).indicadores || {};
+        if(sinMerma) ind = Object.assign({}, ind, {merma: false});
         const calc = {turno: tr, fuera: Calculo.incumplidos(tr, ind), porTramo: calcs, obj, ind};
         d.ind = JSON.parse(JSON.stringify(tr)); d.obj = obj ? JSON.parse(JSON.stringify(obj)) : null;
         up[`reportes/${mes}/${id}`] = JSON.parse(JSON.stringify(d));
@@ -4965,12 +5042,12 @@ function catIndicadores(){
  * conserva (depende de toda la OP, incluso de otros turnos).
  */
 function recalculoDe(d){
-  const obj = Calculo.objetivosEn(CAT.maquinas[d.maquina], d.fecha);
-  const lista = tramosOrdenados(d), calcs = {}, indTramo = {};
+  const obj = Calculo.objetivosEn(CAT.maquinas[d.maquina], d.fecha), sinMerma = mermaEnKg(d);   // SPEC-020
+  const lista = tramosOrdenados(d).map(([tid, t]) => [tid, aCalculo(t, d)]), calcs = {}, indTramo = {};
   lista.forEach(([tid, t]) => {
     const c = Calculo.tramo(Object.assign({}, t, {minutos: t.minutos != null ? t.minutos : Calculo.minutos(t.inicio, t.fin)}),
-      {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: null});
-    if(t.ind){
+      {con: CAT.conceptos, area: d.area, obj, turno: d.turno, op: null, sinMerma});
+    if(t.ind && !sinMerma){
       if(t.ind.arrDesc != null) c.arrDesc = t.ind.arrDesc;
       if(t.ind.mermaPct !== undefined) c.mermaPct = t.ind.mermaPct;
       c.cumplimiento = Calculo.cumplimiento(c);
@@ -4980,7 +5057,8 @@ function recalculoDe(d){
       cambio: c.cambio, arrDesc: c.arrDesc, objVel: c.objVel, objDisp: c.objDisp, objProd: c.objProd, objMerma: c.objMerma, noImp: c.X || null}));
   });
   const tr = Calculo.turno(lista.map(([tid]) => calcs[tid]), lista.map(([, t]) => t));
-  const ind = (CAT.areas[d.area] || {}).indicadores || {};
+  let ind = (CAT.areas[d.area] || {}).indicadores || {};
+  if(sinMerma) ind = Object.assign({}, ind, {merma: false});
   const calc = {turno: tr, fuera: Calculo.incumplidos(tr, ind), porTramo: calcs, obj, ind};
   return {calc, indTramo, ind: JSON.parse(JSON.stringify(Object.assign({}, tr, {porTramo: undefined})))};
 }
