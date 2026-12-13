@@ -7,6 +7,31 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.10.0] — 2026-12-13
+
+### Agregado
+
+- **Acondicionado** (SPEC-020, fase 1): captura de Refilado, Pegado, Revisado
+  y Corte con su Excel 2026 como base.
+  - Catálogos → Áreas → «Cargar catálogo de acondicionado»: áreas, 17
+    conceptos nuevos, 28 existentes abiertos a estas áreas, orden de botones
+    por área, objetivos de REF1 a COR3 y materiales, sin pisar lo editado.
+    Las áreas quedan apagadas hasta activarlas.
+  - Corte captura piezas y la app las pasa a metros con el desarrollo de la
+    etiqueta; si la galería no lo trae, se escribe.
+  - Merma como en impresión (conceptos ÷ metros procesados). Pegado, revisado
+    y corte la pesan en kg: se guarda, se estima en metros con el sustrato y
+    el eje de la etiqueta, y no se evalúa; el cumplimiento sale de velocidad,
+    disponibilidad y productividad. Unidad por área con fecha para pasar a
+    metros.
+  - La merma que generó otro proceso se captura en su propio grupo y no cuenta
+    en el área que la encontró.
+  - Jornada de 8 o 12 horas en cada reporte, propuesta con el día anterior;
+    el sábado después de un viernes de 12 horas solo espera el turno 1.
+- Catálogos → Áreas → Materiales: densidad y calibre para la estimación.
+
+---
+
 ## [1.9.0] — 2026-12-11
 
 ### Agregado

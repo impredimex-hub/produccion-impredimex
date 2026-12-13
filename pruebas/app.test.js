@@ -270,7 +270,8 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(await p.$eval('#nav button.on', e => e.textContent) === 'Catálogos', 'el admin entra directo a Catálogos');
     await p.click('text=Cargar catálogos iniciales'); await espera(p, 200); await p.click('#cf-si'); await espera(p, 700);
     let a = await arbol(p);
-    ok(Object.keys(a.prod.catalogos.conceptos).length === 46 && Object.keys(a.prod.catalogos.maquinas).join() === 'FL1,FL2,FL3,FL4,RT5,RT6,RT7,LAM1', 'semilla cargada: objetivos por clave de Mantenimiento');
+    ok(Object.keys(a.prod.catalogos.conceptos).length === 63 && Object.keys(a.prod.catalogos.maquinas).join() === 'FL1,FL2,FL3,FL4,RT5,RT6,RT7,LAM1,REF1,REF2,REF3,PEG1,PEG2,PEG3,REV1,REV2,REV3,REV4,REV6,REV8,COR1,COR2,COR3'
+       && a.prod.catalogos.acondicionado && a.prod.catalogos.materiales.PETG, 'semilla cargada: objetivos por clave de Mantenimiento (con acondicionado, SPEC-020)');
     ok(a.prod.catalogos.areas.REFILADO.activa === false && a.prod.catalogos.areas.DIGITAL.activa === false, 'Refilado y Digital nacen inactivas');
     ok(a.prod.catalogos.familias.flexografia === 'FLEXO' && a.prod.catalogos.familias.digital === 'DIGITAL' && a.prod.catalogos.alias.LAM === 'LAM1', 'familias y claves del Excel en la semilla');
     ok(!a.prod.catalogos.maquinas.FL1.area && !a.prod.catalogos.maquinas.FL1.nombre, 'Producción no guarda nombre ni área de las máquinas');

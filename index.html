@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
 </script>
 
 <style>
@@ -260,6 +260,9 @@ textarea{min-height:64px;resize:vertical}
 .ri-firma p{margin:2px 0 30px;color:#333}
 .ri-firmas{display:grid;grid-template-columns:2fr 1fr;gap:40px}
 .ri-linea{border-bottom:1px solid #191919;height:34px;margin-bottom:4px}
+.sub-merma{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text2);margin:10px 0 4px}
+.acond-resumen{font-size:12.5px;color:var(--text2);margin-top:8px;line-height:1.5}
+.acond-resumen:empty{display:none}
 .tb-sub{font-size:12px;font-weight:600;color:var(--text2);margin:2px 0 6px}
 .tb-terminos{font-size:12.5px;line-height:1.6;background:var(--navy-light);color:var(--navy-dark);border-radius:9px;padding:9px 12px;margin:8px 0 12px}
 .tb-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
@@ -807,6 +810,9 @@ const Calculo = (function(){
     else if(mermaOP === metrosOP && !t.prueba) r.mermaPct = 1;
     else r.mermaPct = metrosOP ? (mermaTot - arrDesc) / metrosOP : null;
 
+    // SPEC-020: merma que se pesa en kg (acondicionado). No se evalúa: sin % ni
+    // objetivo, y el cumplimiento sale de las otras tres razones.
+    if(ctx.sinMerma){ r.sinMerma = true; r.mermaPct = null; r.objMerma = null; }
     r.cumplimiento = cumplimiento(r, reglas);
     return r;
   }
@@ -819,8 +825,9 @@ const Calculo = (function(){
     if(!r.objVel || !r.objDisp || !r.objProd || r.vel == null || r.disp == null) return null;
     const d = Math.min(1, r.disp / r.objDisp);
     const p = reglas && reglas.cumplimientoContraObjetivo ? Math.min(1, r.prod / OBJ_PROD) : r.prod;
-    const m = (!r.mermaPct || (r.objMerma / r.mermaPct) > 1) ? 1 : r.objMerma / r.mermaPct;
     const v = r.vel / r.objVel;
+    if(r.sinMerma) return (d + p + v) / 3;          // SPEC-020: merma en kg, sin evaluar
+    const m = (!r.mermaPct || (r.objMerma / r.mermaPct) > 1) ? 1 : r.objMerma / r.mermaPct;
     return (d + p + m + v) / 4;
   }
 
@@ -834,7 +841,7 @@ const Calculo = (function(){
   function turno(calcs, tramos, reglas){
     if(reglas === undefined) reglas = REGLAS;
     let L = 0, M = 0, P = 0, X = 0, mer = 0, arr = 0, objProd = 0, objMermaPond = 0, cambios = [];
-    let objVel = null, objDisp = null, objCambio = null, n = 0, prueba = null;
+    let objVel = null, objDisp = null, objCambio = null, n = 0, prueba = null, sinMerma = 0;
     calcs.forEach((c, i) => {
       if(tramos[i] && tramos[i].prueba){
         prueba = prueba || {tramos: 0, L: 0, M: 0, P: 0, merma: 0};
@@ -849,6 +856,7 @@ const Calculo = (function(){
       if(c.objDisp) objDisp = c.objDisp;
       if(c.objCambio) objCambio = c.objCambio;
       if(c.cambio != null) cambios.push(c.cambio);
+      if(c.sinMerma) sinMerma++;
     });
     const r = { tramos: n, L, M, P, X, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios, prueba };
     r.vel  = M - P > 0 ? L / (M - P) : (n ? null : null);
@@ -857,6 +865,7 @@ const Calculo = (function(){
     r.prod = objProd ? L / objProd : null;
     r.mermaPct = !n ? null : L > 0 ? Math.max(0, (mer - arr) / L) : (mer > 0 ? 1 : 0);   // sin tramos que cuenten, no hay merma que evaluar
     r.objMerma = L > 0 && objMermaPond ? objMermaPond / L : null;
+    if(n && sinMerma === n){ r.sinMerma = true; r.mermaPct = null; r.objMerma = null; }
     r.cumplimiento = cumplimiento(r, reglas);
     return r;
   }
@@ -928,13 +937,16 @@ const Calculo = (function(){
    * medianoche: de 21:30 a 06:00 del día siguiente.
    */
   const HORARIO = {1: {ini: 360, fin: 840, txt: '06:00 a 14:00'}, 2: {ini: 840, fin: 1290, txt: '14:00 a 21:30'}, 3: {ini: 1290, fin: 1800, txt: '21:30 a 06:00'}};
+  // SPEC-020: jornada de 12 horas de acondicionado (lunes a viernes)
+  const HORARIO12 = {1: {ini: 360, fin: 1080, txt: '06:00 a 18:00'}, 2: {ini: 1080, fin: 1800, txt: '18:00 a 06:00'}};
+  const horarioDe = (turno, jornada) => (+jornada === 12 ? HORARIO12 : HORARIO)[+turno];
   /**
    * Si la hora de inicio o de fin de un tramo cae fuera de su turno, dice qué
    * está mal; si cabe, null. Se mide desde el inicio del turno, así el turno 3
    * acepta de 21:30 a 06:00.
    */
-  function fueraDeTurno(turno, inicio, fin){
-    const h = HORARIO[+turno], a = hm(inicio), b = hm(fin);
+  function fueraDeTurno(turno, inicio, fin, jornada){
+    const h = horarioDe(turno, jornada), a = hm(inicio), b = hm(fin);
     if(!h || a == null || b == null) return null;
     const dur = h.fin - h.ini, rel = x => ((x - h.ini) % 1440 + 1440) % 1440;
     const ra = rel(a), rb = rel(b);
@@ -1004,7 +1016,7 @@ const Calculo = (function(){
   return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida, OBJ_PROD, fueraVigente,
            usarReglas, reglas: () => REGLAS, noImputable, comoLista,
            arranqueDescontado, tiempoCambio, mermaArranque, sumaParos, sumaMerma,
-           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO };
+           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO, HORARIO12, horarioDe };
 })();
 if(typeof module !== 'undefined') module.exports = Calculo;
 </script>
@@ -1039,6 +1051,7 @@ const Tablero = (() => {
       D: Math.max(0, M - X),          // tiempo disponible (sin lo que no se le cuenta a la máquina)
       objVel: i.objVel || null, objDisp: i.objDisp != null ? i.objDisp : null, objProd,
       mermaNeta, objMerma: i.objMerma != null ? i.objMerma : null, cambios, objCambio: i.objCambio || null,
+      sinMerma: r.mermaUnidad === 'kg',          // SPEC-020: merma en kg, no se evalúa
       X,
       fuera: Calculo.fueraVigente(r), debajo: Calculo.fueraVigente(r).length > 0, causa: r.causa || null, paros: r.paros || {} };
   }
@@ -1076,7 +1089,9 @@ const Tablero = (() => {
     b = ts.filter(t => t.objProd);
     const esperado = suma(b, t => t.objProd);
     out.ind.prod = {v: esperado ? suma(b, t => t.L) / esperado : null, obj: esperado ? Calculo.OBJ_PROD : null, esperado};
-    [b, tiene] = conSin(t => t.L > 0, t => t.objMerma != null);
+    const conMerma = ts.filter(t => !t.sinMerma);
+    b = conMerma.filter(t => t.L > 0 && t.objMerma != null); tiene = b.length > 0;
+    if(!tiene) b = conMerma.filter(t => t.L > 0);
     den = suma(b, t => t.L);
     out.ind.merma = {v: den ? suma(b, t => t.mermaNeta) / den : null, obj: tiene ? suma(b, t => t.objMerma * t.L) / den : null};
     const cs = []; ts.forEach(t => t.cambios.forEach(c => cs.push([c, t.objCambio])));
@@ -1084,7 +1099,8 @@ const Tablero = (() => {
     out.ind.cambio = {v: bc.length ? suma(bc, x => x[0]) / bc.length : null, obj: cc.length ? suma(cc, x => x[1]) / cc.length : null,
       n: bc.length, dentro: cc.length ? cc.filter(x => x[0] <= x[1]).length / cc.length : null};
     const r = {vel: out.ind.vel.v, objVel: out.ind.vel.obj, disp: out.ind.disp.v, objDisp: out.ind.disp.obj,
-      prod: out.ind.prod.v, objProd: esperado || null, mermaPct: out.ind.merma.v, objMerma: out.ind.merma.obj};
+      prod: out.ind.prod.v, objProd: esperado || null, mermaPct: out.ind.merma.v, objMerma: out.ind.merma.obj,
+      sinMerma: ts.length > 0 && !conMerma.length};
     out.ind.cumpl = {v: Calculo.cumplimiento(r), obj: 1};
     return out;
   }
@@ -1152,6 +1168,7 @@ const SEMILLA = (function(){
     {id:'dev1',  nombre:'Metros de devolución sustrato 1'}, {id:'surt2', nombre:'Metros surtidos sustrato 2'},
     {id:'adic2', nombre:'Metros adicionales sustrato 2'}, {id:'dev2',  nombre:'Metros de devolución sustrato 2'}];
   const TODOS_IND = {velocidad:true, disponibilidad:true, productividad:true, merma:true, cambio:true};
+  const IND_ACOND = {velocidad:true, disponibilidad:true, productividad:true, merma:true};
 
   const areas = {
     FLEXO:    {nombre:'Flexografía',  grupo:'IMPRESIÓN',    unidad:'metros', campoProduccion:'Metros impresos',  camposExtra:SUSTRATOS, indicadores:TODOS_IND, activa:true,  orden:1, hoja:IMP},
@@ -1159,10 +1176,19 @@ const SEMILLA = (function(){
     LAMINADO: {nombre:'Laminado',     grupo:'CONVERSIÓN',   unidad:'metros', campoProduccion:'Metros laminados', camposExtra:SUSTRATOS, indicadores:TODOS_IND, activa:true,  orden:3, hoja:LAM},
     DEPURADO: {nombre:'Depurado',     grupo:'CONVERSIÓN',   unidad:'metros', campoProduccion:'Metros depurados',
                camposExtra:[{id:'recibidos', nombre:'Metros impresos', ayuda:'Metros que llegaron a depurar'}], indicadores:{}, activa:true, orden:4, hoja:DEP},
-    REFILADO: {nombre:'Refilado',     grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:5, hoja:'REPORTE REFILADO'},
-    PEGADO:   {nombre:'Pegado',       grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:6, hoja:'REPORTE PEGADO'},
-    REVISADO: {nombre:'Revisado',     grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:7, hoja:'REPORTE REVISADO'},
-    CORTE:    {nombre:'Corte',        grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:8, hoja:'REPORTE CORTE'},
+    // Acondicionado (SPEC-020): sin tiempo de cambio, como su Excel. Merma =
+    // conceptos de merma ÷ metros procesados, como impresión (decisión del 13 de
+    // diciembre de 2026). Pegado, revisado y corte la pesan en kg por ahora: se
+    // captura y se estima en metros, pero no se evalúa hasta que pase a metros.
+    // Se crean apagadas: el administrador las activa en Catálogos → Áreas.
+    REFILADO: {nombre:'Refilado',     grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Metros refilados', camposExtra:[], mermaUnidad:'metros',
+               indicadores:IND_ACOND, activa:false, orden:5, hoja:'REPORTE REFILADO'},
+    PEGADO:   {nombre:'Pegado',       grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Metros pegados', camposExtra:[], mermaUnidad:'kg',
+               indicadores:IND_ACOND, activa:false, orden:6, hoja:'REPORTE PEGADO'},
+    REVISADO: {nombre:'Revisado',     grupo:'ACONDICIONADO', unidad:'metros', campoProduccion:'Metros revisados', camposExtra:[], mermaUnidad:'kg',
+               indicadores:IND_ACOND, activa:false, orden:7, hoja:'REPORTE REVISADO'},
+    CORTE:    {nombre:'Corte',        grupo:'ACONDICIONADO', unidad:'piezas', campoProduccion:'Piezas cortadas', aMetros:'desarrollo', camposExtra:[], mermaUnidad:'kg',
+               indicadores:IND_ACOND, activa:false, orden:8, hoja:'REPORTE CORTE'},
     DIGITAL:  {nombre:'Digital',      grupo:'DIGITAL',       unidad:'metros', campoProduccion:'Cantidad', camposExtra:[], indicadores:{}, activa:false, orden:9, hoja:'REPORTE DIGITAL'}
   };
 
@@ -1170,6 +1196,7 @@ const SEMILLA = (function(){
   // máquina en Catálogos → Turnos esperados (SPEC-010).
   const ESQ_3x8 = {0:[], 1:[1,2,3], 2:[1,2,3], 3:[1,2,3], 4:[1,2,3], 5:[1,2,3], 6:[1,2]};
   const SIN_ESQ = {0:[], 1:[], 2:[], 3:[], 4:[], 5:[], 6:[]};
+  const ESQ_LS = {0:[], 1:[1,2], 2:[1,2], 3:[1,2], 4:[1,2], 5:[1,2], 6:[1,2]};   // acondicionado: lunes a sábado, 2 turnos
   // La disponibilidad objetivo del Excel es metros por turno entre lo que la
   // máquina haría a su velocidad mínima en los minutos de cada turno
   // (480, 450, 510).
@@ -1188,7 +1215,24 @@ const SEMILLA = (function(){
     RT5:  {esquema:SIN_ESQ, objetivos:obj(100, 525, 120, .052, .048, .052, 30000)},
     RT6:  {esquema:ESQ_3x8, objetivos:obj(125, 525, 120, .052, .048, .052, 35000)},
     RT7:  {esquema:ESQ_3x8, objetivos:obj(110, 525, 120, .052, .048, .052, 30000)},
-    LAM1: {esquema:SIN_ESQ, objetivos:obj(280,   0, null, .048, .048, .048, 67200)}
+    LAM1: {esquema:SIN_ESQ, objetivos:obj(280,   0, null, .048, .048, .048, 67200)},
+    // Acondicionado (SPEC-020): tabla de objetivos de su Excel 2026 (metros por turno y
+    // velocidad meta; merma objetivo del área: refilado 0.8%, pegado 1.4%, revisado y corte 1%)
+    REF1: {esquema:ESQ_LS, objetivos:obj(210, 0, null, .008, .008, .008, 55000)},
+    REF2: {esquema:ESQ_LS, objetivos:obj(210, 0, null, .008, .008, .008, 55000)},
+    REF3: {esquema:ESQ_LS, objetivos:obj(210, 0, null, .008, .008, .008, 55000)},
+    PEG1: {esquema:ESQ_LS, objetivos:obj(350, 0, null, .014, .014, .014, 125000)},
+    PEG2: {esquema:ESQ_LS, objetivos:obj(350, 0, null, .014, .014, .014, 125000)},
+    PEG3: {esquema:ESQ_LS, objetivos:obj(350, 0, null, .014, .014, .014, 30000)},
+    REV1: {esquema:ESQ_LS, objetivos:obj(150, 0, null, .01, .01, .01, 45000)},
+    REV2: {esquema:ESQ_LS, objetivos:obj(150, 0, null, .01, .01, .01, 45000)},
+    REV3: {esquema:ESQ_LS, objetivos:obj(150, 0, null, .01, .01, .01, 45000)},
+    REV4: {esquema:ESQ_LS, objetivos:obj(150, 0, null, .01, .01, .01, 45000)},
+    REV6: {esquema:ESQ_LS, objetivos:obj(150, 0, null, .01, .01, .01, 45000)},
+    REV8: {esquema:ESQ_LS, objetivos:obj(150, 0, null, .01, .01, .01, 45000)},
+    COR1: {esquema:ESQ_LS, objetivos:obj( 22, 0, null, .01, .01, .01, 7000)},
+    COR2: {esquema:ESQ_LS, objetivos:obj( 22, 0, null, .01, .01, .01, 7000)},
+    COR3: {esquema:ESQ_LS, objetivos:obj( 22, 0, null, .01, .01, .01, 7000)}
   };
 
   // Familia del catálogo de Mantenimiento → área de Producción. La clave es
@@ -1307,12 +1351,95 @@ const SEMILLA = (function(){
    'm_cambio_rasquetas','m_empalmes_proveedor','m_otro'
   ].forEach((id, i) => { conceptos[id].orden = i + 1; });
 
+  // ── Acondicionado (SPEC-020) ──
+  // Cada concepto dice en qué columna de cada pestaña del Excel estaba. La
+  // merma que se detecta aquí pero la generó otro proceso lleva `origen` por
+  // área: no cuenta en la merma del área y se le carga al proceso que la generó.
+  const HOJA_A = {REFILADO:'REPORTE REFILADO', PEGADO:'REPORTE PEGADO', REVISADO:'REPORTE REVISADO', CORTE:'REPORTE CORTE'};
+  function acond(id, cols, extra){
+    const k = conceptos[id];
+    k.areas = Object.assign({}, k.areas); k.excel = Object.assign({}, k.excel);   // TODAS e IMPRESION son compartidos
+    Object.entries(cols).forEach(([a, col]) => { k.areas[a] = true; if(col) k.excel[HOJA_A[a]] = col; });
+    if(extra) Object.keys(extra).forEach(x => { k[x] = Object.assign({}, k[x] || {}, extra[x]); });
+  }
+  function nuevo(id, nombre, tipo, categoria, cols, extra){
+    c(id, nombre, tipo, {}, categoria, {}, Object.assign({pide:[]}, extra && extra.pide ? {pide: extra.pide} : {}));
+    acond(id, cols, extra && extra.origen ? {origen: extra.origen} : null);
+  }
+  // Paros (minutos)
+  acond('p_cambio_trabajo',      {REFILADO:'Cambio de trabajo / Preparación y despeje de maquina', PEGADO:'Cambio de trabajo, preparación y despeje de maquina', REVISADO:'Cambio de trabajo', CORTE:'Cambio de trabajo'});
+  acond('p_cambio_bobina',       {REFILADO:'Cambio de bobina / Core', REVISADO:'Cambio de rollo', CORTE:'Cambio de bobina'});
+  acond('p_falta_documentacion', {REFILADO:'Falta de documentación', PEGADO:'Falta de documentación', REVISADO:'Falta de documentación', CORTE:'Falta de documentación'});
+  acond('p_falta_mp',            {REFILADO:'Falta de MP / Core', PEGADO:'Falta de MP', REVISADO:'Falta MP / Core', CORTE:'Falta de MP / Core'});
+  acond('p_autorizacion_calidad',{REFILADO:'Autorización Calidad', PEGADO:'Autorización Calidad', REVISADO:'Autorización Calidad', CORTE:'Autorización Calidad'});
+  acond('p_falla_mecanica',      {REFILADO:'Falla mecánica', PEGADO:'Falla mecanica', REVISADO:'Falla mecánica', CORTE:'Falla mecánica'});
+  acond('p_junta',               {REFILADO:'Junta/ Capacitación', PEGADO:'Junta/Capacitacion', REVISADO:'Junta/ Capacitación', CORTE:'Junta/ Capacitación'});
+  acond('p_reajustes',           {REFILADO:'Reajuste', PEGADO:'Reajuste', REVISADO:'Reajuste', CORTE:'Reajuste'});
+  acond('p_falta_operador',      {REFILADO:'Falta de operador', CORTE:'Falta de operador'});
+  acond('p_comedor',             {REFILADO:'Comida', PEGADO:'Comida', REVISADO:'Comida', CORTE:'Comida'});
+  acond('p_falla_energia',       {REFILADO:'Falla de energia elecrica', PEGADO:'Falla de energia electrica', REVISADO:'Falla de energía eléctrica', CORTE:'Falla de energía eléctrica'});
+  acond('p_otro',                {REFILADO:'Otro', PEGADO:'Otro', REVISADO:'Otro'});
+  acond('p_limpieza_general',    {PEGADO:'Limpieza de maquina', REVISADO:'Limpieza'});
+  acond('p_empalmes',            {REVISADO:'Empalmes'});
+  nuevo('p_falla_aire',          'Falla de aire',          'paro', 'servicios', {REFILADO:'Falla de aire', PEGADO:'Falla de aire', REVISADO:'Falla de aire'}, {pide:['afecto_otras']});
+  nuevo('p_depuracion_defecto',  'Depuración de defecto',  'paro', 'proceso',   {REFILADO:'Depuracion de defecto'});
+  nuevo('p_cambio_anillos',      'Cambio de anillos',      'paro', 'cambios',   {REFILADO:'Cambio de anillos'});
+  nuevo('p_material_telescopiado','Material telescopiado', 'paro', 'calidad_mp',{REFILADO:'Material telescopiado'});
+  nuevo('p_aporte_adhesivo',     'Aporte de adhesivo',     'paro', 'operacion', {PEGADO:'Aporte de adhesivo'});
+  // Merma: refilado en metros; pegado, revisado y corte en kg
+  acond('m_arranque',            {REFILADO:'Arranque', PEGADO:'Arranque', REVISADO:'Arranque', CORTE:'Arranque'});
+  acond('m_reajuste',            {REFILADO:'Reajuste2', REVISADO:'Reajuste3', CORTE:'Reajustes'});
+  acond('m_material_reventado',  {REFILADO:'Material reventado', PEGADO:'Material reventado'});
+  acond('m_falla_mecanica',      {REFILADO:'Falla mecánica3', PEGADO:'Falla mecánica', REVISADO:null, CORTE:'Falla mecánica2'});
+  acond('m_otro',                {REFILADO:'Otro ', PEGADO:'Otro ', REVISADO:'Otros ', CORTE:'Otro'});
+  acond('m_empalmes',            {PEGADO:'Empalmes', REVISADO:'Empalmes2', CORTE:'Empalmes'});
+  acond('m_cambio_cinta',        {PEGADO:'Cambio de cinta/Fin de rollo', CORTE:'Cambio de cinta/Fin de rollo'});
+  ['m_nubes','m_rayas','m_repinte','m_tonalidad'].forEach(id => acond(id, {REFILADO:null}, {origen:{REFILADO:'IMPRESION'}}));
+  ['m_manchas','m_registro','m_velo'].forEach(id => acond(id, {REFILADO:null, PEGADO:null}, {origen:{REFILADO:'IMPRESION', PEGADO:'IMPRESION'}}));
+  nuevo('m_muestras',            'Muestras',               'merma', 'operacion', {REFILADO:'Muestras'});
+  nuevo('m_mal_refilado',        'Mal refilado',           'merma', 'proceso',   {REFILADO:'Mal refilado', PEGADO:'Mal refilado previo a pegar  '}, {origen:{PEGADO:'REFILADO'}});
+  nuevo('m_mal_doblez',          'Mal doblez',             'merma', 'proceso',   {PEGADO:'Mal doblez (medidas incorrectas)', CORTE:'Mal doblez / Registro de doblez movido'}, {origen:{CORTE:'PEGADO'}});
+  nuevo('m_ancho_plano',         'Material de distinto ancho plano','merma','proceso', {PEGADO:'Material de distinto ancho plano', CORTE:'Material distinto ancho plano'}, {origen:{CORTE:'PEGADO'}});
+  nuevo('m_falla_adhesivo',      'Falla de adhesivo (mal pegado)','merma','proceso', {PEGADO:'Falla de adhesivo (mal pegado)', CORTE:'Falla de adhesivo (mal pegado)'}, {origen:{CORTE:'PEGADO'}});
+  nuevo('m_falla_material',      'Falla de material',      'merma', 'calidad_mp',{REVISADO:'Falla en material / Falla en máquina'});
+  nuevo('m_arranque_previo',     'Arranque del proceso anterior','merma','cambios', {PEGADO:'Arranque proceso previo'}, {origen:{PEGADO:'REFILADO'}});
+  nuevo('m_empalmes_previo',     'Empalmes del proceso anterior','merma','operacion',{PEGADO:'Empalmes proceso previo '}, {origen:{PEGADO:'REFILADO'}});
+  nuevo('m_otro_previo',         'Otro del proceso anterior','merma', 'otra',    {PEGADO:'Otro proceso previo '}, {origen:{PEGADO:'REFILADO'}, pide:['descripcion']});
+  nuevo('m_def_pegado',          'Defectos de pegado',     'merma', 'proceso',   {REVISADO:'Defectos de pegado'}, {origen:{REVISADO:'PEGADO'}});
+  nuevo('m_def_impresion',       'Defectos de impresión',  'merma', 'proceso',   {REVISADO:'Defectos de impresión', CORTE:'Errores de impresión'}, {origen:{REVISADO:'IMPRESION', CORTE:'IMPRESION'}});
+  nuevo('m_retrabajo',           'Material a retrabajo',   'merma', 'proceso',   {REVISADO:'Material a retrabajo'}, {origen:{REVISADO:'ANTERIOR'}});
+  // Orden en la captura de cada área: por uso en 2026 (renglones con dato)
+  Object.entries({REFILADO: ['p_depuracion_defecto','p_cambio_trabajo','p_cambio_bobina','p_comedor','p_reajustes','p_falta_mp','p_material_telescopiado',
+               'p_falla_mecanica','p_cambio_anillos','p_junta','p_falta_documentacion','p_autorizacion_calidad','p_falla_aire','p_falla_energia','p_falta_operador','p_otro',
+               'm_arranque','m_muestras','m_reajuste','m_material_reventado','m_mal_refilado','m_falla_mecanica',
+               'm_manchas','m_registro','m_tonalidad','m_rayas','m_velo','m_nubes','m_repinte','m_otro'],
+    PEGADO:   ['p_autorizacion_calidad','p_cambio_trabajo','p_aporte_adhesivo','p_comedor','p_limpieza_general','p_reajustes','p_falla_mecanica',
+               'p_falta_mp','p_junta','p_falla_energia','p_falta_documentacion','p_falla_aire','p_otro',
+               'm_cambio_cinta','m_arranque','m_falla_mecanica','m_ancho_plano','m_material_reventado','m_mal_doblez','m_falla_adhesivo','m_empalmes','m_otro',
+               'm_mal_refilado','m_otro_previo','m_empalmes_previo','m_arranque_previo','m_manchas','m_registro','m_velo'],
+    REVISADO: ['p_empalmes','p_cambio_bobina','p_limpieza_general','p_comedor','p_cambio_trabajo','p_reajustes','p_falta_mp','p_junta',
+               'p_falta_documentacion','p_falla_mecanica','p_falla_energia','p_falla_aire','p_autorizacion_calidad','p_otro',
+               'm_empalmes','m_reajuste','m_falla_material','m_arranque','m_otro','m_def_pegado','m_def_impresion','m_retrabajo'],
+    CORTE:    ['p_comedor','p_autorizacion_calidad','p_reajustes','p_cambio_bobina','p_falla_mecanica','p_cambio_trabajo','p_junta',
+               'p_falla_energia','p_falta_operador','p_falta_mp','p_falta_documentacion',
+               'm_reajuste','m_cambio_cinta','m_falla_mecanica','m_empalmes','m_arranque','m_otro','m_falla_adhesivo','m_def_impresion','m_mal_doblez','m_ancho_plano']
+  }).forEach(([a, ids]) => ids.forEach((id, i) => { conceptos[id].ordenEn = Object.assign(conceptos[id].ordenEn || {}, {[a]: i + 1}); }));
+
   // Paros que no restan disponibilidad ni se le exigen a la máquina (decisión
   // del 10 de diciembre de 2026): en todas las áreas donde aplica cada uno.
   NO_RESTA_DISP.forEach(id => { conceptos[id].noRestaDisp = Object.assign({}, conceptos[id].areas); });
   const reglas = {noImputables: true, cambioHastaObjetivo: true, cumplimientoContraObjetivo: true, desde: '2026-12-10'};
 
-  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, reglas, NO_RESTA_DISP, hojas:{IMP, LAM, DEP} };
+  // SPEC-020: para estimar en metros la merma que se pesa en kg. El código del
+  // sustrato de la galería trae el calibre (PETG40H = PETG de 40 micras); aquí va
+  // la densidad de cada material (g/cm³) y los códigos cuyo número no es el calibre.
+  const materiales = {
+    PETG:    {nombre:'PETG', densidad:1.30},
+    PVC:     {nombre:'PVC', densidad:1.38},
+    PETG240: {nombre:'PETG 240', micras:40, nota:'Se toma como 40 micras; por confirmar.'}
+  };
+  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, reglas, materiales, NO_RESTA_DISP, hojas:{IMP, LAM, DEP},
+           ACOND: Object.keys(HOJA_A) };
 })();
 
 /* Campos de detalle que puede pedir un concepto (SPEC-005). Qué concepto pide
@@ -1349,7 +1476,7 @@ if(typeof module !== 'undefined') module.exports = { SEMILLA, DETALLES };
 let db = null, suiteAuth = null, suiteDb = null;
 let mantoAuth = null, mantoDb = null, calidadAuth = null, calidadDb = null;
 let sesion = null;                 // {nomina, nombre, rol, puesto}
-let CAT = {areas:{}, maquinas:{}, conceptos:{}, causas:{}, noTrabajado:{}, familias:{}, alias:{}, propias:{}};
+let CAT = {areas:{}, maquinas:{}, conceptos:{}, causas:{}, noTrabajado:{}, familias:{}, alias:{}, propias:{}, materiales:{}};
 let MANTO = {lista: [], en: null, deCopia: false, error: null};   // catálogo de máquinas de Mantenimiento
 let catalogosVacios = false;
 let paginaActual = null;
@@ -1640,7 +1767,8 @@ async function cargarCatalogos(releerManto = true){
   let v = s.val() || {};
   if(await activarReglasIniciales(v)){ v = (await R('catalogos').once('value')).val() || {}; REGLAS_RECIEN = true; }
   CAT = { areas: v.areas || {}, conceptos: v.conceptos || {}, causas: v.causas || {}, noTrabajado: v.noTrabajado || {},
-          familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {}, reglas: v.reglas || null };
+          familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {}, reglas: v.reglas || null,
+          materiales: v.materiales || {}, acondicionado: v.acondicionado || null };
   Calculo.usarReglas(CAT.reglas);
   armarMaquinas();
   catalogosVacios = !Object.keys(CAT.conceptos).length;
@@ -1662,7 +1790,8 @@ function maquinasDe(area, todas){
 }
 function conceptosDe(area, tipo){
   return Object.entries(CAT.conceptos)
-    .filter(([, c]) => c.activo && c.tipo === tipo && c.areas && c.areas[area]).sort(porOrden);
+    .filter(([, c]) => c.activo && c.tipo === tipo && c.areas && c.areas[area])
+    .sort((x, y) => ((x[1].ordenEn || {})[area] || 1e3 + (x[1].orden || 0)) - ((y[1].ordenEn || {})[area] || 1e3 + (y[1].orden || 0)));
 }
 function causasActivas(){ return Object.entries(CAT.causas).filter(([, c]) => c.activa).sort(porOrden); }
 const nombreCausa = id => (CAT.causas[id] && CAT.causas[id].nombre) || id || '—';
@@ -1750,6 +1879,9 @@ function etiquetaDe(numero){
     if(n(e.Med_des) !== undefined) o.d = n(e.Med_des);
     if(n(e.Med_eje) !== undefined) o.e = n(e.Med_eje);
     if(n(e.Repeticiones) !== undefined) o.r = n(e.Repeticiones);
+    // SPEC-020: para estimar en metros la merma pesada en kg
+    const su = [e.Sustrato1, e.Sustrato2, e.Sustrato3].map(x => String(x == null ? '' : x).trim().toUpperCase()).filter(x => x && x !== '0');
+    if(su.length) o.su = su;
     return o;
   };
   if(!ETIQUETAS[k]) ETIQUETAS[k] = abrirSesionCalidad().then(async () => {
@@ -1779,16 +1911,51 @@ function prepararCaptura(){
   if(!$('cap-fecha').value){
     const p = Calculo.turnoDeHora();
     $('cap-fecha').value = p.fecha; $('cap-turno').value = String(p.turno);
+    proponerJornada();
   }
+  $('cap-maq').onchange = proponerJornada; $('cap-fecha').onchange = proponerJornada;
   if(REP) pintarReporte();
 }
-function pintarMaquinasCaptura(){
+function pintarMaquinasCaptura(sinProponer){
   $('cap-maq').innerHTML = maquinasDe($('cap-area').value).map(([k, m]) => `<option value="${k}">${esc(k)} · ${esc(m.nombre || '')}</option>`).join('');
+  pintarTurnosCaptura();
+  if(!sinProponer) proponerJornada();
+}
+/* SPEC-020: en acondicionado el turno puede ser de 8 o de 12 horas; la jornada
+   se elige en cada reporte. Las demás áreas siguen con sus tres turnos de 8 h. */
+const TURNOS_8 = [['1', '1 · 06:00 a 14:00'], ['2', '2 · 14:00 a 21:30'], ['3', '3 · 21:30 a 06:00']];
+const TURNOS_ACOND = [['1', '1 · 06:00 a 14:00'], ['1/12', '1 · 06:00 a 18:00 (12 h)'], ['2', '2 · 14:00 a 21:30'], ['2/12', '2 · 18:00 a 06:00 (12 h)']];
+function pintarTurnosCaptura(){
+  const sel = $('cap-turno'), acond = esAcond($('cap-area').value), antes = sel.value || '1';
+  if(sel.dataset.tipo === (acond ? 'a' : 'i')) return;
+  const ops = acond ? TURNOS_ACOND : TURNOS_8, t = antes.split('/')[0];
+  sel.innerHTML = ops.map(([v, x]) => `<option value="${v}">${x}</option>`).join('');
+  sel.dataset.tipo = acond ? 'a' : 'i';
+  sel.value = ops.some(o => o[0] === antes) ? antes : ops.some(o => o[0] === t) ? t : '1';
+}
+/** Propone la jornada que tuvo la máquina el último día hábil antes de la fecha (lunes a viernes). */
+let propJornada = 0;
+async function proponerJornada(){
+  const maq = $('cap-maq').value, fecha = $('cap-fecha').value, sel = $('cap-turno');
+  if(!maq || !fecha || !CAT.maquinas[maq] || !esAcond(CAT.maquinas[maq].area)) return;
+  const yo = ++propJornada, inicio = sel.value, t = (sel.value || '1').split('/')[0];
+  if(t === '3') return;
+  if(Calculo.deFecha(fecha).getDay() === 6){ sel.value = t; return; }        // el sábado es de 8 horas
+  let f = Calculo.sumarDias(fecha, -1);
+  while([0, 6].includes(Calculo.deFecha(f).getDay())) f = Calculo.sumarDias(f, -1);
+  let doce = false;
+  try{
+    const rs = await Promise.all([1, 2].map(n => R(`resumen/${mesDe(f)}/${idReporte(f, maq, n)}/jornada`).once('value')));
+    doce = rs.some(x => +x.val() === 12);
+  }catch(e){ return; }
+  // Si mientras tanto el supervisor eligió otro turno, se respeta
+  if(yo !== propJornada || $('cap-maq').value !== maq || $('cap-fecha').value !== fecha || sel.value !== inicio) return;
+  sel.value = t + (doce ? '/12' : '');
 }
 function abrirDesdeSelector(){
-  const maq = $('cap-maq').value, fecha = $('cap-fecha').value, turno = +$('cap-turno').value;
+  const maq = $('cap-maq').value, fecha = $('cap-fecha').value, [t, j] = String($('cap-turno').value || '').split('/'), turno = +t;
   if(!maq || !fecha || !turno){ toast('Elige máquina, fecha y turno.', true); return; }
-  abrirReporte(fecha, maq, turno);
+  abrirReporte(fecha, maq, turno, {jornada: j === '12' ? 12 : 8});
 }
 
 // R4 + SPEC-012: plazo del supervisor, hasta el final del día siguiente al turno.
@@ -1834,6 +2001,8 @@ async function abrirReporte(fecha, maq, turno, op){
     }
     data = { area: m.area, maquina: maq, fecha, turno, supervisorNomina: sesion.nomina, supervisorNombre: sesion.nombre,
              estado:'borrador', origen:'app', creado: Date.now(), limite: limiteDe(fecha), tramos: {} };
+    // SPEC-020: jornada de 8 o 12 horas y la unidad de la merma con que se captura
+    if(esAcond(m.area)){ data.jornada = op.jornada === 12 && turno !== 3 ? 12 : 8; data.mermaUnidad = unidadMermaEn(m.area, fecha); }
     data.tramos[nuevoId()] = tramoVacio();
   }
   REP = { id, mes, data, existe, estadoServidor: existe ? data.estado : null,
@@ -1849,8 +2018,8 @@ async function abrirReporte(fecha, maq, turno, op){
       if(ok){ REP.data = loc.data; REP.sucio = true; } else localStorage.removeItem('prod:rep:' + id);
     }
   }catch(e){}
-  $('cap-area').value = m.area; pintarMaquinasCaptura(); $('cap-maq').value = maq;
-  $('cap-fecha').value = fecha; $('cap-turno').value = String(turno);
+  $('cap-area').value = m.area; pintarMaquinasCaptura(true); $('cap-maq').value = maq;
+  $('cap-fecha').value = fecha; $('cap-turno').value = String(turno) + (+REP.data.jornada === 12 ? '/12' : '');
   await Promise.all(Object.values(REP.data.tramos || {}).map(t => cargarOP(t.op, maq)));
   cargarComponentes(maq);
   pintarReporte();
@@ -1886,10 +2055,102 @@ function tsTramo(data, t){
 }
 const tramosOrdenados = data => Object.entries(data.tramos || {}).sort((a, b) => tsTramo(data, a[1]) - tsTramo(data, b[1]));
 
+/* ── Acondicionado (SPEC-020) ──
+   Lo que el cálculo ve de un tramo de refilado, pegado, revisado o corte:
+   - Corte captura piezas: metros = piezas × desarrollo de la etiqueta (cm) ÷ 100.
+     Si la galería no trae el desarrollo, el supervisor lo escribe.
+   - Merma = conceptos de merma ÷ metros procesados, como impresión. Mientras el
+     área la pese en kg (pegado, revisado, corte) se guarda en kg y no se evalúa:
+     sin % de merma, y el cumplimiento sale de velocidad, disponibilidad y
+     productividad. Se estima en metros con el sustrato y el eje de la etiqueta.
+   - La merma de un concepto que en esta área tiene `origen` la generó otro
+     proceso: se ve aquí, pero no cuenta en la merma del área. */
+const ORIGEN_NOM = {IMPRESION: 'impresión', REFILADO: 'refilado', PEGADO: 'pegado', ANTERIOR: 'proceso anterior'};
+const esAcond = area => (CAT.areas[area] || {}).grupo === 'ACONDICIONADO';
+const origenEn = (id, area) => ((CAT.conceptos[id] || {}).origen || {})[area] || null;
+/** Unidad de la merma de un área en una fecha: 'kg' o 'metros'. */
+function unidadMermaEn(area, fecha){
+  const a = CAT.areas[area] || {};
+  if(a.grupo !== 'ACONDICIONADO' || !a.mermaUnidad) return 'metros';
+  if(a.mermaUnidad === 'kg') return 'kg';
+  return a.mermaMetrosDesde && fecha && fecha < a.mermaMetrosDesde ? 'kg' : 'metros';
+}
+/** El reporte guarda su unidad al crearse; uno sin ella toma la del área en su fecha. */
+const mermaEnKg = d => !!d && esAcond(d.area) && (d.mermaUnidad || unidadMermaEn(d.area, d.fecha)) === 'kg';
+const desarrolloDe = t => Number(t.desarrollo) > 0 ? Number(t.desarrollo) : Number(t.desarrolloManual) > 0 ? Number(t.desarrolloManual) : null;
+function metrosDe(t, area){
+  const a = CAT.areas[area] || {}, q = t.cantidad == null || t.cantidad === '' ? null : Number(t.cantidad);
+  if(a.aMetros === 'desarrollo') return q != null && desarrolloDe(t) ? q * desarrolloDe(t) / 100 : null;
+  return q;
+}
+const sustratosDe = t => Calculo.comoLista(t.sustratos).map(x => String(x == null ? '' : x).trim().toUpperCase()).filter(x => x && x !== '0');
+/** Gramaje (g/m²) de un sustrato por su código: micras × densidad (Catálogos → Áreas → Materiales). */
+function gramajeDe(codigo){
+  const c = String(codigo || '').trim().toUpperCase(), m = c.match(/^([A-Z]+)(\d+)/);
+  if(!m) return null;
+  const M = CAT.materiales || {}, exacto = M[c] || {}, fam = M[m[1]] || {};
+  const micras = Number(exacto.micras) > 0 ? Number(exacto.micras) : Number(m[2]);
+  const dens = Number(exacto.densidad) > 0 ? Number(exacto.densidad) : Number(fam.densidad) > 0 ? Number(fam.densidad) : null;
+  return micras > 0 && dens ? micras * dens : null;
+}
+/** Metros de tira por kg: 1000 ÷ (gramaje × eje en m). null si falta algo. */
+function metrosPorKg(t){
+  const su = sustratosDe(t), eje = Number(t.eje);
+  if(!su.length || !(eje > 0)) return null;
+  const gs = su.map(gramajeDe);
+  return gs.some(g => !g) ? null : 1000 / (gs.reduce((a, b) => a + b, 0) * eje / 100);
+}
+function porQueSinEstimar(t){
+  if(!t.etiqueta) return 'falta la etiqueta';
+  if(!(Number(t.eje) > 0)) return 'la galería no trae el eje de la etiqueta';
+  const su = sustratosDe(t);
+  if(!su.length) return 'la galería no trae el sustrato de la etiqueta';
+  const sin = su.filter(x => !gramajeDe(x));
+  return sin.length ? `falta la densidad o el calibre de ${sin.join(', ')} en Catálogos → Áreas → Materiales` : '';
+}
+function mermaAcond(t, d){
+  const area = d.area, m = t.merma || {}, ids = Object.keys(m), kg = mermaEnKg(d);
+  const propia = ids.filter(id => !origenEn(id, area)).reduce((s, id) => s + (Number(m[id].cant) || 0), 0);
+  const previa = {};
+  ids.filter(id => origenEn(id, area)).forEach(id => { const o = origenEn(id, area); previa[o] = (previa[o] || 0) + (Number(m[id].cant) || 0); });
+  const mpk = kg ? metrosPorKg(t) : null;
+  return {kg, propia, previa, mpk, estimada: mpk ? propia * mpk : null};
+}
+/** El tramo como lo ve el cálculo: cantidad en metros y solo la merma propia (en metros). */
+function aCalculo(t, d){
+  if(!esAcond(d.area)) return t;
+  const merma = {};
+  if(!mermaEnKg(d)) Object.keys(t.merma || {}).forEach(id => { if(!origenEn(id, d.area)) merma[id] = t.merma[id]; });
+  return Object.assign({}, t, {cantidad: metrosDe(t, d.area), merma});
+}
+function htmlResumenAcond(t, d){
+  const a = CAT.areas[d.area] || {}, r = mermaAcond(t, d), out = [], u = r.kg ? 'kg' : 'm', f = v => r.kg ? n1(v) : n0(v);
+  const prev = Object.entries(r.previa).filter(([, v]) => v > 0);
+  if(r.kg && r.propia > 0){
+    const L = metrosDe(t, d.area), falta = porQueSinEstimar(t);
+    out.push(`De ${esc(a.nombre.toLowerCase())}: <b>${n1(r.propia)} kg</b>` + (r.estimada != null
+      ? ` ≈ <b>${n0(r.estimada)} m</b> estimados${L > 0 ? ` (${pct(r.estimada / L, 2)} de lo producido)` : ''}, sin evaluar`
+      : `; no se puede estimar en metros: ${esc(falta)}`));
+  }
+  if(prev.length) out.push(`de otro proceso (no cuenta aquí): ${prev.map(([o, v]) => `${esc(ORIGEN_NOM[o] || o)} <b>${f(v)} ${u}</b>`).join(', ')}`);
+  return out.join(' · ');
+}
+/** Merma estimada del turno (kg → metros), para la barra y el resumen. */
+function estimadaTurno(d){
+  let est = 0, L = 0, kgSin = 0;
+  Object.values(d.tramos || {}).forEach(t => {
+    if(t.prueba) return;
+    const r = mermaAcond(t, d), mts = metrosDe(t, d.area) || 0;
+    if(r.estimada != null){ est += r.estimada; L += mts; } else if(r.propia > 0) kgSin += r.propia;
+  });
+  return {est, L, kgSin};
+}
+
 function calcularReporte(data, repId){
   const area = data.area, maq = data.maquina, con = CAT.conceptos;
   const obj = Calculo.objetivosEn(CAT.maquinas[maq], data.fecha);
-  const lista = tramosOrdenados(data);
+  const lista = tramosOrdenados(data).map(([tid, t]) => [tid, aCalculo(t, data)]);
+  const sinMerma = mermaEnKg(data);
   const porTramo = {};
   lista.forEach(([tid, t]) => {
     const k = claveOP(t.op, maq);
@@ -1905,10 +2166,11 @@ function calcularReporte(data, repId){
                + mios.filter(x => x.ts < ts && x.id !== tid).reduce((s, x) => s + x.arrTon, 0)
     } : null;
     const tt = Object.assign({}, t, {minutos: Calculo.minutos(t.inicio, t.fin)});
-    porTramo[tid] = Calculo.tramo(tt, {con, area, obj, turno: data.turno, op: ctxOP});
+    porTramo[tid] = Calculo.tramo(tt, {con, area, obj, turno: data.turno, op: ctxOP, sinMerma});
   });
   const turno = Calculo.turno(lista.map(([tid]) => porTramo[tid]), lista.map(([, t]) => t));
-  const ind = (CAT.areas[area] || {}).indicadores || {};
+  let ind = (CAT.areas[area] || {}).indicadores || {};
+  if(sinMerma) ind = Object.assign({}, ind, {merma: false});      // SPEC-020: en kg no se evalúa
   const fuera = Calculo.incumplidos(turno, ind);
   return { porTramo, turno, fuera, obj, ind };
 }
@@ -1933,7 +2195,9 @@ function pintarReporte(){
   if(REP.plegados.size) REP.calc = calcularReporte(d, REP.id);      // para avisar en la pestaña si falta algo
   c.innerHTML = `
     <div class="rep-cab"><b>${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</b> ${estado}
-      <span>${esc(area.nombre || d.area)}</span><span>· capturó ${esc(d.supervisorNombre || d.supervisorNomina)}</span></div>
+      <span>${esc(area.nombre || d.area)}</span><span>· capturó ${esc(d.supervisorNombre || d.supervisorNomina)}</span>
+      ${esAcond(d.area) && +d.turno !== 3 ? `<span class="pill p-gris" id="cap-jornada">jornada de ${+d.jornada === 12 ? 12 : 8} h · ${esc(Calculo.horarioDe(d.turno, d.jornada).txt)}</span>
+        <button class="btn btn-sm btn-2" data-c="jornada" title="Cambia el horario contra el que se revisan las horas">Cambiar a ${+d.jornada === 12 ? 8 : 12} h</button>` : ''}</div>
     ${REP.estadoServidor === 'cerrado' ? '<div class="aviso">El turno ya está cerrado: para el supervisor queda bloqueado. Como administrador puedes corregirlo; cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).</div>' : ''}
     <datalist id="dl-componentes">${(COMPONENTES[d.maquina] || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div id="cap-tramos">${tramos.map(([tid, t], i) => htmlTramo(tid, t, i, area)).join('')}</div>
@@ -1978,11 +2242,13 @@ function htmlTramo(tid, t, i, area){
     <div class="row c4">
       <div><label>Orden de producción</label><input data-c="tramo" ${T} data-f="op" value="${esc(t.op || '')}"></div>
       <div><label>Etiqueta</label><input data-c="tramo" ${T} data-f="etiqueta" value="${esc(t.etiqueta || '')}"></div>
-      <div><label>${esc(area.campoProduccion || 'Cantidad')}</label><input inputmode="decimal" data-c="tramo" ${T} data-f="cantidad" value="${t.cantidad ?? ''}"></div>
+      <div><label>${esc(area.campoProduccion || 'Cantidad')}</label><input inputmode="decimal" data-c="tramo" ${T} data-f="cantidad" value="${t.cantidad ?? ''}">
+        ${area.aMetros ? `<div class="persona-nom" id="am-${tid}"></div>` : ''}</div>
       <div><label>Tipo de etiqueta <span class="mini tipo-nota">${t.tipoAuto ? '(de la galería)' : ''}</span></label><select data-c="tramo" ${T} data-f="tipoEtiqueta" ${t.tipoAuto ? 'disabled title="Sale de la galería de etiquetas de Control de Procesos"' : ''}>
         ${['','E','M','A'].map(v => `<option value="${v}" ${String(t.tipoEtiqueta || '') === v ? 'selected' : ''}>${{'':'—',E:'E · Envolvente',M:'M · Manga',A:'A · Autoadherible'}[v]}</option>`).join('')}</select></div>
     </div>
     <div id="etq-${tid}">${htmlEtiqueta(t, tid)}</div>
+    ${area.aMetros === 'desarrollo' ? `<div id="des-${tid}">${htmlDesarrollo(t, tid)}</div>` : ''}
     ${!extra ? '' : (area.camposExtra || []).length > 2
       ? `<details class="extra" ${Object.keys(t.extra || {}).length ? 'open' : ''}><summary>${esc((area.camposExtra || []).length + ' campos de sustrato y material')}</summary><div class="row c4">${extra}</div></details>`
       : `<div class="row c4">${extra}</div>`}
@@ -1998,6 +2264,13 @@ function htmlTramo(tid, t, i, area){
     <div class="errores" id="err-${tid}"></div>
   </div>`;
 }
+/** SPEC-020: corte pasa las piezas a metros con el desarrollo; si la galería no lo trae, se escribe. */
+function htmlDesarrollo(t, tid){
+  if(!t.etiqueta || Number(t.desarrollo) > 0 || !(t.etiquetaNombre || t.etiquetaNoEncontrada || t.etiquetaSinConsulta)) return '';
+  return `<div class="row c4"><div><label>Desarrollo de la etiqueta (cm)</label>
+    <input inputmode="decimal" data-c="tramo" data-t="${tid}" data-f="desarrolloManual" value="${esc(t.desarrolloManual ?? '')}" ${REP && REP.editable ? '' : 'disabled'}>
+    <div class="nota" style="margin:2px 0 0">La galería no lo trae. Con él se pasan las piezas a metros.</div></div></div>`;
+}
 function htmlEtiqueta(t, tid){
   if(!t.etiqueta) return '';
   const sinTipo = tid && TIPO_GALERIA[tid] != null && !t.tipoAuto;
@@ -2008,6 +2281,7 @@ function htmlEtiqueta(t, tid){
   return '';
 }
 function htmlBloque(tid, t, tipo, area){
+  if(tipo === 'merma' && esAcond(REP.data.area)) return htmlBloqueMermaAcond(tid, t, area);
   const tipoCat = tipo === 'paros' ? 'paro' : 'merma';
   const lista = conceptosDe(REP.data.area, tipoCat);
   const usados = t[tipo] || {};
@@ -2028,6 +2302,32 @@ function htmlBloque(tid, t, tipo, area){
     <div class="chips">${botones.map(([id, c]) => `<button class="chip" data-c="add" data-t="${tid}" data-tipo="${tipo}" data-id="${id}">+ ${esc(c.nombre)}</button>`).join('')}
       ${resto.length ? `<select data-c="addsel" data-t="${tid}" data-tipo="${tipo}"><option value="">Más conceptos…</option>
         ${resto.map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select>` : ''}</div>
+  </div>`;
+}
+function htmlBloqueMermaAcond(tid, t, area){
+  const aid = REP.data.area, lista = conceptosDe(aid, 'merma'), usados = t.merma || {};
+  const u = mermaEnKg(REP.data) ? 'kg' : 'm';
+  const pos = id => { const i = lista.findIndex(x => x[0] === id); return i < 0 ? 1e6 : i; };
+  const filas = ids => ids.sort((a, b) => (Number(usados[a].n) || 0) - (Number(usados[b].n) || 0) || pos(a) - pos(b))
+    .map(id => htmlConcepto(tid, 'merma', id, CAT.conceptos[id] || {nombre: id, pide: []}, usados[id], u)).join('');
+  const chips = (libres, max) => {
+    const botones = libres.filter(([, c]) => c.categoria !== 'otra').slice(0, max), resto = libres.filter(x => !botones.includes(x));
+    return `<div class="chips">${botones.map(([id, c]) => `<button class="chip" data-c="add" data-t="${tid}" data-tipo="merma" data-id="${id}">+ ${esc(c.nombre)}</button>`).join('')}
+      ${resto.length ? `<select data-c="addsel" data-t="${tid}" data-tipo="merma"><option value="">Más conceptos…</option>
+        ${resto.map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select>` : ''}</div>`;
+  };
+  const propios = lista.filter(([id]) => !origenEn(id, aid)), previos = lista.filter(([id]) => origenEn(id, aid));
+  const total = Object.values(usados).reduce((s, v) => s + (Number(v.cant) || 0), 0);
+  return `<div class="bloque">
+    <div class="bloque-t">Merma (${u === 'kg' ? 'kg pesados' : 'metros'})<span class="tot" id="tot-merma-${tid}">${total ? (u === 'kg' ? n1(total) : n0(total)) + ' ' + u : ''}</span></div>
+    ${u === 'kg' ? '<div class="nota" style="margin:0 0 4px">Se pesa en kilos: la app la estima en metros, pero no cuenta en los indicadores hasta que el área la capture en metros.</div>' : ''}
+    <div class="sub-merma">De ${esc(area.nombre.toLowerCase())}</div>
+    <div>${filas(Object.keys(usados).filter(id => !origenEn(id, aid)))}</div>
+    ${chips(propios.filter(([id]) => !usados[id]), 6)}
+    ${previos.length ? `<div class="sub-merma">Que viene de otro proceso <span class="mini">(se ve aquí, se le carga a quien la generó)</span></div>
+    <div>${filas(Object.keys(usados).filter(id => origenEn(id, aid)))}</div>
+    ${chips(previos.filter(([id]) => !usados[id]).map(([id, c]) => [id, Object.assign({}, c, {nombre: c.nombre + ' · ' + ORIGEN_NOM[origenEn(id, aid)]})]), 4)}` : ''}
+    <div class="acond-resumen" id="ar-${tid}"></div>
   </div>`;
 }
 function htmlConcepto(tid, tipo, id, c, v, unidad){
@@ -2068,6 +2368,7 @@ function alCambiar(e){
     if(f === 'prueba'){ t.prueba = el.checked || null; el.closest('.tramo').classList.toggle('prueba', el.checked); }
     else if(f === 'operadorNomina'){ const v = el.value.replace(/\D/g, '').slice(0, 8); if(v !== el.value) el.value = v; t.operadorNomina = v; }
     else if(f === 'cantidad') t.cantidad = num(el.value);
+    else if(f === 'desarrolloManual'){ const v = num(el.value); if(v > 0) t.desarrolloManual = v; else delete t.desarrolloManual; }
     else t[f] = el.value.trim() === '' ? '' : (f === 'inicio' || f === 'fin' || f === 'comentarios' ? el.value : el.value.trim());
     if(f === 'inicio' || f === 'fin') $('min-' + el.dataset.t).value = Calculo.minutos(t.inicio, t.fin) ?? '';
     if(f === 'operadorNomina' && e.type === 'change') buscarOperador(el.dataset.t);
@@ -2092,6 +2393,7 @@ function alCambiar(e){
 function alClic(e){
   const el = e.target.closest('[data-c]'); if(!el || !REP || !REP.editable) return;
   const c = el.dataset.c, tid = el.dataset.t;
+  if(c === 'jornada'){ REP.data.jornada = +REP.data.jornada === 12 ? 8 : 12; marcarCambio(); pintarReporte(); return; }
   if(c === 'add') agregarConcepto(tid, el.dataset.tipo, el.dataset.id);
   else if(c === 'del') quitarConcepto(tid, el.dataset.tipo, el.dataset.id);
   else if(c === 'deltramo') quitarTramo(tid);
@@ -2159,7 +2461,7 @@ const TIPO_GALERIA = {};          // tid → lo que dice la galería cuando no e
 async function buscarEtiqueta(tid, opciones){
   const t = REP.data.tramos[tid];
   const antes = JSON.stringify(t);
-  ['etiquetaNombre','cliente','etiquetaNoEncontrada','etiquetaSinConsulta','desarrollo','repeticiones'].forEach(k => delete t[k]);
+  ['etiquetaNombre','cliente','etiquetaNoEncontrada','etiquetaSinConsulta','desarrollo','repeticiones','eje','sustratos'].forEach(k => delete t[k]);
   if(t.tipoAuto){ delete t.tipoAuto; delete t.tipoEtiqueta; }          // el que puso la galería cambia con la etiqueta
   delete TIPO_GALERIA[tid];
   if(t.etiqueta){
@@ -2171,11 +2473,13 @@ async function buscarEtiqueta(tid, opciones){
       if(e.t){ t.tipoEtiqueta = e.t; t.tipoAuto = true; }
       else TIPO_GALERIA[tid] = e.tTexto || '(vacío)';
       if(e.d) t.desarrollo = e.d; if(e.r) t.repeticiones = e.r;
+      if(e.e) t.eje = e.e; if(e.su) t.sustratos = e.su;
     } else t.etiquetaNoEncontrada = true;
   }
   if(t.tipoEtiqueta && !/^[EMA]$/.test(t.tipoEtiqueta)) t.tipoEtiqueta = Calculo.tipoEtiqueta(t.tipoEtiqueta);
   if(!t.tipoEtiqueta) delete t.tipoEtiqueta;
   const etq = $('etq-' + tid); if(etq) etq.innerHTML = htmlEtiqueta(t, tid);
+  const des = $('des-' + tid); if(des) des.innerHTML = htmlDesarrollo(t, tid);
   pintarTipo(tid);
   if(JSON.stringify(t) !== antes) marcarCambio();
   if(!(opciones && opciones.sinCalcular)) recalcular();
@@ -2220,20 +2524,29 @@ function htmlIndicadores(r, ind, unidad, deTramoPrueba){
 }
 function recalcular(){
   if(!REP || !REP.editable) return;
-  const d = REP.data, area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' ? 'm' : area.unidad;
+  const d = REP.data, area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' || esAcond(d.area) ? 'm' : area.unidad;
+  const uMerma = mermaEnKg(d) ? 'kg' : unidad;
   const calc = calcularReporte(d, REP.id);
   REP.calc = calc;
   Object.keys(d.tramos).forEach(tid => {
     ['paros','merma'].forEach(tipo => {
       const tot = Object.values(d.tramos[tid][tipo] || {}).reduce((s, v) => s + (Number(tipo === 'paros' ? v.min : v.cant) || 0), 0);
-      const e2 = $(`tot-${tipo}-${tid}`); if(e2) e2.textContent = tot ? n0(tot) + ' ' + (tipo === 'paros' ? 'min' : unidad) : '';
+      const e2 = $(`tot-${tipo}-${tid}`); if(e2) e2.textContent = tot ? (uMerma === 'kg' && tipo === 'merma' ? n1(tot) : n0(tot)) + ' ' + (tipo === 'paros' ? 'min' : uMerma) : '';
     });
+    if(esAcond(d.area)){
+      const t = d.tramos[tid], ar = $('ar-' + tid), am = $('am-' + tid);
+      if(ar) ar.innerHTML = htmlResumenAcond(t, d);
+      if(am){ const mts = metrosDe(t, d.area), des = desarrolloDe(t);
+        am.textContent = t.cantidad == null || t.cantidad === '' ? '' : mts != null
+          ? `= ${n0(mts)} m (desarrollo ${des.toLocaleString('es-MX', {maximumFractionDigits: 2})} cm${t.desarrollo ? '' : ', escrito a mano'})` : 'falta el desarrollo de la etiqueta'; }
+    }
   });
   // SPEC-006: lo imposible se avisa mientras se captura, no hasta cerrar
   mostrarValidacion(validarReporte(d, calc, !!REP.validarParaCerrar));
   const r = calc.turno;
   $('barra-ind').innerHTML = `<b style="font-size:12px;color:var(--navy-dark)">Turno</b> ` + htmlIndicadores(
       Object.assign({}, r, {cambio: r.cambios.length ? Math.max(...r.cambios) : null}), calc.ind, unidad)
+    + (mermaEnKg(d) && r.tramos ? (e => ` <span class="pill p-gris" title="Merma pesada en kg, convertida a metros con el sustrato y el eje de cada etiqueta. No cuenta en los indicadores (SPEC-020).">merma estimada ${e.L > 0 ? '≈ ' + pct(e.est / e.L, 2) : '—'}${e.kgSin ? ' (sin ' + n1(e.kgSin) + ' kg que no se pudieron convertir)' : ''} · sin evaluar</span>`)(estimadaTurno(d)) : '')
     + (calc.fuera.length ? ` <span class="pill p-red">debajo: ${calc.fuera.map(f => f.nombre.toLowerCase()).join(', ')}</span>` : r.tramos ? ' <span class="pill p-green">cumple</span>' : '');
   const cerrado = REP.estadoServidor === 'cerrado';
   $('b-guardar').classList.toggle('hide', cerrado);
@@ -2267,14 +2580,14 @@ function validarReporte(d, calc, paraCerrar){
       else if(!/^\d{1,8}$/.test(String(t.operadorNomina).trim())) add(tid, 'La nómina del operador lleva solo números.');
       else if(NO_EXISTE[String(t.operadorNomina).trim()]) add(tid, `La nómina ${t.operadorNomina} no está en el padrón; revísala.`);
       if(!t.inicio || !t.fin) add(tid, 'Faltan la hora de inicio o de fin.');
-      else if(!M && !Calculo.fueraDeTurno(d.turno, t.inicio, t.fin)) add(tid, 'El tramo dura 0 minutos.');
+      else if(!M && !Calculo.fueraDeTurno(d.turno, t.inicio, t.fin, d.jornada)) add(tid, 'El tramo dura 0 minutos.');
       if(!t.op) add(tid, 'Falta la orden de producción.');
       if(!t.etiqueta) add(tid, 'Falta la etiqueta.');
       if(t.cantidad == null) add(tid, 'Falta la cantidad producida (puede ser 0).');
       if(t.etiqueta && !t.tipoEtiqueta && (CAT.areas[d.area] || {}).indicadores && CAT.areas[d.area].indicadores.merma) add(tid, 'Elige el tipo de etiqueta para el objetivo de merma.');
     }
     // SPEC-006: las horas no salen del turno en que se captura
-    const fuera = t.inicio && t.fin ? Calculo.fueraDeTurno(d.turno, t.inicio, t.fin) : null;
+    const fuera = t.inicio && t.fin ? Calculo.fueraDeTurno(d.turno, t.inicio, t.fin, d.jornada) : null;
     if(fuera) add(tid, fuera);
     const P = Calculo.sumaParos(t);
     if(M && P > M) add(tid, `Los paros suman ${n0(P)} min y el tramo dura ${M}.`);
@@ -2307,7 +2620,7 @@ function validarReporte(d, calc, paraCerrar){
 }
 function mostrarValidacion(v){
   Object.entries(REP.data.tramos).forEach(([tid, t]) => {
-    const fuera = t.inicio && t.fin && Calculo.fueraDeTurno(REP.data.turno, t.inicio, t.fin);
+    const fuera = t.inicio && t.fin && Calculo.fueraDeTurno(REP.data.turno, t.inicio, t.fin, REP.data.jornada);
     document.querySelectorAll(`#tr-${tid} [data-f="inicio"], #tr-${tid} [data-f="fin"]`).forEach(x => x.classList.toggle('inp-mal', !!fuera));
   });
   Object.keys(REP.data.tramos).forEach(tid => {
@@ -2377,8 +2690,24 @@ function resumenDe(d, calc){
           cambioMax: r.cambios.length ? Math.max(...r.cambios) : null, objCambio: r.objCambio},
     fuera: calc.fuera.map(f => f.id), causa: d.noCumplimiento ? d.noCumplimiento.causaPrincipal : null,
     operadores: operadoresDe(d, calc),
-    actualizado: d.actualizado
+    actualizado: d.actualizado,
+    ...(esAcond(d.area) ? resumenAcond(d) : {})
   };
+}
+/** SPEC-020: lo propio de acondicionado en el resumen (tablero, Pendientes, fase 3). */
+function resumenAcond(d){
+  const kg = mermaEnKg(d), previa = {};
+  let propia = 0;
+  Object.values(d.tramos || {}).forEach(t => {
+    if(t.prueba) return;
+    const r = mermaAcond(t, d); propia += r.propia;
+    Object.entries(r.previa).forEach(([o, v]) => { previa[o] = (previa[o] || 0) + v; });
+  });
+  const e = kg ? estimadaTurno(d) : null, red = v => Math.round(v * 1000) / 1000;
+  return {jornada: +d.jornada === 12 ? 12 : 8, mermaUnidad: kg ? 'kg' : 'metros',
+    mermaKg: kg ? red(propia) : null,
+    mermaEst: e && e.L > 0 ? {m: Math.round(e.est), L: Math.round(e.L), kgSin: red(e.kgSin)} : null,
+    mermaPrevia: Object.keys(previa).length ? Object.fromEntries(Object.entries(previa).map(([o, v]) => [o, red(v)])) : null};
 }
 /**
  * SPEC-014: lo de cada operador en el turno (sus OP, sin las de prueba), para
@@ -2417,8 +2746,9 @@ function armarEscritura(id, mes, d, previo, calc){
   const area = d.area;
   const antes = previo ? Object.entries(previo.tramos || {}) : [];
   antes.forEach(([tid, t]) => { if(t.op) up[`ops/${claveOP(t.op, d.maquina)}/t/${id}_${tid}`] = null; });
-  Object.entries(d.tramos || {}).forEach(([tid, t]) => {
-    if(!t.op) return;
+  Object.entries(d.tramos || {}).forEach(([tid, t0]) => {
+    if(!t0.op) return;
+    const t = aCalculo(t0, d);      // SPEC-020: en metros y solo la merma propia
     up[`ops/${claveOP(t.op, d.maquina)}/t/${id}_${tid}`] = {
       cant: Number(t.cantidad) || 0, merma: Calculo.sumaMerma(t), arrTon: Calculo.mermaArranque(t, CAT.conceptos, area),
       ts: tsTramo(d, t), fecha: d.fecha };
@@ -2650,17 +2980,20 @@ function modalNoCumplimiento(calc, motivo, correccion){
 
 /* ── Detalle de solo lectura (Reportes y reportes ajenos) ── */
 function htmlDetalleReporte(d, calc){
-  const area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' ? 'm' : area.unidad;
+  const area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' || esAcond(d.area) ? 'm' : area.unidad;
+  const uMerma = mermaEnKg(d) ? 'kg' : unidad;
   const tramos = tramosOrdenados(d);
   const r = calc ? calc.turno : d.ind;
   const det = v => v && v.det ? Object.entries(v.det).map(([k, x]) => `${esc((DETALLES[k] || {}).et || k)}: <b>${esc(x === 'si' ? 'sí' : x)}</b>`).join(' · ') : '';
   const lista = (obj, uni) => Object.entries(obj || {}).sort((a, b) => (Number(b[1].min || b[1].cant) || 0) - (Number(a[1].min || a[1].cant) || 0))
-    .map(([k, v]) => `<tr><td>${esc(nombreConcepto(k))}</td><td class="num">${n0(v.min ?? v.cant)} ${uni}</td><td class="envuelve">${det(v)}</td></tr>`).join('');
+    .map(([k, v]) => `<tr><td>${esc(nombreConcepto(k))}${uni !== 'min' && origenEn(k, d.area) ? ` <span class="mini">· de ${esc(ORIGEN_NOM[origenEn(k, d.area)] || '')}</span>` : ''}</td>
+      <td class="num">${uni === 'kg' ? n1(v.cant) : n0(v.min ?? v.cant)} ${uni}</td><td class="envuelve">${det(v)}</td></tr>`).join('');
   return `<div class="card">
     <div class="rep-cab"><b>${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</b>
       ${d.anulado ? '<span class="pill p-red">anulado</span>' : d.estado === 'cerrado' ? '<span class="pill p-green">cerrado</span>' : '<span class="pill p-amber">borrador</span>'}
       ${d.origen === 'excel' ? '<span class="pill p-gris">importado del Excel</span>' : ''}
-      <span>Supervisor: ${esc(d.supervisorNombre || d.supervisorNomina || '—')}</span></div>
+      <span>Supervisor: ${esc(d.supervisorNombre || d.supervisorNomina || '—')}</span>
+      ${esAcond(d.area) && +d.turno !== 3 ? `<span class="pill p-gris">jornada de ${+d.jornada === 12 ? 12 : 8} h</span>` : ''}</div>
     ${d.anulado ? `<div class="aviso aviso-red">Anulado por ${esc(d.anulado.porNombre || '')}: ${esc(d.anulado.motivo || '')}</div>` : ''}
     <div class="ind-tramo">${calc ? htmlIndicadores(Object.assign({}, calc.turno, {cambio: calc.turno.cambios.length ? Math.max(...calc.turno.cambios) : null}), calc.ind, unidad) : ''}</div>
   </div>
@@ -2670,7 +3003,8 @@ function htmlDetalleReporte(d, calc){
       · ${esc(area.campoProduccion || 'Cantidad')}: <b>${n0(t.cantidad)}</b>${t.prueba ? ' · <span class="pill p-gris">corrida de prueba</span>' : ''}</div>
     ${t.comentarios ? `<div class="mini" style="margin-top:4px">Comentarios: ${esc(t.comentarios)}</div>` : ''}
     ${Object.keys(t.paros || {}).length ? `<div class="tabla-wrap" style="margin-top:8px"><table class="t"><tr><th>Paro</th><th class="num">Minutos</th><th>Detalle</th></tr>${lista(t.paros, 'min')}</table></div>` : ''}
-    ${Object.keys(t.merma || {}).length ? `<div class="tabla-wrap" style="margin-top:8px"><table class="t"><tr><th>Merma</th><th class="num">Cantidad</th><th>Detalle</th></tr>${lista(t.merma, unidad)}</table></div>` : ''}
+    ${Object.keys(t.merma || {}).length ? `<div class="tabla-wrap" style="margin-top:8px"><table class="t"><tr><th>Merma</th><th class="num">Cantidad</th><th>Detalle</th></tr>${lista(t.merma, uMerma)}</table></div>` : ''}
+    ${esAcond(d.area) ? `<div class="acond-resumen">${htmlResumenAcond(t, d)}</div>` : ''}
     <div class="ind-tramo">${calc ? htmlIndicadores(calc.porTramo[tid], calc.ind, unidad, !!t.prueba) : ''}</div></div>`).join('')}
   ${d.historial ? `<div class="card"><div class="card-t">Historial de correcciones</div>${Object.values(d.historial).sort((a, b) => a.en - b.en).map(h =>
     `<div class="mini" style="margin-bottom:8px"><b>${esc(new Date(h.en).toLocaleString('es-MX'))}</b> · ${esc(h.porNombre || h.porNomina)} · motivo: ${esc(h.motivo || '—')}
@@ -2701,9 +3035,11 @@ function pintarPendientes(){
   PEND = {resumen:{}, nt:{}};
   const f = $('pend-fecha').value || Calculo.turnoDeHora().fecha;
   const dias = [f, Calculo.sumarDias(f, -1)];
-  const meses = [...new Set(dias.map(mesDe))];
+  // Un día más atrás: el sábado de acondicionado depende de la jornada del viernes (SPEC-020)
+  const leer = dias.concat([Calculo.sumarDias(f, -2)]);
+  const meses = [...new Set(leer.map(mesDe))];
   meses.forEach(mes => {
-    const desde = dias.filter(x => mesDe(x) === mes).sort()[0], hasta = dias.filter(x => mesDe(x) === mes).sort().slice(-1)[0];
+    const desde = leer.filter(x => mesDe(x) === mes).sort()[0], hasta = leer.filter(x => mesDe(x) === mes).sort().slice(-1)[0];
     [['resumen', 'resumen'], ['nt', 'noTrabajados']].forEach(([clave, ruta]) => {
       const q = R(`${ruta}/${mes}`).orderByKey().startAt(desde).endAt(hasta + '~');
       q.on('value', s => { Object.keys(PEND[clave]).filter(k => mesDe(k) === mes).forEach(k => delete PEND[clave][k]);
@@ -2723,6 +3059,14 @@ function empiezaEn(fecha, turno){
   const d = Calculo.deFecha(fecha).getTime(), h = 3600000;
   return turno === 1 ? d + 6 * h : turno === 2 ? d + 14 * h : d + 21.5 * h;
 }
+/** Turnos esperados. SPEC-020: en acondicionado, si el viernes fue de 12 horas el sábado solo espera el turno 1. */
+function esperadosDe(k, fecha){
+  const esp = esquemaDe(k, fecha), m = CAT.maquinas[k];
+  if(!m || !esAcond(m.area) || Calculo.deFecha(fecha).getDay() !== 6) return esp;
+  const vie = Calculo.sumarDias(fecha, -1);
+  const doce = [1, 2].some(t => { const r = PEND.resumen[idReporte(vie, k, t)]; return r && !r.anulado && +r.jornada === 12; });
+  return doce ? esp.filter(t => t !== 2) : esp;
+}
 function dibujarPendientes(dias){
   const ahora = Date.now();
   let esperados = 0, capt = 0, nt = 0, falta = 0;
@@ -2731,7 +3075,7 @@ function dibujarPendientes(dias){
       const maqs = maquinasDe(aid);
       if(!maqs.length) return '';
       const filas = maqs.map(([k]) => {
-        const esp = esquemaDe(k, fecha);
+        const esp = esperadosDe(k, fecha);
         const celdas = [1, 2, 3].map(t => {
           const id = idReporte(fecha, k, t), n = PEND.nt[id], es = esp.includes(t);
           let r = PEND.resumen[id];
@@ -3981,8 +4325,8 @@ function pintarCatalogos(sub){
     $('cat-subnav').innerHTML = '';
     $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Base vacía</div>
       <p class="mini">Carga los catálogos iniciales (Anexo C de SPECS.md): 9 áreas (Refilado, Pegado, Revisado, Corte y Digital apagadas) y qué familia de
-      Mantenimiento va en cada una, los objetivos del Excel para FL1 a FL4, RT5 a RT7 y LAM1, 46 conceptos de paro y merma con su detalle, 15 causas y 6 causas
-      de turno no trabajado. Las máquinas salen del catálogo de Mantenimiento. Después todo se edita aquí.</p>
+      Mantenimiento va en cada una, los objetivos del Excel para FL1 a FL4, RT5 a RT7, LAM1 y las 15 máquinas de acondicionado, los conceptos de paro y
+      merma con su detalle, 15 causas y 6 causas de turno no trabajado. Las máquinas salen del catálogo de Mantenimiento. Después todo se edita aquí.</p>
       ${MANTO.error ? `<div class="aviso aviso-amber">${MANTO.deCopia ? 'Mantenimiento no respondió; se usa la copia de este equipo.' : 'No se pudo leer el catálogo de máquinas de Mantenimiento: ' + esc(MANTO.error)}</div>` : `<div class="mini">Mantenimiento tiene ${MANTO.lista.length} equipos con clave.</div>`}
       <button class="btn" onclick="cargarSemilla()">Cargar catálogos iniciales</button></div>`;
     return;
@@ -3995,8 +4339,9 @@ async function cargarSemilla(){
   if(!(await confirmar('Cargar catálogos iniciales', 'Se escriben en la base las áreas, qué familia de Mantenimiento va en cada área, los objetivos y turnos esperados de cada máquina, los conceptos y las causas (Anexo C). Las máquinas no se cargan: salen del catálogo de Mantenimiento.', 'Cargar'))) return;
   try{
     await R('catalogos').set(JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
-      causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias,
+      causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias, materiales: SEMILLA.materiales,
       reglas: Object.assign({}, SEMILLA.reglas, {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre}),
+      acondicionado: {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre},
       cargados: {en: Date.now(), porNomina: sesion.nomina}})));
     await cargarCatalogos(); toast('Catálogos cargados.'); armarNav(); verPagina('catalogos');
   }catch(e){ toast('No se pudieron cargar: ' + e.message, true); }
@@ -4217,7 +4562,78 @@ function catAreas(){
     ${Object.entries(CAT.areas).sort(porOrden).map(([id, a]) => `<tr class="clic" onclick="editarArea('${id}')"><td><b>${esc(a.nombre)}</b></td><td>${esc(a.grupo || '')}</td>
       <td>${esc(a.campoProduccion || '')} (${esc(a.unidad || '')})</td><td>${Object.keys(a.indicadores || {}).filter(k => a.indicadores[k]).join(', ') || '—'}</td>
       <td>${maquinasDe(id, true).map(([k]) => esc(k)).join(', ') || '—'}</td><td>${a.activa ? '<span class="pill p-green">activa</span>' : '<span class="pill p-gris">inactiva</span>'}</td></tr>`).join('')}
-    </table></div></div>`;
+    </table></div></div>
+    <div class="card" style="margin-top:12px" id="cat-acond"><div class="card-t">Catálogo de acondicionado</div>
+      <div class="nota" style="margin-bottom:8px">Refilado, Pegado, Revisado y Corte: qué se captura, los conceptos de paro y merma de su Excel (17 nuevos y
+        28 que ya existían y se abren a estas áreas), a qué proceso se le carga la merma que viene de otro, y los objetivos de las 15 máquinas
+        (SPEC-020). No cambia nada de impresión ni lo que ya editaste. Las áreas quedan como estén: actívalas aquí arriba cuando se empiece a capturar.</div>
+      ${CAT.acondicionado ? `<div class="mini" style="margin-bottom:8px">Cargado el ${esc(new Date(CAT.acondicionado.en).toLocaleString('es-MX'))} por ${esc(CAT.acondicionado.porNombre || CAT.acondicionado.porNomina || '')}. Volver a cargarlo solo agrega lo que falte.</div>` : ''}
+      <button class="btn ${CAT.acondicionado ? 'btn-2' : ''}" id="cat-acond-ok" onclick="cargarAcondicionado()">Cargar catálogo de acondicionado</button></div>
+    <div class="card" style="margin-top:12px" id="cat-mat"><div class="card-t">Materiales <span class="der"><button class="btn btn-sm" onclick="editarMaterial('')">Agregar</button></span></div>
+      <div class="nota" style="margin-bottom:8px">Para estimar en metros la merma que se pesa en kilos (SPEC-020): metros = kg × 1000 ÷ (micras × densidad × eje en m).
+        El calibre sale del código del sustrato de la galería (PETG40H = 40 micras); un código cuyo número no es el calibre se da de alta aparte con sus micras.</div>
+      <div class="tabla-wrap"><table class="t" id="cat-mat-tabla"><tr><th>Código</th><th>Nombre</th><th class="num">Densidad (g/cm³)</th><th class="num">Micras</th><th>Nota</th></tr>
+      ${Object.entries(CAT.materiales || {}).sort((a, b) => a[0].localeCompare(b[0])).map(([k, m]) => `<tr class="clic" onclick="editarMaterial('${esc(k)}')"><td><b>${esc(k)}</b></td>
+        <td>${esc(m.nombre || '')}</td><td class="num">${m.densidad ? String(m.densidad) : '—'}</td><td class="num">${m.micras ? String(m.micras) : 'del código'}</td><td>${esc(m.nota || '')}</td></tr>`).join('')
+        || '<tr><td colspan="5" class="mini">Sin materiales.</td></tr>'}</table></div></div>`;
+}
+/** SPEC-020: agrega lo de acondicionado a una base que ya tiene catálogos, sin pisar lo editado. */
+async function cargarAcondicionado(){
+  if(!(await confirmar('Cargar catálogo de acondicionado', 'Se agregan las cuatro áreas de acondicionado con lo que capturan, sus conceptos de paro y merma, los objetivos de REF1 a COR3 que todavía no tengan y los materiales para estimar la merma. Lo de impresión y lo que ya editaste no cambia. Las áreas quedan como estén.', 'Cargar'))) return;
+  const up = {}, A = SEMILLA.ACOND, base = 'catalogos/';
+  A.forEach(id => {
+    const sem = SEMILLA.areas[id], act = CAT.areas[id] || {};
+    const v = Object.assign({}, sem, {activa: !!act.activa, nombre: act.nombre || sem.nombre});
+    if(act.mermaUnidad){ v.mermaUnidad = act.mermaUnidad; if(act.mermaMetrosDesde) v.mermaMetrosDesde = act.mermaMetrosDesde; }
+    up[base + 'areas/' + id] = JSON.parse(JSON.stringify(v));
+  });
+  const hojas = new Set(A.map(a => SEMILLA.areas[a].hoja));
+  Object.entries(SEMILLA.conceptos).forEach(([id, c]) => {
+    const en = A.filter(a => c.areas && c.areas[a]); if(!en.length) return;
+    const act = CAT.conceptos[id], k = base + 'conceptos/' + id + '/';
+    if(!act){ up[base + 'conceptos/' + id] = JSON.parse(JSON.stringify(c)); return; }
+    en.forEach(a => { up[k + 'areas/' + a] = true; });
+    Object.entries(c.excel || {}).filter(([h]) => hojas.has(h)).forEach(([h, col]) => { up[k + 'excel/' + h] = col; });
+    Object.entries(c.origen || {}).forEach(([a, o]) => { up[k + 'origen/' + a] = o; });
+    Object.entries(c.ordenEn || {}).forEach(([a, n]) => { up[k + 'ordenEn/' + a] = n; });
+    en.filter(a => (c.noRestaDisp || {})[a]).forEach(a => { up[k + 'noRestaDisp/' + a] = true; });
+  });
+  Object.entries(SEMILLA.maquinas).filter(([k]) => /^(REF|PEG|REV|COR)\d+$/.test(k)).forEach(([k, m]) => {
+    const p = CAT.propias[k] || {};
+    if(!p.objetivos || !Object.keys(p.objetivos).length) up[`${base}maquinas/${k}/objetivos`] = JSON.parse(JSON.stringify(m.objetivos));
+    if(!p.esquema || !Object.keys(p.esquema).length) up[`${base}maquinas/${k}/esquema`] = JSON.parse(JSON.stringify(m.esquema));
+  });
+  Object.entries(SEMILLA.materiales).forEach(([k, m]) => { if(!(CAT.materiales || {})[k]) up[base + 'materiales/' + k] = m; });
+  up[base + 'acondicionado'] = {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre || ''};
+  try{ await R('').update(up); }
+  catch(e){ toast('No se pudo cargar: ' + (e.message || e), true); return; }
+  await cargarCatalogos(false);
+  $('cap-area').innerHTML = '';
+  pintarCatalogos('areas');
+  toast('Catálogo de acondicionado cargado. Activa las áreas cuando se empiece a capturar.');
+}
+function editarMaterial(k){
+  const m = (CAT.materiales || {})[k] || {};
+  abrirModal(`<div class="modal-t">${k ? 'Material ' + esc(k) : 'Nuevo material'}</div>
+    <div class="row"><div><label>Código o inicio del código</label><input id="mt-k" value="${esc(k)}" ${k ? 'disabled' : ''} placeholder="PETG"></div>
+      <div><label>Nombre</label><input id="mt-n" value="${esc(m.nombre || '')}"></div></div>
+    <div class="row"><div><label>Densidad (g/cm³)</label><input id="mt-d" inputmode="decimal" value="${m.densidad ?? ''}" placeholder="1.30"></div>
+      <div><label>Micras (si el número del código no es el calibre)</label><input id="mt-m" inputmode="decimal" value="${m.micras ?? ''}"></div></div>
+    <div><label>Nota</label><input id="mt-nota" value="${esc(m.nota || '')}"></div>
+    <div class="nota">«PETG» vale para todos los códigos que empiezan así (PETG40H, PETG45R…). Un código completo, como PETG240, manda sobre el de su familia.</div>
+    <div class="modal-pie">${k ? '<button class="btn btn-2" id="mt-del" style="margin-right:auto">Quitar</button>' : ''}<button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mt-ok">Guardar</button></div>`);
+  $('mt-ok').onclick = async () => {
+    const id = (k || $('mt-k').value).trim().toUpperCase();
+    if(!/^[A-Z][A-Z0-9]*$/.test(id)){ toast('El código solo lleva letras y números.', true); return; }
+    const d = num($('mt-d').value), mi = num($('mt-m').value);
+    if(!(d > 0) && !(mi > 0)){ toast('Escribe la densidad o las micras.', true); return; }
+    const v = {nombre: $('mt-n').value.trim() || id};
+    if(d > 0) v.densidad = d; if(mi > 0) v.micras = mi; if($('mt-nota').value.trim()) v.nota = $('mt-nota').value.trim();
+    if(await guardarCat('materiales/' + id, v, 'Material guardado.')){ CAT.materiales[id] = v; cerrarModal(); catAreas(); }
+  };
+  if(k) $('mt-del').onclick = async () => {
+    if(await guardarCat('materiales/' + k, null, 'Material quitado.')){ delete CAT.materiales[k]; cerrarModal(); catAreas(); }
+  };
 }
 function editarArea(id){
   const a = CAT.areas[id]; const IND = {velocidad:'Velocidad', disponibilidad:'Disponibilidad', productividad:'Productividad', merma:'Merma', cambio:'Tiempo de cambio'};
@@ -4228,12 +4644,22 @@ function editarArea(id){
     <label>Indicadores que se exigen</label><div>${Object.entries(IND).map(([k, n]) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-weight:500;color:var(--text)">
       <input type="checkbox" style="width:auto" class="ea-ind" value="${k}" ${(a.indicadores || {})[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
     <div class="nota">Un indicador sin objetivos en las máquinas del área no se evalúa.</div>
+    ${a.grupo === 'ACONDICIONADO' ? `<div class="row" style="margin-top:8px"><div><label>La merma se captura en</label><select id="ea-mu">
+        <option value="kg" ${a.mermaUnidad === 'kg' ? 'selected' : ''}>kilos (se estima en metros, no se evalúa)</option>
+        <option value="metros" ${a.mermaUnidad !== 'kg' ? 'selected' : ''}>metros (se evalúa)</option></select></div>
+      <div><label>En metros desde</label><input id="ea-mud" type="date" value="${esc(a.mermaMetrosDesde || '')}"></div></div>
+      <div class="nota">Los reportes guardan la unidad con que se capturaron: los anteriores a esa fecha se quedan en kilos (SPEC-020).</div>` : ''}
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ea-act" ${a.activa ? 'checked' : ''}> Activa</label>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="ea-ok">Guardar</button></div>`);
   $('ea-ok').onclick = async () => {
     const ind = {}; document.querySelectorAll('.ea-ind:checked').forEach(x => ind[x.value] = true);
     const v = Object.assign({}, a, {nombre: $('ea-nom').value.trim() || a.nombre, campoProduccion: $('ea-campo').value.trim() || 'Cantidad',
       unidad: $('ea-uni').value, indicadores: ind, activa: $('ea-act').checked});
+    if($('ea-mu')){
+      v.mermaUnidad = $('ea-mu').value;
+      if(v.mermaUnidad === 'metros'){ v.mermaMetrosDesde = $('ea-mud').value || (a.mermaUnidad === 'kg' ? Calculo.aFecha(new Date()) : a.mermaMetrosDesde || null); if(!v.mermaMetrosDesde) delete v.mermaMetrosDesde; }
+      else delete v.mermaMetrosDesde;
+    }
     if(await guardarCat('areas/' + id, JSON.parse(JSON.stringify(v)), 'Área guardada.')){ cerrarModal(); $('cap-area').innerHTML = ''; }
   };
 }

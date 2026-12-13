@@ -82,6 +82,13 @@ equipo y lo avisa arriba.
 `impredimex-procesos`, igual que Calidad. Si falla, el supervisor elige el
 tipo a mano y el reporte se guarda igual.
 
+**Acondicionado** (v1.10.0, SPEC-020). En una base que ya tiene catálogos:
+Catálogos → Áreas → **Cargar catálogo de acondicionado** (no pisa lo editado),
+revisar los objetivos de REF1 a COR3 en Máquinas, activar cada área en Áreas y
+dar papel Supervisor en RRHH a quien la captura. Las 15 máquinas deben existir
+en Mantenimiento con familia Refilado, Pegado, Revisión o Corte. No hay que
+publicar reglas.
+
 **Rechazos de Calidad** (v1.9.0). El tablero lee `cal/merma2` (Merma →
 «Rechazos registrados») con esa misma sesión anónima, por mes. Solo lectura;
 no hace falta cambiar reglas en ninguna base. Si falla, el tablero sigue y
@@ -160,6 +167,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (70 casos por papel) | `node pruebas/reglas.test.js` |
 | `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono, nómina del operador (158 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
 | `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos, reporte del operador en hoja carta y desglose por operador de lo guardado antes sin cobertura ni columna «Debajo», metros producidos de inicio supervisores con «Mi reporte», gráficas de merma y cambio y firma de enterado (123 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
+| `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (50 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/calidad.test.js` | Rechazos de Calidad en el tablero (SPEC-014): máquina que genera, nómina limpia, solo el rechazo, registros viejos de un solo defecto, máquinas que no son de Producción, tarjetas, tendencia, por máquina, filtros, reporte del operador y «Mi reporte», Calidad caída, consulta y cómo se calcula (35 casos) | `NODE_PATH=$(npm root -g) node pruebas/calidad.test.js` |
 | `pruebas/indicadores.test.js` | Reglas de la empresa (SPEC-008): se activan al entrar el administrador a una base de antes, se prenden y apagan en Catálogos → Indicadores y en Conceptos, y el recálculo pone parejo lo guardado sin tocar lo capturado ni la merma ni los anulados (32 casos) | `NODE_PATH=$(npm root -g) node pruebas/indicadores.test.js` |
 | `pruebas/deshacer.test.js` | Deshacer una importación con dos Excel armados en la prueba: solo se borra lo de ese archivo, lo de la app queda idéntico (reportes, resúmenes, acumulados de OP, no trabajados, acciones), se conservan los turnos tocados en la app, revisar y cancelar no borran, se recupera reimportando, cargas viejas sin meses (27 casos) | `NODE_PATH=$(npm root -g) node pruebas/deshacer.test.js` |

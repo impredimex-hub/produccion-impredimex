@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.9.0
+**Versión vigente:** 1.10.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -253,7 +253,8 @@ Cada área define qué se captura en ella:
 
 Refilado, Pegado, Revisado, Corte y Digital se crean desde el principio como
 **inactivas**. Se activan cuando el área tenga definidos su unidad, sus
-conceptos y sus objetivos; no requiere publicar código.
+conceptos y sus objetivos; no requiere publicar código. Desde la v1.10.0 las
+cuatro de acondicionado traen todo eso (SPEC-020) y solo falta activarlas.
 
 ### Máquinas
 Las máquinas son las del **catálogo de Mantenimiento** (`manto_db/maquinas`
@@ -1181,6 +1182,116 @@ como hoy la lee Calidad.
   versión).
 - Pantalla de marca mientras se confirma la sesión compartida, como Control de
   Procesos.
+
+---
+
+# SPEC-020 — Acondicionado
+
+**Estado:** implementado (v1.10.0, fase 1: captura)
+
+### Por qué
+Refilado, Pegado, Revisado y Corte se capturan en «Captura acondicionado
+2026.xlsx», una pestaña por área. En 2026 son 9,155 renglones, unos 17
+reportes de máquina y turno al día. En las cuatro pestañas se borró la
+columna de metros recibidos: el Excel no da merma de ningún área en 2026, ni
+velocidad, productividad o cumplimiento de refilado. Decisiones del 12 y 13
+de diciembre de 2026 (propuesta en el doc «Propuesta: captura de
+Acondicionado en la app de Producción»).
+
+### Qué queda igual que en impresión
+El reporte de turno (SPEC-006): máquina, fecha y turno, con un tramo por OP;
+operador por nómina, etiqueta de la galería, paros con su detalle, borrador,
+cierre con explicación, correcciones, Pendientes, tablero y reportes. Los
+objetivos son por máquina, con vigencia, y la disponibilidad objetivo sale
+como en impresión: metros por turno ÷ (velocidad × minutos del turno). Las
+reglas de la empresa de disponibilidad (SPEC-008) aplican igual.
+
+### Las cuatro áreas
+| Área | Qué se captura | Merma | Objetivos (Excel 2026) |
+|---|---|---|---|
+| Refilado (REF1–REF3) | Metros refilados | Metros por concepto; se evalúa | 210 m/min, 55,000 m por turno, merma 0.8% |
+| Pegado (PEG1–PEG3) | Metros pegados | kg por concepto | 350 m/min, 125,000 m (PEG3: 30,000), merma 1.4% |
+| Revisado (REV1–REV4, REV6, REV8) | Metros revisados | kg por concepto | 150 m/min, 45,000 m, merma 1% |
+| Corte (COR1–COR3) | Piezas cortadas | kg por concepto | 22 m/min, 7,000 m, merma 1% |
+
+Indicadores: velocidad, disponibilidad, productividad, merma y cumplimiento.
+Sin tiempo de cambio, como su Excel. Turnos esperados: 1 y 2 de lunes a
+sábado.
+
+### Corte: piezas a metros
+Los metros son piezas × desarrollo de la etiqueta (cm) ÷ 100, como el Excel.
+El desarrollo sale de la galería de Calidad; si no lo trae, el supervisor lo
+escribe en el tramo y la app dice que fue a mano. Todos los indicadores de
+corte van en metros.
+
+### Merma
+- **Fórmula:** conceptos de merma ÷ metros procesados, igual que impresión.
+- **Unidad por área:** `mermaUnidad` = `kg` o `metros`, y `mermaMetrosDesde`
+  (fecha) cuando pasa a metros; se cambia en Catálogos → Áreas. Cada reporte
+  guarda la unidad con que se creó (`mermaUnidad`), así un cambio no altera los
+  anteriores. Pegado, revisado y corte la pesan en kg y deben pasar a metros a
+  corto o mediano plazo.
+- **Mientras sea en kg no se evalúa:** sin % de merma, no cuenta como
+  incumplida, y el **cumplimiento sale de velocidad, disponibilidad y
+  productividad** (promedio de tres). El tablero no la suma en la merma.
+- **Merma estimada en metros** (solo se muestra): metros = kg × 1000 ÷
+  (micras × densidad × eje en m). El tramo guarda de la galería el eje
+  (`Med_eje`) y los sustratos (`Sustrato1`–`3`); las micras salen del código
+  (PETG40H = 40). La densidad está en Catálogos → Áreas → Materiales (PETG
+  1.30, PVC 1.38; PETG240 se toma como 40 micras, por confirmar). Si falta un
+  dato, la app dice cuál. Con la galería de 2026 se convierten 9 de cada 10
+  renglones.
+- **Merma de otro proceso:** un concepto puede tener `origen` por área (a quién
+  se le carga cuando se captura ahí): IMPRESION, REFILADO, PEGADO o ANTERIOR.
+  Se ve en el reporte, en su propio grupo, pero no cuenta en la merma del área
+  que la encontró. Ejemplos: defectos de pegado en revisado → pegado; mal
+  refilado en pegado → refilado; falla de adhesivo en corte → pegado; defectos
+  de impresión en refilado, revisado y corte → impresión. El arranque de corte
+  sí es de corte. Cargarla a la máquina que la generó, por OP, es la fase 3.
+
+### Turnos de 12 horas
+En 2026 el 22% de los días-máquina fueron de 12 horas, solo de lunes a
+viernes, y no se decide por área ni por semana. Por eso la **jornada se elige
+en cada reporte** (`jornada`: 8 o 12):
+
+| Turno | 8 horas | 12 horas |
+|---|---|---|
+| 1 | 06:00 a 14:00 | 06:00 a 18:00 |
+| 2 | 14:00 a 21:30 | 18:00 a 06:00 |
+
+- Al elegir máquina y fecha, la app propone la jornada que tuvo esa máquina el
+  último día de lunes a viernes antes; el sábado propone 8 horas. Si el
+  supervisor ya eligió turno, no lo cambia.
+- Las horas de cada OP se revisan contra la ventana de esa jornada
+  (`fueraDeTurno` con jornada). Dentro del reporte se puede cambiar.
+- La producción esperada sale de los minutos capturados; la disponibilidad
+  objetivo es la del turno 1 o 2.
+- Pendientes: si el viernes la máquina trabajó de 12 horas, el sábado solo
+  espera el turno 1.
+- Impresión no cambia: un turno de 12 horas se captura como dos reportes.
+
+### Catálogo
+- Semilla: las cuatro áreas (apagadas), 17 conceptos nuevos (5 de paro y 12 de
+  merma), 28 existentes que se abren a estas áreas, el orden de los botones por
+  área según el uso de 2026 (`ordenEn`), la columna del Excel de cada concepto
+  en cada pestaña, los objetivos de las 15 máquinas y los materiales.
+- **«Cargar catálogo de acondicionado»** (Catálogos → Áreas): agrega todo eso a
+  una base que ya tiene catálogos sin pisar lo editado. Los conceptos que ya
+  existen solo se abren a estas áreas; las máquinas que ya tienen objetivos o
+  turnos los conservan; las áreas quedan activas o apagadas como estén.
+- Los auditores de Calidad («Auditor 1» y «Auditor 2» de corte) no se llevan:
+  son del rol de Calidad.
+
+### Resumen del turno
+Además de lo de SPEC-018: `jornada`, `mermaUnidad`, `mermaKg` (merma propia en
+kg), `mermaEst` ({m, L, kgSin}: metros estimados, metros producidos de los
+tramos que se pudieron estimar y kg que no) y `mermaPrevia` (por origen, en la
+unidad del área).
+
+### Pendiente (fases 2 y 3)
+- Importar el Excel de acondicionado 2026 con «Deshacer importación».
+- Tablero y reportes con el grupo Acondicionado y la merma de otro proceso
+  cargada, por OP, a la máquina que la generó.
 
 ---
 
