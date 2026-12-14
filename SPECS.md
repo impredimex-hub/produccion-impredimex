@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.14.0
+**Versión vigente:** 1.15.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -371,6 +371,40 @@ de lunes a jueves.
 - La app propone turno y fecha por la hora del teléfono, como Control de
   Procesos. El supervisor los puede cambiar, porque captura después.
 - La fecha es la del día en que empieza el turno (R4).
+
+### Pasar el reporte a otro turno (v1.15.0)
+
+Decisión del 14 de diciembre de 2026. Los supervisores a veces capturan fuera
+de su horario: a las 15:00 la app propone el turno 2, y el del turno 1 que
+captura tarde lo abre sin darse cuenta.
+
+- **Lo propone el reporte.** Si las horas de todas sus OP caben en otro turno
+  y no en el suyo, el reporte avisa arriba, por ejemplo: «Las horas que
+  capturaste son del turno 1 (06:00 a 14:00)». Al lado pone el botón «Pasar
+  al turno 1».
+  - La fecha es la del reporte. Si ese turno todavía no empieza, es la del día
+    anterior. Así, el turno 3 que se captura a las 7 de la mañana va al día en
+    que empezó.
+  - En acondicionado también se prueba la otra jornada (8 o 12 horas).
+- **«Cambiar turno»** en el encabezado de un borrador permite elegir a mano la
+  fecha y el turno (y la jornada, en acondicionado).
+- **Qué se mueve.** El reporte pasa con todo lo capturado. Su turno anterior
+  queda libre: se borran su reporte, su resumen y sus renglones en el
+  acumulado de la OP, todo en un solo paso con el nuevo.
+  - Si el borrador no se había enviado, solo cambia en el equipo.
+  - Si no se puede enviar, el reporte se queda como estaba.
+- **Cuándo no se puede:**
+  - Solo se mueve un borrador. Un turno cerrado lo corrige el administrador.
+  - Si el turno de destino ya tiene reporte, se avisa quién lo capturó y no
+    se mueve.
+  - Si ya pasó el plazo del turno de destino (el final del día siguiente), no
+    se mueve.
+  - Si el destino estaba marcado como no trabajado, se avisa y se quita la
+    marca, como al capturarlo.
+- **Reglas (SPEC-017).** El supervisor ya puede borrar su propio borrador
+  dentro de su plazo, y su resumen junto con él. El borrador cerrado, el de
+  otro supervisor, el que pasó de plazo y el del Excel siguen sin poderse
+  borrar.
 - Los minutos de cada tramo salen de su hora de inicio y fin, y cruzan la
   medianoche igual que la fórmula del Excel.
 
@@ -1213,7 +1247,8 @@ como hoy la lee Calidad.
 - `SUPERVISOR` escribe reportes, tramos, turnos no trabajados, explicaciones
   y acciones; modifica solo los reportes que él capturó, mientras están en
   borrador y dentro del plazo (SPEC-012). Un reporte cerrado ya no lo escribe,
-  ni su resumen.
+  ni su resumen. Desde la v1.15.0 también borra esos borradores, con su
+  resumen, para pasarlos a otro turno (SPEC-004).
 - `ADMIN` escribe todo, incluidos catálogos e importación.
 - Los resúmenes y acumulados por OP solo se escriben junto con su reporte
   (escritura en un solo paso).

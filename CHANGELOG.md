@@ -7,6 +7,38 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.15.0] — 2026-12-14
+
+### Agregado
+
+- **Pasar el reporte a otro turno** (SPEC-004). Es para el supervisor que
+  captura fuera de su horario y abrió el turno que la app propone por la
+  hora.
+  - Si las horas de todas las OP son de otro turno, el reporte lo avisa
+    arriba y ofrece «Pasar al turno N». La fecha es la del reporte, o la del
+    día anterior si ese turno todavía no empieza.
+  - «Cambiar turno» en el encabezado del borrador permite elegir fecha y turno
+    a mano.
+  - El reporte pasa con todo lo capturado. El turno anterior queda libre: su
+    reporte, su resumen y su acumulado de OP se borran en el mismo paso.
+  - No se mueve si el destino ya tiene reporte (se avisa quién lo capturó),
+    si el destino pasó de plazo o si todavía no empieza. Si el destino estaba
+    como no trabajado, se avisa y se quita la marca.
+  - Si no se puede enviar, el reporte se queda como estaba.
+- La nota del selector dice que el turno propuesto se cambia si capturas uno
+  que ya pasó.
+
+### Reglas — hay que publicarlas
+
+- El supervisor puede borrar su propio borrador, con su resumen, dentro de su
+  plazo. Lo cerrado, lo de otro supervisor, lo vencido, lo anulado y lo del
+  Excel siguen sin poderse borrar (`pruebas/reglas.test.js`, 83 casos).
+- Hasta que se publiquen, pasar de turno un borrador que ya se envió marca
+  error y el reporte se queda como estaba. Uno que no se había enviado sí se
+  mueve.
+
+---
+
 ## [1.14.0] — 2026-12-14
 
 ### Cambiado

@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.14.0';
+  const VERSION = '1.15.0';
 </script>
 
 <style>
@@ -528,7 +528,7 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
           <select id="cap-turno"><option value="1">1 · 06:00 a 14:00</option><option value="2">2 · 14:00 a 21:30</option><option value="3">3 · 21:30 a 06:00</option></select></div>
       </div>
       <button class="btn" id="cap-abrir" onclick="abrirDesdeSelector()">Abrir reporte</button>
-      <div class="nota">Si ya existe el reporte de esa máquina, fecha y turno, se abre; no se duplica.</div>
+      <div class="nota">Se propone el turno que va por la hora; si capturas uno que ya pasó, cámbialo aquí. Si ya existe el reporte de esa máquina, fecha y turno, se abre; no se duplica.</div>
     </div>
     <div id="cap-reporte"></div>
   </section>
@@ -2017,6 +2017,110 @@ function puedeEditar(data){
   if(sesion.rol !== 'SUPERVISOR' || data.origen === 'excel' || data.estado === 'cerrado') return false;
   return data.supervisorNomina === sesion.nomina && Date.now() < (data.limite || 0);
 }
+/*
+ * SPEC-004 (v1.15.0): pasar el reporte a otro turno. El supervisor a veces
+ * captura fuera de su horario y abre el turno que la app propone por la hora.
+ */
+const opcionesTurno = area => (esAcond(area) ? TURNOS_ACOND : TURNOS_8).map(([v, x]) => { const [t, j] = v.split('/'); return {turno: +t, jornada: j === '12' ? 12 : 8, txt: x}; });
+/** El turno de una fecha ya empezó (o ya pasó). */
+const turnoEmpezo = (fecha, turno, jornada) => { const d = Calculo.deFecha(fecha), h = Calculo.horarioDe(turno, jornada);
+  d.setMinutes(h.ini); return d.getTime() <= Date.now(); };
+/**
+ * Si las horas de todas las OP caben en otro turno y no en el suyo, ese turno
+ * (con su fecha: la del reporte, o la del día anterior si ese turno todavía no empieza).
+ */
+function turnoQueCabe(d){
+  const ts = Object.values(d.tramos || {}).filter(t => t.inicio && t.fin);
+  if(!ts.length) return null;
+  const j = +d.jornada === 12 ? 12 : 8, cabe = (n, jj) => ts.every(t => !Calculo.fueraDeTurno(n, t.inicio, t.fin, jj));
+  if(cabe(+d.turno, esAcond(d.area) ? j : 8)) return null;
+  const ops = opcionesTurno(d.area).sort((a, b) => (b.jornada === j) - (a.jornada === j));   // primero la misma jornada
+  const o = ops.find(x => !(x.turno === +d.turno && x.jornada === j) && cabe(x.turno, x.jornada));
+  if(!o) return null;
+  const fecha = turnoEmpezo(d.fecha, o.turno, o.jornada) ? d.fecha : Calculo.sumarDias(d.fecha, -1);
+  return Object.assign({fecha}, o);
+}
+function pintarOtroTurno(){
+  const el = $('cap-otro-turno'); if(!el || !REP) return;
+  const d = REP.data, o = REP.editable && REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado' ? turnoQueCabe(d) : null;
+  if(!o){ el.innerHTML = ''; return; }
+  const h = esc(Calculo.horarioDe(o.turno, o.jornada).txt), mismo = o.turno === +d.turno && o.fecha === d.fecha;   // solo cambia la jornada
+  el.innerHTML = `<div class="aviso aviso-amber" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <span style="flex:1;min-width:220px">${mismo ? `Las horas que capturaste son de la <b>jornada de ${o.jornada} h</b> (${h}).`
+      : `Las horas que capturaste son del <b>turno ${o.turno}${esAcond(d.area) ? ` de ${o.jornada} h` : ''}</b> (${h}${o.fecha !== d.fecha ? ', ' + esc(fechaCorta(o.fecha)) : ''}), no del turno ${d.turno}${o.fecha !== d.fecha ? ' del ' + esc(fechaCorta(d.fecha)) : ''}.`}</span>
+    <button class="btn btn-sm" data-c="pasarTurno" data-fecha="${o.fecha}" data-turno="${o.turno}" data-jornada="${o.jornada}">${mismo ? `Cambiar a ${o.jornada} h` : `Pasar al turno ${o.turno}`}</button></div>`;
+}
+function modalCambiarTurno(){
+  if(!REP || !REP.editable) return;
+  const d = REP.data, j = +d.jornada === 12 ? 12 : 8, actual = `${d.turno}/${esAcond(d.area) ? j : 8}`;
+  abrirModal(`<div class="modal-t">Cambiar turno</div>
+    <div class="mini" style="margin-top:6px">El reporte de <b>${esc(d.maquina)}</b> pasa, con todo lo capturado, a la fecha y el turno que elijas. Su turno actual queda libre.</div>
+    <div class="row" style="margin-top:12px"><div><label for="ct-fecha">Fecha</label><input id="ct-fecha" type="date" value="${d.fecha}"></div>
+      <div><label for="ct-turno">Turno</label><select id="ct-turno">${opcionesTurno(d.area).map(o =>
+        `<option value="${o.turno}/${o.jornada}" ${`${o.turno}/${o.jornada}` === actual ? 'selected' : ''}>${esc(o.txt)}</option>`).join('')}</select></div></div>
+    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="ct-ok">Cambiar</button></div>`);
+  $('ct-ok').onclick = () => {
+    const fecha = $('ct-fecha').value, [t, jj] = $('ct-turno').value.split('/');
+    if(!Calculo.deFecha(fecha)){ toast('Elige la fecha.', true); return; }
+    cerrarModal(); pasarATurno(fecha, +t, +jj, true);
+  };
+}
+/** Pasa el borrador abierto a otra fecha y turno; el anterior se borra en el mismo paso. */
+async function pasarATurno(fecha, turno, jornada, yaElegido){
+  if(!REP || !REP.editable || REP.estadoServidor === 'cerrado' || REP.data.estado === 'cerrado') return;
+  const d0 = REP.data, maq = d0.maquina, acond = esAcond(d0.area);
+  jornada = acond && turno !== 3 ? (jornada === 12 ? 12 : 8) : 8;
+  const id = idReporte(fecha, maq, turno), mes = mesDe(fecha), txtTurno = `turno ${turno}${acond ? ` de ${jornada} h` : ''}`;
+  if(id === REP.id){                                   // misma fecha y turno: solo la jornada
+    if(acond && (+d0.jornada === 12 ? 12 : 8) !== jornada){ d0.jornada = jornada; marcarCambio(); pintarReporte(); }
+    return;
+  }
+  const limite = limiteDe(fecha);
+  if(!turnoEmpezo(fecha, turno, jornada)){ toast(`El ${txtTurno} del ${fechaCorta(fecha)} todavía no empieza.`, true); return; }
+  if(sesion.rol !== 'ADMIN' && Date.now() >= limite){
+    toast(`Ya pasó el plazo para capturar el ${txtTurno} del ${fechaCorta(fecha)} (hasta el final del día siguiente).`, true); return; }
+  let r, nt;
+  try{ [r, nt] = await Promise.all([R(`reportes/${mes}/${id}`).once('value'), R(`noTrabajados/${mes}/${id}`).once('value').catch(() => null)]); }
+  catch(e){ toast('No se pudo revisar ese turno: ' + (e.message || e.code), true); return; }
+  if(REP.data !== d0) return;                          // mientras tanto abrió otro reporte
+  if(r.exists()){
+    const o = r.val() || {};
+    await confirmar('Ese turno ya tiene reporte', `<b>${esc(maq)} · ${esc(fechaCorta(fecha))} · turno ${turno}</b> ya lo capturó ${esc(o.supervisorNombre || o.supervisorNomina || 'alguien más')}${o.estado === 'cerrado' ? ' y está cerrado' : ''}. Este reporte no se movió.`, 'Entendido');
+    return;
+  }
+  const marca = nt && nt.exists() ? ` Ese turno estaba marcado como no trabajado (${esc((CAT.noTrabajado[nt.val().causa] || {}).nombre || nt.val().causa)}): se quita la marca.` : '';
+  if(!yaElegido || marca){
+    const ok = await confirmar('Pasar el reporte a otro turno', `Pasa, con todo lo capturado, a <b>${esc(maq)} · ${esc(fechaCorta(fecha))} · ${txtTurno}</b> (${esc(Calculo.horarioDe(turno, jornada).txt)}). El turno ${d0.turno} del ${esc(fechaCorta(d0.fecha))} queda libre.${marca}`, 'Pasar al turno ' + turno);
+    if(!ok || REP.data !== d0) return;
+  }
+  if(guardando) await guardando.catch(() => {});
+  clearTimeout(temporizadorGuardado);
+  const antes = REP, data = JSON.parse(JSON.stringify(d0));
+  Object.assign(data, {fecha, turno, limite});
+  if(acond) data.jornada = jornada; else delete data.jornada;
+  const nuevo = Object.assign({}, antes, {id, mes, data, existe: false, estadoServidor: null, guardado: null, sucio: true,
+    ntPrevio: !!(nt && nt.exists()), plegados: new Set(antes.plegados), ultimoError: null,
+    moverDe: antes.existe ? {id: antes.id, mes: antes.mes, previo: antes.guardado ? JSON.parse(antes.guardado) : null} : null});
+  nuevo.editable = puedeEditar(data);
+  REP = nuevo;
+  $('cap-fecha').value = fecha; pintarTurnosCaptura(); $('cap-turno').value = String(turno) + (jornada === 12 ? '/12' : '');
+  if(!nuevo.moverDe){                                  // no estaba en la base: solo cambia en este equipo
+    try{ localStorage.removeItem('prod:rep:' + antes.id); }catch(e){}
+    pintarReporte(); marcarCambio(); toast(`Pasado al ${txtTurno} del ${fechaCorta(fecha)}.`);
+    return;
+  }
+  const ok = await guardar('borrador', {silencioso: true});
+  if(!ok){                                             // no se movió nada: se queda como estaba
+    const e = nuevo.ultimoError;
+    if(REP === nuevo){ REP = antes; $('cap-fecha').value = antes.data.fecha; $('cap-turno').value = String(antes.data.turno) + (+antes.data.jornada === 12 ? '/12' : ''); pintarReporte(); }
+    try{ localStorage.removeItem('prod:rep:' + id); }catch(x){}
+    toast('No se pudo pasar al ' + txtTurno + ': ' + (e ? textoError(e) : 'sin conexión') + '. El reporte se quedó como estaba.', true);
+    return;
+  }
+  pintarReporte();
+  toast(`Pasado al ${txtTurno} del ${fechaCorta(fecha)}.`);
+}
+
 // `creado` hace que un tramo recién agregado no quede vacío: Firebase borra los objetos vacíos.
 function tramoVacio(){ return {creado: Date.now(), operadorNomina:'', operadorNombre:'', inicio:'', fin:'', op:'', etiqueta:'', cantidad:null, paros:{}, merma:{}}; }
 
@@ -2247,7 +2351,9 @@ function pintarReporte(){
     <div class="rep-cab"><b>${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</b> ${estado}
       <span>${esc(area.nombre || d.area)}</span><span>· capturó ${esc(d.supervisorNombre || d.supervisorNomina)}</span>
       ${esAcond(d.area) && +d.turno !== 3 ? `<span class="pill p-gris" id="cap-jornada">jornada de ${+d.jornada === 12 ? 12 : 8} h · ${esc(Calculo.horarioDe(d.turno, d.jornada).txt)}</span>
-        <button class="btn btn-sm btn-2" data-c="jornada" title="Cambia el horario contra el que se revisan las horas">Cambiar a ${+d.jornada === 12 ? 8 : 12} h</button>` : ''}</div>
+        <button class="btn btn-sm btn-2" data-c="jornada" title="Cambia el horario contra el que se revisan las horas">Cambiar a ${+d.jornada === 12 ? 8 : 12} h</button>` : ''}
+      ${REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado' ? '<button class="btn btn-sm btn-2" data-c="cambiarTurno" title="Pasa este borrador, con todo lo capturado, a otra fecha o turno">Cambiar turno</button>' : ''}</div>
+    <div id="cap-otro-turno"></div>
     ${REP.estadoServidor === 'cerrado' ? '<div class="aviso">El turno ya está cerrado: para el supervisor queda bloqueado. Como administrador puedes corregirlo; cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).</div>' : ''}
     <datalist id="dl-componentes">${(COMPONENTES[d.maquina] || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div id="cap-tramos">${tramos.map(([tid, t], i) => htmlTramo(tid, t, i, area)).join('')}</div>
@@ -2444,6 +2550,8 @@ function alClic(e){
   const el = e.target.closest('[data-c]'); if(!el || !REP || !REP.editable) return;
   const c = el.dataset.c, tid = el.dataset.t;
   if(c === 'jornada'){ REP.data.jornada = +REP.data.jornada === 12 ? 8 : 12; marcarCambio(); pintarReporte(); return; }
+  if(c === 'cambiarTurno'){ modalCambiarTurno(); return; }
+  if(c === 'pasarTurno'){ pasarATurno(el.dataset.fecha, +el.dataset.turno, +el.dataset.jornada || 8); return; }
   if(c === 'add') agregarConcepto(tid, el.dataset.tipo, el.dataset.id);
   else if(c === 'del') quitarConcepto(tid, el.dataset.tipo, el.dataset.id);
   else if(c === 'deltramo') quitarTramo(tid);
@@ -2593,6 +2701,7 @@ function recalcular(){
   });
   // SPEC-006: lo imposible se avisa mientras se captura, no hasta cerrar
   mostrarValidacion(validarReporte(d, calc, !!REP.validarParaCerrar));
+  pintarOtroTurno();
   const r = calc.turno;
   $('barra-ind').innerHTML = `<b style="font-size:12px;color:var(--navy-dark)">Turno</b> ` + htmlIndicadores(
       Object.assign({}, r, {cambio: r.cambios.length ? Math.max(...r.cambios) : null}), calc.ind, unidad)
@@ -2875,11 +2984,18 @@ async function guardar(estado, op){
   }
   const up = armarEscritura(rep.id, rep.mes, d, previo, calc);
   if(rep.ntPrevio) up[`noTrabajados/${rep.mes}/${rep.id}`] = null;
+  // SPEC-004 (v1.15.0): pasado de turno; el anterior se borra en el mismo paso
+  const de = rep.moverDe;
+  if(de){
+    up[`reportes/${de.mes}/${de.id}`] = null; up[`resumen/${de.mes}/${de.id}`] = null;
+    Object.entries((de.previo || {}).tramos || {}).forEach(([tid, t]) => { if(t.op) up[`ops/${claveOP(t.op, de.previo.maquina)}/t/${de.id}_${tid}`] = null; });
+  }
   pintarEstadoGuardado('Enviando…');
   guardando = R('').update(up);
   try{
     await guardando;
-    rep.guardado = JSON.stringify(d); rep.existe = true; rep.estadoServidor = d.estado; rep.ntPrevio = false;
+    rep.guardado = JSON.stringify(d); rep.existe = true; rep.estadoServidor = d.estado; rep.ntPrevio = false; rep.moverDe = null;
+    if(de) try{ localStorage.removeItem('prod:rep:' + de.id); }catch(e){}
     if(d.estado === 'cerrado') rep.editable = puedeEditar(d);      // el supervisor ya no lo modifica
     if(REP === rep){ rep.data = d; rep.sucio = false; }
     try{ localStorage.removeItem('prod:rep:' + rep.id); }catch(e){}
@@ -2891,6 +3007,7 @@ async function guardar(estado, op){
     return true;
   }catch(e){
     console.error('Guardar:', e);
+    rep.ultimoError = e;
     pintarEstadoGuardado('No se pudo enviar: ' + (e.code || e.message) + '. Quedó guardado en este equipo.');
     if(!op.silencioso || estado === 'cerrado') toast('No se pudo guardar: ' + (e.message || e.code), true);
     return false;

@@ -39,7 +39,7 @@ ok(!w(base, {'prod/anulados/2026-12/x_1': {maquina: 'FL1'}}, SUP), 'el superviso
     'prod/anulados/2026-12/2026-12-08_FL1_1_1765200000000': rep({anulado: {en: 1, porNomina: '2058', motivo: 'pruebas de trabajo'}})};
   ok(w(conRep(), mover, ADM), 'el administrador anula: mueve el reporte a anulados en un paso');
   ok(!w(conRep(), mover, SUP), 'el supervisor no anula');
-  ok(!w(conRep(), {[R]: null}, SUP), 'el supervisor no borra su reporte');
+  ok(!w(conRep({estado: 'cerrado'}), {[R]: null}, SUP), 'el supervisor no borra un reporte cerrado');
 }
 
 // Catálogos
@@ -74,7 +74,7 @@ ok(!w(cerrado, {[RS]: {estado: 'cerrado', L: 999}}, SUP), 'cerrado: no cambia su
 ok(w(cerrado, {[R]: rep({estado: 'cerrado', tramos: {a: {creado: 1, op: '52001', cantidad: 999}}, historial: {h: {motivo: 'metros mal'}}}), [RS]: {estado: 'cerrado', L: 999}}, ADM), 'cerrado: el administrador sí lo corrige');
 ok(!w(a1, {[R]: rep({estado: 'cerrado', supervisorNomina: '2432'})}, SUP2), 'otro supervisor no lo corrige');
 ok(!w(a1, {[R]: rep({limite: LIM + 86400000})}, SUP), 'no se cambia el límite');
-ok(!w(a1, {[R]: null}, SUP), 'supervisor no borra su reporte');
+ok(w(a1, {[R]: null}, SUP), 'supervisor borra su borrador dentro del plazo (SPEC-004: para pasarlo de turno)');
 ok(!w(a1, {[R + '/anulado']: {motivo: 'x'}}, SUP), 'supervisor no anula');
 ok(w(a1, {[R + '/anulado']: {motivo: 'x'}, [RS + '/anulado']: true}, ADM), 'admin anula');
 const vencido = conRep({limite: AHORA - 1000});
@@ -84,6 +84,28 @@ const excel = conRep({origen: 'excel', supervisorNomina: '1237'});
 ok(!w(excel, {[R]: rep({origen: 'excel'})}, SUP), 'supervisor no corrige lo importado');
 ok(!w(base, {[R]: rep({origen: 'excel', supervisorNomina: null})}, SUP), 'supervisor no importa');
 ok(w(base, {[R]: rep({origen: 'excel', supervisorNomina: null})}, ADM), 'admin importa');
+
+// SPEC-004 (v1.15.0): pasar el borrador a otro turno
+{
+  const R2 = 'prod/reportes/2026-12/2026-12-08_FL1_2', RS2 = 'prod/resumen/2026-12/2026-12-08_FL1_2';
+  const conRS = (extra) => Sim.utiles.poner(conRep(extra), Sim.utiles.partes(RS), {estado: (extra || {}).estado || 'borrador'});
+  const pasar = {[R2]: rep({turno: 2}), [RS2]: {estado: 'borrador'}, [R]: null, [RS]: null,
+    'prod/ops/52001_FL1/t/2026-12-08_FL1_1_a': null, 'prod/ops/52001_FL1/t/2026-12-08_FL1_2_a': {cant: 100}};
+  ok(w(conRS(), pasar, SUP), 'el supervisor pasa su borrador a otro turno en un solo paso');
+  ok(w(conRS(), {[R]: null, [RS]: null}, SUP), 'borra su borrador con su resumen');
+  ok(!w(conRS(), {[RS]: null}, SUP), 'el resumen no se borra sin su reporte');
+  ok(!w(conRS(), {[RS]: null, [R + '/tramos/a/cantidad']: 5}, SUP), 'ni dejando el reporte');
+  ok(!w(conRS(), pasar, SUP2), 'otro supervisor no lo pasa ni lo borra');
+  ok(!w(conRS({estado: 'cerrado'}), {[R]: null, [RS]: null}, SUP), 'un turno cerrado no se borra');
+  ok(!w(conRS({limite: AHORA - 1000}), {[R]: null, [RS]: null}, SUP), 'fuera de plazo no se borra');
+  ok(!w(conRS({origen: 'excel'}), {[R]: null, [RS]: null}, SUP), 'lo importado del Excel no se borra');
+  ok(!w(conRS({anulado: {motivo: 'x'}}), {[R]: null, [RS]: null}, SUP), 'un anulado no se borra');
+  ok(!w(conRS(), {[R]: null, [RS]: null}, CON), 'consulta no borra');
+  ok(!w(conRS(), {[R]: null, [RS]: null}, VIEJA), 'credencial vencida no borra');
+  ok(!w(conRS(), {[R2]: rep({turno: 2, limite: AHORA + 10 * 86400000}), [R]: null, [RS]: null}, SUP), 'al pasarlo no se da más plazo');
+  const ocupado = Sim.utiles.poner(conRS(), Sim.utiles.partes(R2), rep({turno: 2, supervisorNomina: '2432'}));
+  ok(!w(ocupado, pasar, SUP), 'no pisa el reporte de otro en el turno de destino');
+}
 
 // Ops y componentes
 ok(w(base, {'prod/ops/52001_FL1/t/2026-12-08_FL1_1_a': {cant: 1}}, SUP), 'supervisor escribe acumulado de OP');

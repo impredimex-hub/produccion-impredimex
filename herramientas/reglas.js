@@ -44,7 +44,10 @@ const reglas = {
           ` && data.child('estado').val() === 'borrador' && data.child('limite').val() > now && !data.child('anulado').exists()` +
           ` && newData.exists() && newData.child('limite').val() === data.child('limite').val()` +
           ` && newData.child('supervisorNomina').val() === ${YO} && newData.child('origen').val() === 'app'` +
-          ` && !newData.child('anulado').exists())))`,
+          ` && !newData.child('anulado').exists())` +
+          // SPEC-004 (v1.15.0): borra su borrador para pasarlo a otro turno
+          ` || (data.exists() && !newData.exists() && data.child('supervisorNomina').val() === ${YO} && data.child('origen').val() === 'app'` +
+          ` && data.child('estado').val() === 'borrador' && data.child('limite').val() > now && !data.child('anulado').exists())))`,
         '.validate': `newData.hasChildren(['area', 'maquina', 'fecha', 'turno', 'estado', 'tramos'])` +
           ` && newData.child('fecha').isString() && newData.child('fecha').val().beginsWith($mes)` +
           ` && $id === newData.child('fecha').val() + '_' + newData.child('maquina').val() + '_' + newData.child('turno').val()` +
@@ -59,7 +62,14 @@ const reglas = {
         '.write': `${ADMIN} || (${SUP} && ${REP_NUEVO}.child('supervisorNomina').val() === ${YO}` +
           ` && ${REP_NUEVO}.child('origen').val() === 'app' && ${REP_NUEVO}.child('limite').val() > now` +
           ` && root.child('prod/reportes/' + $mes + '/' + $id + '/estado').val() !== 'cerrado'` +
-          ` && !${REP_NUEVO}.child('anulado').exists() && newData.exists() && !newData.child('anulado').exists())`
+          ` && !${REP_NUEVO}.child('anulado').exists() && newData.exists() && !newData.child('anulado').exists())` +
+          // SPEC-004 (v1.15.0): se borra junto con su borrador
+          ` || (${SUP} && !newData.exists() && !${REP_NUEVO}.exists()` +
+          ` && root.child('prod/reportes/' + $mes + '/' + $id + '/supervisorNomina').val() === ${YO}` +
+          ` && root.child('prod/reportes/' + $mes + '/' + $id + '/origen').val() === 'app'` +
+          ` && root.child('prod/reportes/' + $mes + '/' + $id + '/estado').val() === 'borrador'` +
+          ` && root.child('prod/reportes/' + $mes + '/' + $id + '/limite').val() > now` +
+          ` && !root.child('prod/reportes/' + $mes + '/' + $id + '/anulado').exists())`
       } } },
 
       // SPEC-008: acumulados de la OP
