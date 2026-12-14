@@ -72,6 +72,19 @@ database.rules.json: auth.token.app, .nomina, .rol, .emitida (vale 7 días)
 
 El acceso y el papel se dan en **RRHH → Directorio → llave → Producción**.
 
+**Qué ve cada supervisor** (v1.13.0, SPEC-002). Sale del campo
+`departamento` del Directorio, que la app lee al entrar:
+- ACONDICIONADO ve refilado, pegado, revisado, corte y DEP2.
+- OPERACIONES ve digital, flexo, roto, laminado y DEP1.
+- Cualquier otro departamento, o vacío, ve todo.
+
+Administrador y Consulta ven todo. Qué máquina es de qué departamento se
+cambia en Catálogos → Áreas y Catálogos → Máquinas (columna «La ve»).
+
+Es un filtro de la app, no de las reglas: la credencial no trae el
+departamento. Si un supervisor ve de más o de menos, revisa primero su
+departamento en RRHH.
+
 **Catálogo de máquinas.** Con la misma sesión, la app pide una segunda
 credencial `{idToken, app: 'produccion', base: 'manto'}`; el worker la firma
 con `SA_MANTOAPP` y las reglas de Mantenimiento solo le dejan leer
@@ -176,6 +189,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (50 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/importar-acond.test.js` | Importación del Excel de acondicionado (SPEC-020): sin catálogo no importa, encabezados en otros renglones, máquinas mal escritas, avisos, jornada de 12 horas, columnas que se suman, BASE DE DATOS, merma de otro proceso, corte en metros, no duplica, Recalcular y Deshacer (22 casos; 27 con `EXCEL_ACOND`, el archivo real) | `NODE_PATH=$(npm root -g) node pruebas/importar-acond.test.js` |
 | `pruebas/reportes.test.js` | La lista de Reportes (SPEC-012, v1.12.0): columna Operador (padrón, dos operadores, sin desglose de antes de la v1.7.0 que se arma y guarda el administrador), filtros de lista de Fecha, Supervisor, Operador y Causa principal que se acotan entre sí, «(vacías)» y «Sin explicar», «Quitar filtros», ordenar de mayor a menor y regresar al orden original, cambio de mes, anulados, «Ver reportes» del tablero, supervisor y teléfono (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/reportes.test.js` |
+| `pruebas/departamentos.test.js` | Lo que ve cada supervisor según su departamento (SPEC-002): Acondicionado, Operaciones (escrito en minúsculas), sin departamento, Consulta y administrador; Captura, Pendientes, Reportes, exportación, Tablero, rechazos de Calidad y Acciones; Catálogos cambia el departamento de un área y de una máquina, y solo guarda lo que se aparta de lo de inicio (45 casos) | `NODE_PATH=$(npm root -g) node pruebas/departamentos.test.js` |
 | `pruebas/calidad.test.js` | Rechazos de Calidad en el tablero (SPEC-014): máquina que genera, nómina limpia, solo el rechazo, registros viejos de un solo defecto, máquinas que no son de Producción, tarjetas, tendencia, por máquina, filtros, reporte del operador y «Mi reporte», Calidad caída, consulta y cómo se calcula (35 casos) | `NODE_PATH=$(npm root -g) node pruebas/calidad.test.js` |
 | `pruebas/indicadores.test.js` | Reglas de la empresa (SPEC-008): se activan al entrar el administrador a una base de antes, se prenden y apagan en Catálogos → Indicadores y en Conceptos, y el recálculo pone parejo lo guardado sin tocar lo capturado ni la merma ni los anulados (32 casos) | `NODE_PATH=$(npm root -g) node pruebas/indicadores.test.js` |
 | `pruebas/deshacer.test.js` | Deshacer una importación con dos Excel armados en la prueba: solo se borra lo de ese archivo, lo de la app queda idéntico (reportes, resúmenes, acumulados de OP, no trabajados, acciones), se conservan los turnos tocados en la app, revisar y cancelar no borran, se recupera reimportando, cargas viejas sin meses (27 casos) | `NODE_PATH=$(npm root -g) node pruebas/deshacer.test.js` |

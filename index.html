@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.12.0';
+  const VERSION = '1.13.0';
 </script>
 
 <style>
@@ -1489,7 +1489,7 @@ if(typeof module !== 'undefined') module.exports = { SEMILLA, DETALLES };
 
 let db = null, suiteAuth = null, suiteDb = null;
 let mantoAuth = null, mantoDb = null, calidadAuth = null, calidadDb = null;
-let sesion = null;                 // {nomina, nombre, rol, puesto}
+let sesion = null;                 // {nomina, nombre, rol, puesto, departamento, alcance}
 let CAT = {areas:{}, maquinas:{}, conceptos:{}, causas:{}, noTrabajado:{}, familias:{}, alias:{}, propias:{}, materiales:{}};
 let MANTO = {lista: [], en: null, deCopia: false, error: null};   // catálogo de máquinas de Mantenimiento
 let catalogosVacios = false;
@@ -1610,7 +1610,10 @@ async function abrirSesion(user){
     // R3: sin papel, o con uno que esta app no conoce, se entra como Consulta.
     const r = (c.roles || {})[APP_ID];
     const rol = PAPELES[r] ? r : 'CONSULTA';
-    sesion = { nomina, nombre: c.nombreCompleto || nomina, rol, puesto: c.puesto || '' };
+    // SPEC-002 (v1.13.0): el supervisor ve lo de su departamento del Directorio.
+    const depto = normDepto(c.departamento);
+    sesion = { nomina, nombre: c.nombreCompleto || nomina, rol, puesto: c.puesto || '', departamento: depto,
+               alcance: rol === 'SUPERVISOR' && DEPTOS_PROD[depto] ? depto : null };
     await asegurarCredencial();
   }catch(e){
     console.error('Sesión:', e);
@@ -1623,7 +1626,8 @@ async function abrirSesion(user){
   $('b-nom').textContent = sesion.nomina; $('b-nom').title = 'Nómina ' + sesion.nomina + ' · ' + papel;
   $('b-rol').textContent = papel; $('b-ver').textContent = VERSION;
   $('hdr-nombre').textContent = sesion.nombre; $('hdr-puesto').textContent = sesion.puesto || papel;
-  $('panel-nombre').textContent = sesion.nombre; $('panel-puesto').textContent = sesion.puesto || papel;
+  $('panel-nombre').textContent = sesion.nombre;
+  $('panel-puesto').textContent = (sesion.puesto || papel) + (sesion.departamento ? ' · ' + sesion.departamento : '');
   pintarConexion();
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   arranqueListo(true);
@@ -1798,9 +1802,38 @@ async function cargarCatalogos(releerManto = true){
 }
 let REGLAS_RECIEN = false;
 const porOrden = (a, b) => (a[1].orden || 99) - (b[1].orden || 99) || String(a[1].nombre || a[0]).localeCompare(b[1].nombre || b[0]);
-function areasActivas(){ return Object.entries(CAT.areas).filter(([, a]) => a.activa).sort(porOrden); }
+/*
+ * SPEC-002 (v1.13.0): lo que ve cada supervisor según su departamento en el
+ * Directorio. Cada máquina es de un departamento: el de su área (Acondicionado
+ * → ACONDICIONADO, las demás → OPERACIONES) salvo que Catálogos diga otro.
+ * Administrador, Consulta y el supervisor de otro departamento ven todo.
+ */
+const DEPTOS_PROD = {OPERACIONES: {nombre: 'Operaciones'}, ACONDICIONADO: {nombre: 'Acondicionado'}};
+const DEPTO_MAQUINA_INICIAL = {DEP2: 'ACONDICIONADO'};   // decisión del 14 de diciembre de 2026
+const normDepto = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const deptoInicialArea = a => (CAT.areas[a] || {}).grupo === 'ACONDICIONADO' ? 'ACONDICIONADO' : 'OPERACIONES';
+const deptoDeArea = a => (CAT.areas[a] || {}).departamento || deptoInicialArea(a);
+const deptoInicialMaquina = (k, area) => DEPTO_MAQUINA_INICIAL[k] || deptoDeArea(area);
+function deptoDeMaquina(k, area){
+  const a = (CAT.maquinas[k] || {}).area || area;
+  return (CAT.propias[k] || {}).departamento || deptoInicialMaquina(k, a);
+}
+const veTodo = () => !sesion || !sesion.alcance;
+const veMaquina = (k, area) => veTodo() || deptoDeMaquina(k, area) === sesion.alcance;
+/** Un área se ve si es del departamento o si alguna de sus máquinas lo es (Depurado). */
+const veArea = a => veTodo() || deptoDeArea(a) === sesion.alcance
+  || Object.entries(CAT.maquinas).some(([k, m]) => m.area === a && veMaquina(k, a));
+const veTurno = r => !!r && veMaquina(r.maquina, r.area);
+const veAccion = a => veTodo() || a.creadaPorNomina === sesion.nomina
+  || (a.maquina ? veMaquina(a.maquina, a.area) : a.area ? veArea(a.area) : true);
+/** Quita de un objeto {id: turno} lo que el supervisor no ve. */
+function soloVisibles(obj){
+  if(veTodo() || !obj) return obj || {};
+  const out = {}; Object.entries(obj).forEach(([id, r]) => { if(veTurno(r)) out[id] = r; }); return out;
+}
+function areasActivas(){ return Object.entries(CAT.areas).filter(([id, a]) => a.activa && veArea(id)).sort(porOrden); }
 function maquinasDe(area, todas){
-  return Object.entries(CAT.maquinas).filter(([, m]) => m.area === area && (todas || m.activa)).sort(porOrden);
+  return Object.entries(CAT.maquinas).filter(([k, m]) => m.area === area && (todas || m.activa) && veMaquina(k, area)).sort(porOrden);
 }
 function conceptosDe(area, tipo){
   return Object.entries(CAT.conceptos)
@@ -1918,7 +1951,8 @@ const COMPONENTES = {};  // sugerencias de «¿Qué falló?» por máquina
 function prepararCaptura(){
   const sel = $('cap-area');
   if(!sel.options.length || sel.dataset.v !== String(Object.keys(CAT.areas).length)){
-    sel.innerHTML = areasActivas().map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('');
+    sel.innerHTML = areasActivas().map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('')
+      || '<option value="">Sin áreas de tu departamento</option>';
     sel.dataset.v = String(Object.keys(CAT.areas).length);
     pintarMaquinasCaptura();
   }
@@ -3190,14 +3224,15 @@ function filtrosReportes(){
   if(sesion.rol !== 'ADMIN'){ const o = $('rp-estado').querySelector('option[value="anulado"]'); if(o) o.remove(); }
   if(!$('rp-mes').options.length){
     $('rp-mes').innerHTML = mesesDisponibles().map(m => `<option value="${m}">${nombreMes(m)}</option>`).join('');
-    $('rp-area').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.areas).sort(porOrden).map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('');
+    $('rp-area').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.areas).filter(([id]) => veArea(id)).sort(porOrden)
+      .map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('');
     $('rp-area').onchange = () => { llenarMaqReportes(); pintarReportes(); };
     llenarMaqReportes();
   }
 }
 function llenarMaqReportes(){
   const a = $('rp-area').value;
-  $('rp-maq').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.maquinas).filter(([, m]) => !a || m.area === a).sort(porOrden)
+  $('rp-maq').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.maquinas).filter(([k, m]) => (!a || m.area === a) && veMaquina(k, m.area)).sort(porOrden)
     .map(([k]) => `<option value="${k}">${esc(k)}</option>`).join('');
 }
 async function cargarReportesMes(){
@@ -3206,7 +3241,7 @@ async function cargarReportesMes(){
   try{
     const s = await R('resumen/' + mes).once('value');
     if(RP.mes !== mes) delete RP.f.fecha;                      // la fecha es de otro mes; los demás filtros se quedan
-    Object.assign(RP, {mes, lista: s.val() || {}, anulados: null});
+    Object.assign(RP, {mes, lista: soloVisibles(s.val()), anulados: null});   // SPEC-002: lo de su departamento
     const viejos = Object.entries(RP.lista).filter(([, r]) => r.anulado).map(([id]) => id);
     viejos.forEach(id => delete RP.lista[id]);                 // nunca se muestran
     pintarReportes();
@@ -3463,7 +3498,10 @@ const deEje = (ind, y) => ind === 'vel' ? n1(y) + ' m/min' : ind === 'cambio' ? 
   : (Math.round(y * (ind === 'rechazo' ? 100 : 10)) / (ind === 'rechazo' ? 100 : 10)).toLocaleString('es-MX') + '%';
 // Cada área y cada máquina tiene siempre el mismo color, aunque se filtre.
 const colorArea = id => SERIE[(((CAT.areas[id] || {}).orden || 1) - 1) % SERIE.length];
-function colorMaquina(k){ const m = CAT.maquinas[k]; if(!m) return TINTA.s; const i = maquinasDe(m.area, true).findIndex(x => x[0] === k); return SERIE[Math.max(0, i) % SERIE.length]; }
+function colorMaquina(k){   // con todas las del área: el color no cambia según quién mira
+  const m = CAT.maquinas[k]; if(!m) return TINTA.s;
+  const i = Object.entries(CAT.maquinas).filter(([, x]) => x.area === m.area).sort(porOrden).findIndex(x => x[0] === k);
+  return SERIE[Math.max(0, i) % SERIE.length]; }
 
 let cargaChart = null;
 function cargarChart(){
@@ -3503,7 +3541,7 @@ function prepararTablero(){
 function marcarSeg(id, attr, v){ document.querySelectorAll(`#${id} [data-${attr}]`).forEach(b => b.classList.toggle('on', b.dataset[attr] === v)); }
 function llenarMaqTablero(){
   const a = $('tb-area').value, antes = $('tb-maq').value;
-  const maqs = Object.entries(CAT.maquinas).filter(([, m]) => (CAT.areas[m.area] || {}).activa && (!a || m.area === a))
+  const maqs = Object.entries(CAT.maquinas).filter(([k, m]) => (CAT.areas[m.area] || {}).activa && (!a || m.area === a) && veMaquina(k, m.area))
     .sort((x, y) => ((CAT.areas[x[1].area] || {}).orden || 99) - ((CAT.areas[y[1].area] || {}).orden || 99) || x[1].orden - y[1].orden);
   $('tb-maq').innerHTML = '<option value="">Todas</option>' + maqs.map(([k]) => `<option value="${k}" ${k === antes ? 'selected' : ''}>${esc(k)}</option>`).join('');
 }
@@ -3525,7 +3563,7 @@ function mesesTablero(f){
 }
 async function leerMesTablero(mes){
   if(TB.cache[mes]) return;
-  TB.cache[mes] = {resumen: (await R('resumen/' + mes).once('value')).val() || {}};
+  TB.cache[mes] = {resumen: soloVisibles((await R('resumen/' + mes).once('value')).val())};   // SPEC-002
 }
 async function actualizarTablero(){
   const f = filtrosTablero();
@@ -3539,7 +3577,7 @@ async function actualizarTablero(){
       ...faltan.map(leerMesTablero),
       Promise.all(mesesTablero(f).filter(m => !TB.cal[m]).map(leerCalidadMes)).then(() => { TB.calError = null; })
         .catch(e => { console.warn('Rechazos de Calidad:', e); TB.calError = e.message || String(e); }),
-      TB.acciones ? null : R('acciones').once('value').then(s => { TB.acciones = s.val() || {}; }),
+      TB.acciones ? null : R('acciones').once('value').then(s => { TB.acciones = Object.fromEntries(Object.entries(s.val() || {}).filter(([, a]) => veAccion(a))); }),
       cargarChart().then(() => { TB.sinGraficas = null; prepararChart(); }).catch(e => { TB.sinGraficas = e.message; })
     ]);
   }catch(e){
@@ -3732,6 +3770,7 @@ function rechazosTablero(desde, hasta, f, otras, conCondicionados){
   Tablero.meses(desde, hasta).forEach(m => (TB.cal[m] || []).forEach(r => {
     if(r.fecha < desde || r.fecha > hasta) return;
     if(!r.maquina && !otras) return;
+    if(!veTodo() && (!r.maquina || !veMaquina(r.maquina))) return;   // SPEC-002: solo sus máquinas
     if(!r.metros && !conCondicionados) return;   // folio solo con condicionado: no es rechazo
     if(f.maq && r.maquina !== f.maq) return;
     if(f.area && (!r.maquina || (CAT.maquinas[r.maquina] || {}).area !== f.area)) return;
@@ -4381,7 +4420,7 @@ function prepararAcciones(){
   $('ac-nueva').classList.toggle('hide', sesion.rol === 'CONSULTA');
   if(!escuchaAcc){
     escuchaAcc = R('acciones');
-    escuchaAcc.on('value', s => { ACC = s.val() || {}; pintarAcciones(); },
+    escuchaAcc.on('value', s => { ACC = Object.fromEntries(Object.entries(s.val() || {}).filter(([, a]) => veAccion(a))); pintarAcciones(); },
       e => { $('ac-lista').innerHTML = `<div class="aviso aviso-red">No se pudieron leer las acciones: ${esc(e.message)}</div>`; });
   } else pintarAcciones();
 }
@@ -4406,7 +4445,7 @@ function pintarAcciones(){
 function nuevaAccion(){
   abrirModal(`<div class="modal-t">Nuevas acciones</div>
     <div class="row"><div><label>Causa</label><select id="na-causa">${causasActivas().map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select></div>
-      <div><label>Máquina (opcional)</label><select id="na-maq"><option value=""></option>${Object.keys(CAT.maquinas).sort().map(k => `<option>${esc(k)}</option>`).join('')}</select></div></div>
+      <div><label>Máquina (opcional)</label><select id="na-maq"><option value=""></option>${Object.keys(CAT.maquinas).filter(k => veMaquina(k)).sort().map(k => `<option>${esc(k)}</option>`).join('')}</select></div></div>
     <div id="na-acciones"></div>
     <div class="errores" id="na-err"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="na-ok">Guardar</button></div>`, {ancho:true});
@@ -4472,13 +4511,14 @@ function catMaquinas(){
   const porArea = Object.entries(CAT.areas).sort(porOrden).map(([aid, a]) => {
     const maqs = Object.entries(CAT.maquinas).filter(([, m]) => m.area === aid).sort(porOrden);
     if(!maqs.length) return '';
-    return `<tr><th colspan="11" style="background:#fff;color:var(--navy);padding-top:12px">${esc(a.nombre)}${a.activa ? '' : ' <span class="pill p-gris">área inactiva</span>'}</th></tr>` +
+    return `<tr><th colspan="12" style="background:#fff;color:var(--navy);padding-top:12px">${esc(a.nombre)}${a.activa ? '' : ' <span class="pill p-gris">área inactiva</span>'}</th></tr>` +
       maqs.map(([k, m]) => {
         const o = Calculo.objetivosEn(m, hoy) || {}, d = o.disp || {};
         const est = !m.enManto ? '<span class="pill p-gris">inactiva en Mantenimiento</span>'
           : !m.captura ? '<span class="pill p-gris">no se captura</span>'
           : a.activa ? '<span class="pill p-green">se captura</span>' : '<span class="pill p-gris">al activar el área</span>';
         return `<tr class="clic" onclick="editarMaquina('${k}')"><td><b>${esc(k)}</b></td><td>${esc(m.nombre || '')}</td><td>${est}</td>
+          <td>${esc((DEPTOS_PROD[deptoDeMaquina(k)] || {}).nombre || deptoDeMaquina(k))}</td>
           <td class="num">${o.velocidadMin ?? '—'}</td><td class="num">${[1,2,3].map(t => pct(d[t], 1)).join(' · ')}</td>
           <td class="num">${o.merma ? ['E','M','A'].map(t => pct(o.merma[t], 1)).join(' · ') : '—'}</td>
           <td class="num">${o.mermaArranque ?? '—'}</td><td class="num">${o.tiempoCambio ?? '—'}</td><td class="num">${o.metrosTurno ? n0(o.metrosTurno) : '—'}</td>
@@ -4499,9 +4539,9 @@ function catMaquinas(){
       en el área de su familia. Aquí solo se guardan sus objetivos, sus turnos esperados y si se captura en Producción (SPEC-003).
       ${MANTO.error ? `<br><b>${MANTO.deCopia ? 'Mantenimiento no respondió; esta lista es la copia de este equipo del ' + esc(new Date(MANTO.en).toLocaleString('es-MX')) + '.' : 'No se pudo leer el catálogo de Mantenimiento: ' + esc(MANTO.error)}</b>` : ''}</div>
     <div class="nota" style="margin-bottom:8px">Cambiar un objetivo crea una versión con fecha de inicio; los reportes anteriores conservan el que tenían.</div>
-    <div class="tabla-wrap"><table class="t"><tr><th>Clave</th><th>Nombre</th><th>Estado</th><th class="num">Vel. mín.</th>
+    <div class="tabla-wrap"><table class="t"><tr><th>Clave</th><th>Nombre</th><th>Estado</th><th>La ve</th><th class="num">Vel. mín.</th>
       <th class="num">Disponibilidad T1 · T2 · T3</th><th class="num">Merma E · M · A</th><th class="num">Arranque</th><th class="num">Cambio</th>
-      <th class="num">Metros/turno</th><th>Vigente desde</th></tr>${porArea || '<tr><td colspan="10" class="vacio">Sin máquinas.</td></tr>'}</table></div></div>
+      <th class="num">Metros/turno</th><th>Vigente desde</th></tr>${porArea || '<tr><td colspan="11" class="vacio">Sin máquinas.</td></tr>'}</table></div></div>
     <div class="card"><div class="card-t">Familias de Mantenimiento</div>
       <div class="nota" style="margin-bottom:8px">Cada familia del catálogo de Mantenimiento va en un área de Producción, o no se captura (infraestructura, zonas…).</div>
       <div class="tabla-wrap"><table class="t"><tr><th>Familia</th><th>Claves</th><th>Área en Producción</th></tr>${filasFam || '<tr><td colspan="3" class="vacio">Sin datos de Mantenimiento.</td></tr>'}</table></div></div>
@@ -4537,6 +4577,9 @@ function editarMaquina(k){
   abrirModal(`<div class="modal-t">${esc(k)} · ${esc(m.nombre || '')}</div>
     <div class="mini">${esc((CAT.areas[m.area] || {}).nombre || m.area)} · familia «${esc(m.familia || '')}» en Mantenimiento${m.enManto ? '' : ' · <b>inactiva en Mantenimiento</b>'}</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="em-captura" ${m.captura ? 'checked' : ''}> Se captura en Producción</label>
+    <div class="row" style="margin-top:8px"><div><label>Supervisores que la ven (departamento)</label><select id="em-dep">${Object.entries(DEPTOS_PROD).map(([d, x]) =>
+      `<option value="${d}" ${deptoDeMaquina(k) === d ? 'selected' : ''}>${x.nombre}${deptoInicialMaquina(k, m.area) === d ? ' (de inicio)' : ''}</option>`).join('')}</select></div></div>
+    <div class="nota">Administrador y Consulta ven todas las máquinas (SPEC-002).</div>
     <div class="card-t" style="margin-top:16px">Objetivos</div>
     <div class="row c4"><div><label>Velocidad mínima (por min)</label><input id="eo-vel" inputmode="decimal" value="${v(o.velocidadMin)}"></div>
       <div><label>Metros por turno</label><input id="eo-mts" inputmode="decimal" value="${v(o.metrosTurno)}"></div>
@@ -4550,7 +4593,7 @@ function editarMaquina(k){
       <div><label>Merma manga M (%)</label><input id="eo-mm" inputmode="decimal" value="${p(o.merma && o.merma.M)}"></div>
       <div><label>Merma autoadherible A (%)</label><input id="eo-ma" inputmode="decimal" value="${p(o.merma && o.merma.A)}"></div>
       <div><label>Vigentes desde</label><input type="date" id="eo-desde" value="${Calculo.aFecha(new Date())}"></div></div>
-    <div class="nota">Si no cambias ningún objetivo, solo se guarda si se captura aquí.</div>
+    <div class="nota">Si no cambias ningún objetivo, solo se guarda si se captura aquí y quién la ve.</div>
     <div class="errores" id="em-err"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="em-ok">Guardar</button></div>`, {ancho:true});
   $('em-ok').onclick = async () => {
@@ -4560,7 +4603,9 @@ function editarMaquina(k){
       tiempoCambio: num($('eo-cam').value), disp: {1: fr('eo-d1'), 2: fr('eo-d2'), 3: fr('eo-d3')}, merma: {E: fr('eo-me'), M: fr('eo-mm'), A: fr('eo-ma')} };
     const firma = x => JSON.stringify({vel: x.velocidadMin ?? null, mts: x.metrosTurno ?? null, arr: x.mermaArranque || 0, cam: x.tiempoCambio ?? null,
       d: [1,2,3].map(t => r5(x.disp && x.disp[t])), m: ['E','M','A'].map(t => r5(x.merma && x.merma[t]))});
-    const up = {[`maquinas/${k}/captura`]: $('em-captura').checked ? null : false};
+    const dep = $('em-dep').value;
+    const up = {[`maquinas/${k}/captura`]: $('em-captura').checked ? null : false,
+                [`maquinas/${k}/departamento`]: dep === deptoInicialMaquina(k, m.area) ? null : dep};   // solo lo que se aparta
     if(firma(nuevo) !== firma(o) && (nuevo.velocidadMin != null || nuevo.metrosTurno != null)){
       const desde = $('eo-desde').value; if(!desde){ $('em-err').textContent = 'Elige desde cuándo valen.'; return; }
       nuevo.porNomina = sesion.nomina; nuevo.en = Date.now();
@@ -4674,8 +4719,10 @@ async function alternarTurno(k, d, t){
 function catAreas(){
   $('cat-cuerpo').innerHTML = `<div class="card"><div class="card-t">Áreas</div>
     <div class="nota" style="margin-bottom:8px">Un área inactiva no aparece en la captura. Refilado, Pegado, Revisado y Corte se activan cuando tengan máquinas, conceptos y objetivos (SPEC-003).</div>
-    <div class="tabla-wrap"><table class="t"><tr><th>Área</th><th>Grupo</th><th>Se captura</th><th>Indicadores</th><th>Máquinas</th><th>Estado</th></tr>
+    <div class="tabla-wrap"><table class="t"><tr><th>Área</th><th>Grupo</th><th>La ve</th><th>Se captura</th><th>Indicadores</th><th>Máquinas</th><th>Estado</th></tr>
     ${Object.entries(CAT.areas).sort(porOrden).map(([id, a]) => `<tr class="clic" onclick="editarArea('${id}')"><td><b>${esc(a.nombre)}</b></td><td>${esc(a.grupo || '')}</td>
+      <td>${esc((DEPTOS_PROD[deptoDeArea(id)] || {}).nombre || deptoDeArea(id))}${maquinasDe(id, true).some(([k]) => deptoDeMaquina(k) !== deptoDeArea(id))
+        ? `<div class="mini">${maquinasDe(id, true).filter(([k]) => deptoDeMaquina(k) !== deptoDeArea(id)).map(([k]) => esc(k) + ': ' + esc((DEPTOS_PROD[deptoDeMaquina(k)] || {}).nombre || '')).join(', ')}</div>` : ''}</td>
       <td>${esc(a.campoProduccion || '')} (${esc(a.unidad || '')})</td><td>${Object.keys(a.indicadores || {}).filter(k => a.indicadores[k]).join(', ') || '—'}</td>
       <td>${maquinasDe(id, true).map(([k]) => esc(k)).join(', ') || '—'}</td><td>${a.activa ? '<span class="pill p-green">activa</span>' : '<span class="pill p-gris">inactiva</span>'}</td></tr>`).join('')}
     </table></div></div>
@@ -4765,12 +4812,16 @@ function editarArea(id){
         <option value="metros" ${a.mermaUnidad !== 'kg' ? 'selected' : ''}>metros (se evalúa)</option></select></div>
       <div><label>En metros desde</label><input id="ea-mud" type="date" value="${esc(a.mermaMetrosDesde || '')}"></div></div>
       <div class="nota">Los reportes guardan la unidad con que se capturaron: los anteriores a esa fecha se quedan en kilos (SPEC-020).</div>` : ''}
+    <div class="row" style="margin-top:8px"><div><label>Supervisores que la ven (departamento)</label><select id="ea-dep">${Object.entries(DEPTOS_PROD).map(([d, x]) =>
+      `<option value="${d}" ${deptoDeArea(id) === d ? 'selected' : ''}>${x.nombre}${deptoInicialArea(id) === d ? ' (de inicio)' : ''}</option>`).join('')}</select></div></div>
+    <div class="nota">Una máquina puede ser de otro departamento que su área (Catálogos → Máquinas). Administrador y Consulta ven todo (SPEC-002).</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ea-act" ${a.activa ? 'checked' : ''}> Activa</label>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="ea-ok">Guardar</button></div>`);
   $('ea-ok').onclick = async () => {
     const ind = {}; document.querySelectorAll('.ea-ind:checked').forEach(x => ind[x.value] = true);
     const v = Object.assign({}, a, {nombre: $('ea-nom').value.trim() || a.nombre, campoProduccion: $('ea-campo').value.trim() || 'Cantidad',
       unidad: $('ea-uni').value, indicadores: ind, activa: $('ea-act').checked});
+    if($('ea-dep').value === deptoInicialArea(id)) delete v.departamento; else v.departamento = $('ea-dep').value;
     if($('ea-mu')){
       v.mermaUnidad = $('ea-mu').value;
       if(v.mermaUnidad === 'metros'){ v.mermaMetrosDesde = $('ea-mud').value || (a.mermaUnidad === 'kg' ? Calculo.aFecha(new Date()) : a.mermaMetrosDesde || null); if(!v.mermaMetrosDesde) delete v.mermaMetrosDesde; }
@@ -5375,11 +5426,11 @@ async function exportar(desde, hasta, conAnulados, avance){
   const reps = [], nts = [];
   for(const m of meses){
     avance(`Leyendo ${nombreMes(m)}…`);
-    const s = await R('reportes/' + m).once('value'); Object.entries(s.val() || {}).forEach(([id, d]) => { if(conAnulados || !d.anulado) reps.push([id, d]); });
-    if(conAnulados){ const an = await R('anulados/' + m).once('value'); Object.entries(an.val() || {}).forEach(([k, d]) => reps.push([k, d])); }
-    const n = await R('noTrabajados/' + m).once('value'); Object.values(n.val() || {}).forEach(x => nts.push(x));
+    const s = await R('reportes/' + m).once('value'); Object.entries(s.val() || {}).forEach(([id, d]) => { if((conAnulados || !d.anulado) && veTurno(d)) reps.push([id, d]); });
+    if(conAnulados){ const an = await R('anulados/' + m).once('value'); Object.entries(an.val() || {}).forEach(([k, d]) => { if(veTurno(d)) reps.push([k, d]); }); }
+    const n = await R('noTrabajados/' + m).once('value'); Object.values(n.val() || {}).forEach(x => { if(veTurno(x)) nts.push(x); });
   }
-  const acc = (await R('acciones').once('value')).val() || {};
+  const acc = Object.fromEntries(Object.entries((await R('acciones').once('value')).val() || {}).filter(([, a]) => veAccion(a)));   // SPEC-002
   const libro = construirLibro(reps, nts, acc);
   avance('Armando el archivo…');
   XLSX.writeFile(libro, `Base_datos_produccion_${desde}${hasta !== desde ? '_a_' + hasta : ''}.xlsx`);

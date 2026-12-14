@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.12.0
+**Versión vigente:** 1.13.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -220,14 +220,53 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 | Revisar «Otro» y crear conceptos (SPEC-013) | | | ✓ |
 | Importar el histórico | | | ✓ |
 
+El supervisor ve y captura solo las máquinas de su departamento (v1.13.0,
+abajo).
+
 ### Reglas de negocio
 - El papel se asigna en **RRHH → Directorio → llave → Producción**. Hay que
   agregar la app al catálogo `APPS_SUITE` de RRHH (`utils/accesosSuite.ts`)
   con estos tres valores, en mayúsculas, y `porOmision: 'CONSULTA'`.
-- Un supervisor captura cualquier máquina y área: hoy los supervisores cubren
-  flexo y roto por turno. Si después hace falta limitar por área, se agrega un
-  campo `areasProduccion` en el padrón (patrón R1 de RRHH), no una lista en el
-  código.
+- Desde la v1.13.0, lo que ve un supervisor depende de su departamento en el
+  padrón (abajo). La persona no se lista en el código: sale del Directorio.
+
+### Lo que ve cada supervisor (v1.13.0)
+
+Decisión del 14 de diciembre de 2026: el supervisor ve según el campo
+`departamento` de su registro en el Directorio de RRHH (`colaboradores/<nómina>`).
+
+| Departamento del supervisor | Ve |
+|---|---|
+| ACONDICIONADO | Refilado, Pegado, Revisado, Corte y DEP2 |
+| OPERACIONES | Digital, Flexografía, Rotograbado, Laminado y DEP1 |
+| Otro o vacío | Todo, como antes |
+
+- **Administrador y Consulta ven todo.**
+- **Otro departamento o vacío:** se supuso que ve todo, para que nadie se quede
+  sin capturar por un dato incompleto en RRHH. El panel del usuario muestra su
+  departamento.
+- **Cada máquina es de un departamento.**
+  - De inicio, cada máquina toma el departamento de su área: las del grupo
+    Acondicionado son de ACONDICIONADO y las demás de OPERACIONES.
+  - DEP2 es de ACONDICIONADO aunque está en Depurado.
+  - El administrador lo cambia en Catálogos → Áreas para el área
+    (`catalogos/areas/<área>/departamento`) y en Catálogos → Máquinas para una
+    máquina distinta de su área (`catalogos/maquinas/<clave>/departamento`).
+    Solo se guarda lo que se aparta de lo de inicio.
+- **Un área se ve si alguna de sus máquinas es del departamento.** Depurado lo
+  ven los dos, cada uno con su máquina.
+- **Dónde aplica:**
+  - Captura: áreas y máquinas.
+  - Pendientes.
+  - Reportes: la lista, sus filtros y la exportación a Excel.
+  - Tablero: indicadores, gráficas, operadores, rechazos de Calidad y «Mi
+    reporte».
+  - Acciones: las de sus máquinas, las que no tienen máquina y las que él
+    propuso.
+- **Es lo que muestra la app, no un candado de la base.** Las reglas no
+  cambian: la credencial de Producción no trae el departamento. Para que lo
+  fuera, el servicio de credenciales tendría que incluirlo, y las lecturas por
+  mes se tendrían que partir por departamento.
 
 ---
 

@@ -7,6 +7,29 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.13.0] — 2026-12-14
+
+### Agregado
+
+- **Cada supervisor ve lo de su departamento** (SPEC-002). La app lo toma del
+  campo «departamento» del Directorio de RRHH:
+  - ACONDICIONADO: Refilado, Pegado, Revisado, Corte y DEP2.
+  - OPERACIONES: Digital, Flexografía, Rotograbado, Laminado y DEP1.
+- Aplica en Captura, Pendientes, Reportes (con la exportación a Excel),
+  Tablero (con los rechazos de Calidad y «Mi reporte») y Acciones.
+- **Catálogos → Áreas y Máquinas**: nueva columna «La ve» y un campo para
+  cambiar el departamento de un área o de una máquina. Solo se guarda lo que
+  se aparta de lo de inicio.
+- El panel del usuario muestra su departamento.
+
+### Sin cambio
+
+- Administrador y Consulta ven todo. El supervisor sin departamento, o con
+  otro, también ve todo.
+- No hay que publicar reglas: es un filtro de la app.
+
+---
+
 ## [1.12.0] — 2026-12-13
 
 ### Agregado

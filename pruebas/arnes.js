@@ -24,6 +24,10 @@ const PADRON = {
   '1237': {nombreCompleto: 'CABRERA MARTINEZ RICARDO', estatus: 'ACTIVO', puesto: 'SUPERVISOR DE PRODUCCIÓN', apps: ['produccion'], roles: {produccion: 'SUPERVISOR'}},
   '2432': {nombreCompleto: 'LOPEZ RUIZ SAMUEL', estatus: 'ACTIVO', puesto: 'SUPERVISOR DE PRODUCCIÓN', apps: ['produccion'], roles: {produccion: 'SUPERVISOR'}},
   '900':  {nombreCompleto: 'DIRECCION GENERAL', estatus: 'ACTIVO', puesto: 'DIRECTOR', apps: ['produccion']},
+  // SPEC-002 (v1.13.0): supervisores con departamento. Los de arriba no lo traen: ven todo.
+  '3101': {nombreCompleto: 'RAMIREZ SOTO JULIA', estatus: 'ACTIVO', puesto: 'SUPERVISOR DE ACONDICIONADO', departamento: 'ACONDICIONADO', apps: ['produccion'], roles: {produccion: 'SUPERVISOR'}},
+  '3102': {nombreCompleto: 'HERRERA DIAZ OMAR', estatus: 'ACTIVO', puesto: 'SUPERVISOR DE PRODUCCIÓN', departamento: 'Operaciones ', apps: ['produccion'], roles: {produccion: 'SUPERVISOR'}},
+  '3103': {nombreCompleto: 'GOMEZ LARA ANA', estatus: 'ACTIVO', puesto: 'ANALISTA', departamento: 'ACONDICIONADO', apps: ['produccion'], roles: {produccion: 'CONSULTA'}},
   '1502': {nombreCompleto: 'ERICK ROMAN SANTIAGO TICANTE', estatus: 'ACTIVO', puesto: 'LAMINADOR', apps: []},
   '489':  {nombreCompleto: 'ADRIAN GUADALUPE SOSA BAUTISTA', estatus: 'ACTIVO', puesto: 'PRENSISTA', apps: []},
   '777':  {nombreCompleto: 'SIN ACCESO', estatus: 'ACTIVO', apps: ['manto']},
