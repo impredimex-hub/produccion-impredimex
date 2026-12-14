@@ -7,6 +7,30 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.12.0] — 2026-12-13
+
+### Agregado
+
+- **Reportes: columna Operador** a la derecha de Supervisor (SPEC-012). Trae
+  los operadores del turno, uno por renglón, con el nombre del padrón. Los
+  turnos de antes de la v1.7.0 lo arman de su reporte, y el administrador lo
+  deja guardado.
+- **Reportes: filtros de lista en el encabezado** de Fecha, Supervisor,
+  Operador y Causa principal, como el autofiltro de Excel:
+  - Cada lista se acota con los demás filtros.
+  - «(vacías)» junta los turnos sin ese dato, y «Sin explicar» los que están
+    debajo del objetivo sin causa.
+  - La cuenta dice «N de M reportes» y «Quitar filtros» los limpia.
+- **Reportes: ordenar** Producido, Paros, Velocidad, Disp., Product. y Merma.
+  Un clic pone el dato mayor arriba y otro clic regresa al orden original.
+
+### Cambiado
+
+- Al cambiar de mes se limpia el filtro de Fecha; los demás se quedan.
+- «Ver reportes» del tablero limpia los filtros de columna y el orden.
+
+---
+
 ## [1.11.0] — 2026-12-13
 
 ### Agregado

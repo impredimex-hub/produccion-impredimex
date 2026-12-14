@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.11.0
+**Versión vigente:** 1.12.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -759,6 +759,37 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
   turno en Captura, con su mismo motivo; mientras, nadie más los ve.
 - Los registros importados del Excel (SPEC-016) se corrigen igual y conservan
   el valor original del archivo.
+
+### La lista de Reportes (v1.12.0)
+
+Decisión del 13 de diciembre de 2026.
+
+- **Columnas:** Fecha, T, Máquina, Supervisor, **Operador**, Producido, Paros,
+  Velocidad, Disp., Product., Merma, Causa principal y Estado.
+- **Operador:** los operadores del turno, uno por renglón, sin las corridas de
+  prueba. Salen del desglose por operador del resumen (SPEC-014). El nombre
+  sale del padrón; si no está, el que se capturó. Los turnos guardados antes de
+  la v1.7.0 no traen el desglose: se arma una sola vez con sus reportes del
+  mes, y si lo abre el administrador se guarda en el resumen, como en el
+  tablero.
+- **Filtros de lista en el encabezado** de Fecha, Supervisor, Operador y Causa
+  principal, como el autofiltro de Excel:
+  - Cada lista trae los valores de los reportes que pasan los demás filtros
+    (Área, Máquina, Mostrar y las otras columnas).
+  - «(vacías)» junta los turnos sin ese dato. En Causa principal, «Sin
+    explicar» es el turno debajo del objetivo que no tiene causa.
+  - Un turno con dos operadores aparece con cualquiera de los dos.
+  - El filtro activo se marca en azul y la cuenta dice «N de M reportes».
+    «Quitar filtros» los limpia.
+  - Al cambiar de mes se limpia el de Fecha; los demás se quedan. «Ver
+    reportes» del tablero los limpia todos.
+- **Ordenar** Producido, Paros, Velocidad, Disp., Product. y Merma:
+  - El primer clic en el encabezado pone el dato mayor arriba.
+  - El segundo clic regresa al orden original (lo más reciente arriba).
+  - Un clic en otra columna ordena por esa.
+  - Los turnos sin ese dato van al final.
+- Los filtros de columna y el orden no aplican a «Mostrar: Anulados» ni a la
+  exportación (SPEC-015).
 
 ---
 
