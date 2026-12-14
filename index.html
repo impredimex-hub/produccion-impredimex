@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.13.0';
+  const VERSION = '1.14.0';
 </script>
 
 <style>
@@ -199,13 +199,16 @@ textarea{min-height:64px;resize:vertical}
 .inp-mal{border-color:var(--red)!important;background:#FFF5F5!important}
 /* Tablero (SPEC-014) */
 .tb-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px}
+/* SPEC-014 (v1.14.0): ocho tarjetas; en un renglón, en 4 + 4 o en 2 por renglón, sin dejar una sola abajo */
+#tb-kpis{grid-template-columns:repeat(8,minmax(0,1fr))}
+@media (max-width:1320px){ #tb-kpis{grid-template-columns:repeat(4,minmax(0,1fr))} }
+@media (max-width:640px){ #tb-kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
 .kpi-t{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text2)}
 .kpi-v{font-size:25px;font-weight:600;color:var(--text);margin-top:4px;line-height:1.15;white-space:nowrap}
 .kpi-v.largo{font-size:20px}
 .kpi-o{font-size:12px;color:var(--text2);margin-top:2px}
-.kpi-e{font-size:12px;font-weight:700;margin-top:6px}
-.kpi-e.si,.tb-si{color:#006c10}.kpi-e.no,.tb-no{color:#C42B2C}
+.tb-si{color:#006c10}.tb-no{color:#C42B2C}
 .kpi-a{font-size:11.5px;color:var(--text2);margin-top:6px}
 .tb-graf{position:relative;height:300px}
 .tb-segs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -553,7 +556,6 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
     <div class="tb-cuerpo">
       <div id="tb-aviso"></div>
       <div class="tb-kpis" id="tb-kpis"></div>
-      <div class="tb-kpis" id="tb-kpis2"></div>
       <div class="card">
         <div class="card-t">Tendencia <span class="der mini" id="tb-tend-nota"></span></div>
         <div class="tb-segs" id="tb-inds" role="group" aria-label="Indicador"></div>
@@ -3482,7 +3484,7 @@ function textoError(e){
 const SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const ESTADO = {si: '#0aac23', no: '#dc3c3d'};
 const TINTA = {p: '#191919', s: '#666666', rejilla: '#e7e7e7', eje: '#c2c2c2'};
-const TB = {cal: {}, calError: null, cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', acciones: null, listo: false, turno: 0, sinGraficas: null};
+const TB = {cal: {}, calError: null, cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', listo: false, turno: 0, sinGraficas: null};
 const TB_FMT = {prod: v => pct(v, 1), vel: v => n1(v) + ' m/min', disp: v => pct(v, 1), merma: v => pct(v, 2), cambio: v => n0(v) + ' min', cumpl: v => pct(v, 1)};
 const TB_ORDEN = ['prod', 'vel', 'disp', 'merma', 'cambio', 'cumpl'];
 // La tendencia y «por máquina» empiezan con los metros producidos (no tienen objetivo)
@@ -3530,7 +3532,7 @@ function prepararTablero(){
     $('tb-mio-caja').classList.toggle('hide', !['SUPERVISOR', 'ADMIN'].includes(sesion.rol));
     $('tb-mio').onclick = () => reporteSupervisor();
     $('tb-comp').onchange = () => actualizarTablero();
-    $('tb-act').onclick = () => { TB.cache = {}; TB.cal = {}; TB.calViejosP = null; TB.acciones = null; actualizarTablero(); };
+    $('tb-act').onclick = () => { TB.cache = {}; TB.cal = {}; TB.calViejosP = null; actualizarTablero(); };
     $('tb-inds').innerHTML = TB_SEG.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(nombreInd(k))}</button>`).join('');
     $('tb-inds').onclick = e => { const b = e.target.closest('[data-ind]'); if(!b) return; TB.ind = b.dataset.ind; marcarSeg('tb-inds', 'ind', TB.ind); pintarTablero(); };
     $('tb-par-por').onclick = e => { const b = e.target.closest('[data-por]'); if(!b) return; TB.paretoPor = b.dataset.por; marcarSeg('tb-par-por', 'por', TB.paretoPor); pintarTablero(); };
@@ -3577,7 +3579,6 @@ async function actualizarTablero(){
       ...faltan.map(leerMesTablero),
       Promise.all(mesesTablero(f).filter(m => !TB.cal[m]).map(leerCalidadMes)).then(() => { TB.calError = null; })
         .catch(e => { console.warn('Rechazos de Calidad:', e); TB.calError = e.message || String(e); }),
-      TB.acciones ? null : R('acciones').once('value').then(s => { TB.acciones = Object.fromEntries(Object.entries(s.val() || {}).filter(([, a]) => veAccion(a))); }),
       cargarChart().then(() => { TB.sinGraficas = null; prepararChart(); }).catch(e => { TB.sinGraficas = e.message; })
     ]);
   }catch(e){
@@ -4105,35 +4106,32 @@ function deltaTexto(ind, x, a){
   const t = ind === 'vel' ? n1(Math.abs(d)) + ' m/min' : ind === 'cambio' ? n0(Math.abs(d)) + ' min' : (Math.abs(d) * 100).toLocaleString('es-MX', {maximumFractionDigits: ind === 'merma' ? 2 : 1}) + ' pts';
   return ` <span class="${mejor ? 'tb-si' : 'tb-no'}">${d > 0 ? '▲' : '▼'} ${t}</span>`;
 }
+// SPEC-014 (v1.14.0): las tarjetas no dicen si cumple; el ✓/✗ queda en la tabla por máquina y en los reportes
 function tarjeta(ind, x, a){
-  const c = Tablero.cumple(ind, x);
   return `<div class="kpi" data-kpi="${ind}"><div class="kpi-t">${esc(Tablero.IND[ind].nombre)}</div>
     <div class="kpi-v">${x.v == null ? '—' : TB_FMT[ind](x.v)}</div>
     <div class="kpi-o">${x.obj != null ? 'objetivo ' + TB_FMT[ind](x.obj) : 'sin objetivo'}${ind === 'cambio' && x.dentro != null ? ` · ${pct(x.dentro, 0)} de ${n0(x.n)} cambios a tiempo` : ''}</div>
-    ${c == null ? '' : `<div class="kpi-e ${c ? 'si' : 'no'}">${c ? '✓ cumple' : '✗ no cumple'}</div>`}
     ${a ? `<div class="kpi-a">año anterior: ${a.ind[ind].v == null ? '—' : TB_FMT[ind](a.ind[ind].v)}${deltaTexto(ind, x, a.ind[ind])}</div>` : ''}</div>`;
 }
 const tarjetaSimple = (id, t, v, o) => `<div class="kpi" data-kpi="${id}"><div class="kpi-t">${esc(t)}</div><div class="kpi-v ${String(v).replace(/<[^>]*>/g, '').length > 10 ? 'largo' : ''}">${v}</div><div class="kpi-o">${o}</div></div>`;
+/*
+ * SPEC-014 (v1.14.0, decisión del 14 de diciembre de 2026): un solo bloque.
+ * Producción primero; rechazo de calidad junto a merma; sin productividad,
+ * tiempo de paro ni acciones.
+ */
 function pintarTarjetas(agg, ant, cerrados, f){
-  $('tb-kpis').innerHTML = TB_ORDEN.map(k => tarjeta(k, agg.ind[k], ant)).join('');
-  const P = agg.P, otro = cerrados.reduce((s, t) => s + (+t.paros.p_otro || 0), 0);
-  const hoy = Calculo.aFecha(new Date());
-  const nomOp = f.op ? ((TB.operadores || {})[f.op] || {}).nomina : null;
-  const acc = Object.values(TB.acciones || {}).filter(a => f.op ? !!nomOp && String(a.responsableNomina || '') === String(nomOp)
-    : (!f.area || a.area === f.area) && (!f.maq || a.maquina === f.maq));
-  const abiertas = acc.filter(a => a.estado !== 'cerrada'), vencidas = abiertas.filter(a => a.fechaCompromiso && a.fechaCompromiso < hoy);
-  $('tb-kpis2').innerHTML = [
+  const ind = k => tarjeta(k, agg.ind[k], ant);
+  $('tb-kpis').innerHTML = [
     tarjetaSimple('produccion', 'Producción', n0(agg.L) + ' m', ant ? `año anterior: ${n0(ant.L)} m` : f.op ? 'metros de sus OP' : 'metros de turnos cerrados'),
-    tarjetaSimple('turnos', f.op ? 'Turnos trabajados' : 'Turnos cerrados', n0(agg.turnos), `${n0(agg.debajo)} debajo del objetivo${agg.turnos ? ' (' + pct(agg.debajo / agg.turnos, 0) + ')' : ''}`),
-    tarjetaSimple('perdido', 'Tiempo de paro', n1(P / 60) + ' h', `${P ? pct(otro / P, 1) : '—'} en «Otro»`),
+    ind('vel'), ind('disp'), ind('merma'),
     (() => { if(TB.calError) return tarjetaSimple('rechazo', 'Rechazo de calidad', '—', 'no se pudo leer Calidad');
       const tr = tasaRechazo(rechazosTablero(f.desde, f.hasta, f), agg.L);
       // Sin folios el año anterior no se compara: Calidad empezó a capturar en 2026
       const ta = ant ? tasaRechazo(rechazosTablero(Tablero.anioAntes(f.desde), Tablero.anioAntes(f.hasta), f), ant.L) : null;
       return tarjetaSimple('rechazo', 'Rechazo de calidad', n0(tr.metros) + ' m',
         `${tr.v != null ? pct(tr.v, 2) + ' de lo producido · ' : ''}${n0(tr.folios)} folio${tr.folios === 1 ? '' : 's'}${ta && ta.folios && ta.v != null ? ' · año anterior ' + pct(ta.v, 2) : ''}`); })(),
-    tarjetaSimple('acciones', f.op ? 'Acciones a su cargo' : 'Acciones', n0(abiertas.length) + (abiertas.length === 1 ? ' abierta' : ' abiertas'),
-      `<span class="${vencidas.length ? 'tb-no' : ''}">${vencidas.length ? '✗ ' : ''}${n0(vencidas.length)} vencida${vencidas.length === 1 ? '' : 's'}</span>`)
+    ind('cambio'), ind('cumpl'),
+    tarjetaSimple('turnos', f.op ? 'Turnos trabajados' : 'Turnos cerrados', n0(agg.turnos), `${n0(agg.debajo)} debajo del objetivo${agg.turnos ? ' (' + pct(agg.debajo / agg.turnos, 0) + ')' : ''}`)
   ].join('');
 }
 

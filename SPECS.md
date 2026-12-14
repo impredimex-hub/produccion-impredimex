@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.13.0
+**Versión vigente:** 1.14.0
 **Fecha:** 8 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -879,11 +879,22 @@ v1.8.0 (11 de diciembre de 2026) sí, y tiene «Mi reporte».
   «Reporte operador»; en el teléfono se acomodan en varios.
 
 ### Qué muestra
-1. **Tarjetas del periodo:** productividad, velocidad, disponibilidad, merma,
-   tiempo de cambio y cumplimiento, cada una con su objetivo, si cumple
-   (✓/✗ con texto, no solo color) y el valor del año anterior. Abajo:
-   producción, turnos cerrados y cuántos debajo del objetivo, tiempo perdido
-   con su % en «Otro», y acciones abiertas y vencidas.
+1. **Tarjetas del periodo** (desde la v1.14.0, decisión del 14 de diciembre
+   de 2026), en un solo bloque y en este orden:
+   - Producción.
+   - Velocidad, disponibilidad y merma.
+   - Rechazo de calidad.
+   - Tiempo de cambio y cumplimiento.
+   - Turnos cerrados, con cuántos quedaron debajo del objetivo.
+
+   Cada indicador trae su objetivo y el valor del año anterior, pero ya no
+   dice si cumple: el ✓/✗ se quedó en la tabla por máquina, en Reportes y en
+   los reportes impresos.
+
+   Se quitaron las tarjetas de productividad, tiempo de paro y acciones. La
+   productividad sigue en la tendencia, en «por máquina» y en los reportes.
+   El tiempo de paro sigue en «¿Dónde se pierde el tiempo?». Las acciones
+   siguen en su página. El tablero ya no lee las acciones.
 2. **Tendencia** del indicador elegido (de inicio y primero en la lista,
    **metros producidos**, desde la v1.7.2) por día, semana o mes (según el largo
    del periodo): una línea por área si el área es «Todas», una por máquina si
@@ -940,9 +951,9 @@ Decisión del 11 de diciembre de 2026: lo que Calidad captura en Merma →
 - **Rechazo de calidad (%)** = metros rechazados ÷ metros producidos (turnos
   cerrados), con los mismos filtros. Sin objetivo (Calidad no lo ha fijado).
 - **Dónde se ve:**
-  - Tarjeta pequeña «Rechazo de calidad»: metros, % de lo producido, folios y
-    el año anterior (solo si ese año hubo folios: Calidad empezó a capturar
-    en 2026).
+  - Tarjeta «Rechazo de calidad», junto a la de merma: metros, % de lo
+    producido, folios y el año anterior (solo si ese año hubo folios: Calidad
+    empezó a capturar en 2026).
   - Tarjeta «Rechazos de calidad»: metros rechazados por operador (o, con un
     operador elegido, por máquina que genera) y por defecto, y la tabla con
     folios, metros rechazados, producido, % de lo producido y defecto

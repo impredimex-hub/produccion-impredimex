@@ -7,6 +7,30 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.14.0] — 2026-12-14
+
+### Cambiado
+
+- **Tablero: tarjetas en un solo bloque** (SPEC-014), en este orden:
+  Producción, Velocidad, Disponibilidad, Merma, Rechazo de calidad, Tiempo
+  de cambio, Cumplimiento y Turnos cerrados.
+  - En pantalla ancha van en un renglón; en pantalla mediana, en 4 + 4; en el
+    teléfono, de 2 en 2.
+- **Las tarjetas ya no dicen «cumple» / «no cumple».** Siguen con su objetivo
+  y el año anterior. El ✓/✗ se queda en la tabla por máquina, en Reportes y en
+  los reportes impresos.
+
+### Quitado
+
+- Las tarjetas de **Productividad, Tiempo de paro y Acciones** del tablero:
+  - La productividad sigue en la tendencia, en «por máquina» y en los
+    reportes.
+  - El tiempo de paro sigue en «¿Dónde se pierde el tiempo?».
+  - Las acciones siguen en su página.
+- El tablero ya no lee las acciones.
+
+---
+
 ## [1.13.0] — 2026-12-14
 
 ### Agregado

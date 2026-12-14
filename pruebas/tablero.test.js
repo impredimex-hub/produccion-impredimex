@@ -135,6 +135,11 @@ function base(){
                a2: {estado: 'cerrada', que: 'Ajustar tensión', area: 'ROTO', maquina: 'RT7', fechaCompromiso: '2026-12-20', causa: 'proceso'}}});
 }
 const kpi = (p, k) => txt(p, `[data-kpi="${k}"]`);
+// La tarjeta de productividad se quitó (v1.14.0): la cuenta del periodo se revisa directo, como la arma el tablero
+const prodTablero = p => p.evaluate(() => { const f = filtrosTablero(), x = ts => Tablero.agregar(ts.filter(t => t.cerrado)).ind.prod;
+  const a = x(turnosTablero(f.desde, f.hasta, f)), b = f.comp ? x(turnosTablero(Tablero.anioAntes(f.desde), Tablero.anioAntes(f.hasta), f)) : null;
+  const r = v => v && v.v != null ? Math.round(v.v * 1000) / 10 : null;
+  return {v: r(a), obj: a && a.obj, ant: r(b)}; });
 const listo = p => p.waitForFunction(() => /Actualizado/.test(document.getElementById('tb-estado').textContent) && !document.getElementById('pg-tablero').classList.contains('cargando'));
 const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getChart(document.getElementById(c)); return g ? {n: g.data.datasets.length, etiquetas: g.data.labels, datos: g.data.datasets.map(d => d.data)} : null; }, c);
 
@@ -146,15 +151,19 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(await p.$('#nav button:has-text("Tablero")') != null, 'el administrador ve la pestaña Tablero');
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
     ok(await p.inputValue('#tb-periodo') === '3m' && await p.inputValue('#tb-desde') === '2026-10-01' && await p.inputValue('#tb-hasta') === '2026-12-09', 'abre en los últimos tres meses');
-    const prod = await kpi(p, 'prod');
-    ok(/96\.5%/.test(prod) && /objetivo 95%/.test(prod) && /✓ cumple/.test(prod), 'productividad: 77,200 m entre 80,000 esperados, sin borradores ni anulados; cumple el 95%: ' + prod);
-    ok(/año anterior: 40%/.test(prod) && /▲ 56\.5 pts/.test(prod), 'comparación con el año anterior: ' + prod);
+    const prod = await prodTablero(p);
+    ok(prod.v === 96.5 && prod.obj === .95 && prod.ant === 40, 'productividad del periodo: 77,200 m entre 80,000 esperados, sin borradores ni anulados; año anterior 40%: ' + JSON.stringify(prod));
+    // Tarjetas (14 dic 2026): producción primero, rechazo junto a merma, sin productividad, paro ni acciones, y sin «cumple»
+    ok(JSON.stringify(await p.$$eval('#tb-kpis [data-kpi]', x => x.map(e => e.dataset.kpi))) === '["produccion","vel","disp","merma","rechazo","cambio","cumpl","turnos"]',
+      'tarjetas: producción, velocidad, disponibilidad, merma, rechazo de calidad, tiempo de cambio, cumplimiento y turnos');
+    ok(!(await p.$('[data-kpi="prod"]')) && !(await p.$('[data-kpi="perdido"]')) && !(await p.$('[data-kpi="acciones"]')) && !(await p.$('#tb-kpis2')), 'sin tarjetas de productividad, tiempo de paro ni acciones');
+    ok(!/cumple/.test(await txt(p, '#tb-kpis')) && !(await p.$('#tb-kpis .kpi-e')), 'las tarjetas ya no dicen si cumple');
+    const vel = await kpi(p, 'vel');
+    ok(/objetivo/.test(vel) && /año anterior:/.test(vel), 'pero siguen con su objetivo y el año anterior: ' + vel.replace(/\s+/g, ' '));
+    ok(/[✓✗]/.test(await txt(p, '#tb-maq-tabla')), 'el ✓/✗ se queda en la tabla por máquina');
     ok(/77,200 m/.test(await kpi(p, 'produccion')), 'producción del periodo');
     const tur = await kpi(p, 'turnos');
     ok(/^Turnoscerrados3/.test(tur.replace(/\s+/g, "")) && /2 debajo del objetivo \(67%\)/.test(tur), 'turnos cerrados y cuántos debajo: ' + tur);
-    const acc = await kpi(p, 'acciones');
-    ok(/1 abierta\b/.test(acc) && /✗ 1 vencida\b/.test(acc), 'acciones abiertas y vencidas: ' + acc);
-    ok(/6 h/.test(await kpi(p, 'perdido')) && /50% en «Otro»/.test(await kpi(p, 'perdido')), 'tiempo de paro y cuánto en «Otro»');
     // Metros producidos: el primero y el que sale de inicio (11 dic 2026)
     ok(JSON.stringify(await p.$$eval('#tb-inds [data-ind]', x => x.map(e => e.dataset.ind + (e.classList.contains('on') ? '*' : '')))) === '["metros*","prod","vel","disp","merma","cambio","cumpl","rechazo"]',
       'la tendencia empieza con «Metros producidos», ya elegido (y termina con el rechazo de calidad)');
@@ -181,7 +190,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     await p.click('#tb-maq-tabla tr[data-maq="FL1"] td:first-child'); await espera(p, 200);
     ok(await p.inputValue('#tb-maq') === 'FL1' && await p.inputValue('#tb-area') === 'FLEXO', 'clic en la máquina filtra el tablero');
     ok(await p.$eval('#tb-maqs-caja', e => e.classList.contains('hide')), 'con una máquina se oculta la gráfica por máquina');
-    ok(/100%/.test(await kpi(p, 'prod')) && /✓ cumple/.test(await kpi(p, 'prod')), 'FL1 sola cumple su productividad');
+    ok((await prodTablero(p)).v === 100 && /✓/.test(await txt(p, '#tb-maq-tabla tr[data-maq="FL1"]')), 'FL1 sola cumple su productividad');
     ok((await grafica(p, 'tb-tend')).n === 2, 'una máquina: su línea y su objetivo');
     // Ver reportes
     await p.selectOption('#tb-maq', ''); await p.selectOption('#tb-area', ''); await p.dispatchEvent('#tb-area', 'change'); await espera(p, 150);
@@ -193,7 +202,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso') || '') === false, 'año anterior: el turno importado de 2025 sí cuenta');
     await p.selectOption('#tb-periodo', 'personal'); await p.fill('#tb-desde', '2024-03-01'); await p.dispatchEvent('#tb-desde', 'change');
     await p.fill('#tb-hasta', '2024-03-31'); await p.dispatchEvent('#tb-hasta', 'change'); await listo(p);
-    ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso')) && /—/.test(await kpi(p, 'prod')), 'periodo sin datos: lo dice y no inventa números');
+    ok(/No hay turnos cerrados/.test(await txt(p, '#tb-aviso')) && /—/.test(await kpi(p, 'vel')) && (await prodTablero(p)).v == null, 'periodo sin datos: lo dice y no inventa números');
     // Cómo se calcula cada indicador
     const formulas = await p.$$eval('#tb-formulas [data-formula]', x => x.map(e => [e.dataset.formula, e.querySelector('h4').textContent, e.querySelector('.tb-ecu').textContent]));
     ok(JSON.stringify(formulas.map(x => x[0])) === '["prod","vel","disp","merma","cambio","cumpl"]', 'al final: cómo se calcula cada uno de los seis indicadores');
@@ -218,7 +227,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     await p.selectOption('#tb-op', '489'); await espera(p, 300);
     ok(!(await p.$eval('#tb-rep', e => e.disabled)), 'con operador se prende');
     ok(/47,200 m/.test(await kpi(p, 'produccion')) && /Turnos trabajados\s*2/.test(await kpi(p, 'turnos')), 'sus metros y sus turnos: ' + await kpi(p, 'produccion'));
-    ok(/85\.8%/.test(await kpi(p, 'prod')), 'su productividad: 47,200 de 55,000 esperados');
+    ok((await prodTablero(p)).v === 85.8, 'su productividad: 47,200 de 55,000 esperados');
     let gt = await grafica(p, 'tb-tend');
     ok(gt.n === 2 && /ADRIAN/.test(await txt(p, '#tb-tend-nota')), 'tendencia: su línea y el objetivo');
     // Metros producidos
@@ -260,7 +269,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     const p = await abrir(b, '900', {fecha: HOY, db: base()});
     ok(await p.$('#nav button:has-text("Tablero")') != null, 'el de consulta ve el tablero');
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
-    ok(/96\.5%/.test(await kpi(p, 'prod')) && !(await txt(p, '#tb-aviso')) && /1 abierta/.test(await kpi(p, 'acciones')), 'y las reglas lo dejan leer resúmenes, no trabajados y acciones');
+    ok((await prodTablero(p)).v === 96.5 && /77,200 m/.test(await kpi(p, 'produccion')) && !(await txt(p, '#tb-aviso')), 'y las reglas lo dejan leer resúmenes y no trabajados');
     ok((await p.$$('#tb-formulas [data-formula]')).length === 6, 'consulta también ve cómo se calcula');
     ok(await p.$eval('#tb-mio-caja', e => e.classList.contains('hide')), 'consulta no tiene «Mi reporte»');
     ok(p.errores.length === 0, 'consulta sin errores ' + p.errores);
@@ -269,7 +278,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     const s = await abrir(b, '1237', {fecha: HOY, db: base(), viewport: {width: 1240, height: 900}});
     ok(await s.$('#nav button:has-text("Tablero")') != null, 'el supervisor ve el tablero');
     await s.click('#nav button:has-text("Tablero")'); await listo(s);
-    ok(/96\.5%/.test(await kpi(s, 'prod')) && !(await txt(s, '#tb-aviso')), 'con los mismos datos que todos');
+    ok((await prodTablero(s)).v === 96.5 && /77,200 m/.test(await kpi(s, 'produccion')) && !(await txt(s, '#tb-aviso')), 'con los mismos datos que todos');
     const orden = await s.$$eval('.tb-filtros button', x => x.map(e => e.textContent.trim()));
     ok(JSON.stringify(orden) === '["Actualizar","Reporte operador","Mi reporte"]', '«Mi reporte» a la derecha de «Reporte operador»: ' + JSON.stringify(orden));
     const fondos = await s.$$eval('.tb-filtros > div:not(.hide)', x => x.map(e => Math.round(e.getBoundingClientRect().bottom)));
@@ -301,7 +310,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
   {
     const p = await abrir(b, '2058', {fecha: HOY, db: base(), sinGraficas: true});
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
-    ok(/No se pudo cargar la librería de gráficas/.test(await txt(p, '#tb-aviso')) && /96\.5%/.test(await kpi(p, 'prod')) && /RT7/.test(await txt(p, '#tb-maq-tabla')), 'sin gráficas: avisa y deja números y tablas');
+    ok(/No se pudo cargar la librería de gráficas/.test(await txt(p, '#tb-aviso')) && /77,200 m/.test(await kpi(p, 'produccion')) && /RT7/.test(await txt(p, '#tb-maq-tabla')), 'sin gráficas: avisa y deja números y tablas');
     ok(p.errores.length === 0, 'sin gráficas no truena ' + p.errores);
     await p.close();
   }
@@ -327,7 +336,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
       ok(ops.includes('ERICK ROMAN SANTIAGO TICANTE · 1502') && ops.filter(o => /· 489$/.test(o)).length === 1 && !ops.some(o => /\|/.test(o) || /Sin nombre/.test(o)),
         (guarda ? 'administrador' : 'consulta') + ': aparecen los operadores de lo guardado antes, con su nombre del padrón; «489|» es el 489: ' + JSON.stringify(ops));
       await p.selectOption('#tb-op', '1502'); await espera(p, 300);
-      ok(/11,000 m/.test(await kpi(p, 'produccion')) && /84\.6%/.test(await kpi(p, 'prod')), 'y sus producciones: 4,000 + 7,000 m de 13,000 esperados: ' + await kpi(p, 'prod'));
+      ok(/11,000 m/.test(await kpi(p, 'produccion')) && (await prodTablero(p)).v === 84.6, 'y sus producciones: 4,000 + 7,000 m de 13,000 esperados: ' + JSON.stringify(await prodTablero(p)));
       await p.selectOption('#tb-op', '489'); await espera(p, 300);
       ok(/56,200 m/.test(await kpi(p, 'produccion')), 'el 489 suma lo de «489|» (9,000) a sus 47,200');
       ok(!(await txt(p, '#tb-op-nota')) || await p.$eval('#tb-op-nota', e => e.classList.contains('hide')), 'ya no avisa que falte el desglose');

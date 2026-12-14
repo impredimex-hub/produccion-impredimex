@@ -87,7 +87,6 @@ const rechazos = p => p.evaluate(() => {
     ok(igual(await opciones(p, '#tb-area'), ['Todas', 'Depurado', 'Refilado', 'Pegado', 'Corte']), 'Tablero: sus áreas');
     ok(igual(await valores(p, '#tb-maq'), ['DEP2', 'REF1', 'PEG1', 'COR1']), 'Tablero: sus máquinas');
     ok(igual(await p.evaluate(() => Object.values(TB.cache['2026-12'].resumen).map(r => r.maquina).sort()), ['DEP2', 'PEG1', 'REF1']), 'Tablero: los indicadores salen solo de sus turnos');
-    ok(igual(await p.evaluate(() => Object.keys(TB.acciones).sort()), ['a2', 'a3', 'a4']), 'Tablero: acciones de sus máquinas, sin máquina y las suyas');
     ok(igual(await rechazos(p), ['DEP2', 'PEG1']), 'rechazos de Calidad: solo de sus máquinas, sin las que Producción no captura');
     await ir(p, 'Acciones');
     const acc = await txt(p, '#ac-lista');
