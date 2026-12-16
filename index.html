@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.16.0';
+  const VERSION = '1.17.0';
 </script>
 
 <style>
@@ -405,8 +405,27 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
 .mt-flecha{color:var(--navy);font-size:22px;line-height:1}
 .mt-maq.pend .mt-txt span{color:var(--amber)} .mt-maq.atrasado .mt-txt span{color:var(--red)}
 .mt-maq.borr .mt-txt span{color:var(--navy)} .mt-maq.ok .mt-txt span{color:var(--green)} .mt-maq.nt .mt-txt span{color:var(--text2)}
-details.mt-listo>summary{cursor:pointer;font-size:13px;color:var(--green);font-weight:600;padding:4px 0 8px}
-details.cap-otro>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--navy)}
+.mt-elige{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:14.5px;font-weight:700;color:var(--text)}
+.mt-pick{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:38px;padding:6px 12px;border:1px solid #C9D3E1;border-radius:10px;background:#fff;
+  font:inherit;font-weight:700;color:var(--navy);cursor:pointer}
+.mt-pick:hover{border-color:var(--navy)}
+select.mt-pick{padding-right:30px}
+.mt-fecha{position:relative}
+.mt-fecha input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;border:0;padding:0;margin:0}
+.mt-ico{font-size:12px;color:var(--navy)}
+.mt-punto{color:var(--text2)}
+.mt-hor{font-weight:600;color:var(--text2)}
+.mt-gt{align-items:center}
+.mt-maq.vencido .mt-txt span{color:var(--text2)} div.mt-maq{cursor:default}
+.mt-otra{border-style:dashed!important}
+.mt-mas{flex:0 0 auto;width:46px;height:46px;border-radius:11px;border:1px dashed var(--navy);color:var(--navy);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600}
+.mt-otra .mt-txt span{color:var(--text2)}
+@media (max-width:640px){ .mt-gt{flex-direction:column;align-items:flex-start;gap:6px} .mt-punto{display:none} }
+.mo-area{margin-bottom:12px} .mo-area>b{display:block;font-size:13px;color:var(--text2);margin-bottom:6px}
+.mo-maqs{display:flex;flex-wrap:wrap;gap:8px}
+.mo-maqs button{display:flex;flex-direction:column;align-items:flex-start;min-width:120px;min-height:48px;padding:8px 12px;border:1px solid #C9D3E1;border-radius:10px;background:#fff;
+  font:inherit;font-weight:700;color:var(--navy);cursor:pointer}
+.mo-maqs button small{font-weight:500;color:var(--text2);font-size:12px}
 @media (min-width:900px){
   .mt-lista{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;background:transparent;border:0;overflow:visible}
   .mt-maq,.mt-maq:first-child{border:1px solid var(--line);border-radius:12px;min-height:86px}
@@ -656,18 +675,6 @@ ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
   <!-- ── Captura (SPEC-006) ── -->
   <section id="pg-captura" class="hide">
     <div id="cap-turnos"></div>
-    <details class="card cap-otro" id="cap-elegir">
-      <summary>¿Otro día o turno?</summary>
-      <div class="row c4">
-        <div><label for="cap-area">Área</label><select id="cap-area" onchange="pintarMaquinasCaptura()"></select></div>
-        <div><label for="cap-maq">Máquina</label><select id="cap-maq"></select></div>
-        <div><label for="cap-fecha">Fecha</label><input id="cap-fecha" type="date"></div>
-        <div><label for="cap-turno">Turno</label>
-          <select id="cap-turno"><option value="1">1 · 06:00 a 14:00</option><option value="2">2 · 14:00 a 21:30</option><option value="3">3 · 21:30 a 06:00</option></select></div>
-      </div>
-      <button class="btn" id="cap-abrir" onclick="abrirDesdeSelector()">Abrir reporte</button>
-      <div class="nota">Para capturar un turno que no está en tu lista. Se propone el turno que va por la hora; si capturas uno que ya pasó, cámbialo aquí. Si ya existe el reporte de esa máquina, fecha y turno, se abre; no se duplica.</div>
-    </details>
     <div id="cap-reporte"></div>
   </section>
 
@@ -1365,7 +1372,8 @@ const SEMILLA = (function(){
     RT5:  {esquema:SIN_ESQ, objetivos:obj(100, 525, 120, .052, .048, .052, 30000)},
     RT6:  {esquema:ESQ_3x8, objetivos:obj(125, 525, 120, .052, .048, .052, 35000)},
     RT7:  {esquema:ESQ_3x8, objetivos:obj(110, 525, 120, .052, .048, .052, 30000)},
-    LAM1: {esquema:SIN_ESQ, objetivos:obj(280,   0, null, .048, .048, .048, 67200)},
+    LAM1: {esquema:ESQ_3x8, objetivos:obj(280,   0, null, .048, .048, .048, 67200)},
+    DEP1: {esquema:ESQ_3x8},                       // v1.17.0: Laminadora 1 y Depuradora 1 se programan como las flexos
     // Acondicionado (SPEC-020): tabla de objetivos de su Excel 2026 (metros por turno y
     // velocidad meta; merma objetivo del área: refilado 0.8%, pegado 1.4%, revisado y corte 1%)
     REF1: {esquema:ESQ_LS, objetivos:obj(210, 0, null, .008, .008, .008, 55000)},
@@ -1937,6 +1945,19 @@ async function cargarCatalogos(releerManto = true){
   // SPEC-021: la primera vez que entra un administrador, los tipos de suceso quedan en la base
   if(sesion.rol === 'ADMIN' && v.conceptos && !v.tiposSuceso)
     R('catalogos/tiposSuceso').set(JSON.parse(JSON.stringify(SEMILLA.tiposSuceso))).catch(e => console.warn('Tipos de suceso:', e));
+  // v1.17.0: Laminadora 1 y Depuradora 1 trabajan como las flexos (decisión del 16 dic 2026).
+  // Una sola vez y solo si no tienen ningún turno programado; después se ajustan en Catálogos → Turnos esperados.
+  if(sesion.rol === 'ADMIN' && v.conceptos && !(v.migraciones || {}).esquemaLamDep){
+    const up = {'migraciones/esquemaLamDep': Date.now()};
+    ['LAM1', 'DEP1'].forEach(k => {
+      const e = ((v.maquinas || {})[k] || {}).esquema || {};
+      if(!Object.values(e).some(x => Calculo.comoLista(x).length)){
+        up[`maquinas/${k}/esquema`] = JSON.parse(JSON.stringify(SEMILLA.maquinas.FL1.esquema));
+        CAT.propias[k] = Object.assign({}, CAT.propias[k] || {}, {esquema: up[`maquinas/${k}/esquema`]});
+      }
+    });
+    R('catalogos').update(up).catch(e => console.warn('Turnos de LAM1 y DEP1:', e));
+  }
   Calculo.usarReglas(CAT.reglas);
   armarMaquinas();
   catalogosVacios = !Object.keys(CAT.conceptos).length;
@@ -2100,64 +2121,15 @@ const OPS = {};          // SPEC-008: prod/ops/<OP>_<máquina>, cargado bajo dem
 const COMPONENTES = {};  // sugerencias de «¿Qué falló?» por máquina
 
 function prepararCaptura(){
-  const sel = $('cap-area');
-  if(!sel.options.length || sel.dataset.v !== String(Object.keys(CAT.areas).length)){
-    sel.innerHTML = areasActivas().map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('')
-      || '<option value="">Sin áreas de tu departamento</option>';
-    sel.dataset.v = String(Object.keys(CAT.areas).length);
-    pintarMaquinasCaptura();
-  }
-  if(!$('cap-fecha').value){
-    const p = Calculo.turnoDeHora();
-    $('cap-fecha').value = p.fecha; $('cap-turno').value = String(p.turno);
-    proponerJornada();
-  }
-  $('cap-maq').onchange = proponerJornada; $('cap-fecha').onchange = proponerJornada;
+  // Al entrar a Captura se ve el turno que va por la hora (SPEC-021, v1.17.0)
+  if(!REP) MT.sel = null;
   prepararMisTurnos();
   pintarReporte();
 }
-function pintarMaquinasCaptura(sinProponer){
-  $('cap-maq').innerHTML = maquinasDe($('cap-area').value).map(([k, m]) => `<option value="${k}">${esc(k)} · ${esc(m.nombre || '')}</option>`).join('');
-  pintarTurnosCaptura();
-  if(!sinProponer) proponerJornada();
-}
 /* SPEC-020: en acondicionado el turno puede ser de 8 o de 12 horas; la jornada
-   se elige en cada reporte. Las demás áreas siguen con sus tres turnos de 8 h. */
+   se propone al abrir el reporte (jornadaSugerida) y se cambia en su encabezado. */
 const TURNOS_8 = [['1', '1 · 06:00 a 14:00'], ['2', '2 · 14:00 a 21:30'], ['3', '3 · 21:30 a 06:00']];
 const TURNOS_ACOND = [['1', '1 · 06:00 a 14:00'], ['1/12', '1 · 06:00 a 18:00 (12 h)'], ['2', '2 · 14:00 a 21:30'], ['2/12', '2 · 18:00 a 06:00 (12 h)']];
-function pintarTurnosCaptura(){
-  const sel = $('cap-turno'), acond = esAcond($('cap-area').value), antes = sel.value || '1';
-  if(sel.dataset.tipo === (acond ? 'a' : 'i')) return;
-  const ops = acond ? TURNOS_ACOND : TURNOS_8, t = antes.split('/')[0];
-  sel.innerHTML = ops.map(([v, x]) => `<option value="${v}">${x}</option>`).join('');
-  sel.dataset.tipo = acond ? 'a' : 'i';
-  sel.value = ops.some(o => o[0] === antes) ? antes : ops.some(o => o[0] === t) ? t : '1';
-}
-/** Propone la jornada que tuvo la máquina el último día hábil antes de la fecha (lunes a viernes). */
-let propJornada = 0;
-async function proponerJornada(){
-  const maq = $('cap-maq').value, fecha = $('cap-fecha').value, sel = $('cap-turno');
-  if(!maq || !fecha || !CAT.maquinas[maq] || !esAcond(CAT.maquinas[maq].area)) return;
-  const yo = ++propJornada, inicio = sel.value, t = (sel.value || '1').split('/')[0];
-  if(t === '3') return;
-  if(Calculo.deFecha(fecha).getDay() === 6){ sel.value = t; return; }        // el sábado es de 8 horas
-  let f = Calculo.sumarDias(fecha, -1);
-  while([0, 6].includes(Calculo.deFecha(f).getDay())) f = Calculo.sumarDias(f, -1);
-  let doce = false;
-  try{
-    const rs = await Promise.all([1, 2].map(n => R(`resumen/${mesDe(f)}/${idReporte(f, maq, n)}/jornada`).once('value')));
-    doce = rs.some(x => +x.val() === 12);
-  }catch(e){ return; }
-  // Si mientras tanto el supervisor eligió otro turno, se respeta
-  if(yo !== propJornada || $('cap-maq').value !== maq || $('cap-fecha').value !== fecha || sel.value !== inicio) return;
-  sel.value = t + (doce ? '/12' : '');
-}
-function abrirDesdeSelector(){
-  const maq = $('cap-maq').value, fecha = $('cap-fecha').value, [t, j] = String($('cap-turno').value || '').split('/'), turno = +t;
-  if(!maq || !fecha || !turno){ toast('Elige máquina, fecha y turno.', true); return; }
-  abrirReporte(fecha, maq, turno, {jornada: j === '12' ? 12 : 8});
-}
-
 // R4 + SPEC-012: plazo del supervisor, hasta el final del día siguiente al turno.
 function limiteDe(fecha){ const d = Calculo.deFecha(fecha); d.setDate(d.getDate() + 2); return d.getTime(); }
 // SPEC-012 (v1.5.2): un turno cerrado queda bloqueado; solo el administrador lo corrige.
@@ -2253,7 +2225,6 @@ async function pasarATurno(fecha, turno, jornada, yaElegido){
     moverDe: antes.existe ? {id: antes.id, mes: antes.mes, previo: antes.guardado ? JSON.parse(antes.guardado) : null} : null});
   nuevo.editable = puedeEditar(data);
   REP = nuevo;
-  $('cap-fecha').value = fecha; pintarTurnosCaptura(); $('cap-turno').value = String(turno) + (jornada === 12 ? '/12' : '');
   if(!nuevo.moverDe){                                  // no estaba en la base: solo cambia en este equipo
     try{ localStorage.removeItem('prod:rep:' + antes.id); }catch(e){}
     pintarReporte(); marcarCambio(); toast(`Pasado al ${txtTurno} del ${fechaCorta(fecha)}.`);
@@ -2262,7 +2233,7 @@ async function pasarATurno(fecha, turno, jornada, yaElegido){
   const ok = await guardar('borrador', {silencioso: true});
   if(!ok){                                             // no se movió nada: se queda como estaba
     const e = nuevo.ultimoError;
-    if(REP === nuevo){ REP = antes; $('cap-fecha').value = antes.data.fecha; $('cap-turno').value = String(antes.data.turno) + (+antes.data.jornada === 12 ? '/12' : ''); pintarReporte(); }
+    if(REP === nuevo){ REP = antes; pintarReporte(); }
     try{ localStorage.removeItem('prod:rep:' + id); }catch(x){}
     toast('No se pudo pasar al ' + txtTurno + ': ' + (e ? textoError(e) : 'sin conexión') + '. El reporte se quedó como estaba.', true);
     return;
@@ -2331,8 +2302,6 @@ async function abrirReporte(fecha, maq, turno, op){
       if(ok){ REP.data = loc.data; REP.sucio = true; } else localStorage.removeItem('prod:rep:' + id);
     }
   }catch(e){}
-  $('cap-area').value = m.area; pintarMaquinasCaptura(true); $('cap-maq').value = maq;
-  $('cap-fecha').value = fecha; $('cap-turno').value = String(turno) + (+REP.data.jornada === 12 ? '/12' : '');
   await Promise.all(Object.values(REP.data.tramos || {}).map(t => cargarOP(t.op, maq)));
   cargarComponentes(maq);
   pintarReporte();
@@ -2519,7 +2488,7 @@ const textoDetalle = v => Object.entries((v && v.det) || {}).map(([k, x]) => {
   const D = DETALLES[k] || {};
   return D.tipo === 'sino' ? `${String(D.et || k).replace(/[¿?]/g, '')}: ${x === 'si' ? 'sí' : 'no'}` : String(x);
 }).join(' · ');
-function mostrarCapturaLista(si){ ['cap-turnos', 'cap-elegir'].forEach(id => { const el = $(id); if(el) el.classList.toggle('hide', !si); }); }
+function mostrarCapturaLista(si){ const el = $('cap-turnos'); if(el) el.classList.toggle('hide', !si); }
 
 /* ── Pintar el reporte ── */
 function pintarReporte(){
@@ -2527,6 +2496,8 @@ function pintarReporte(){
   mostrarCapturaLista(!REP);
   if(!REP){ c.innerHTML = ''; $('barra').classList.add('hide'); if(paginaActual === 'captura') prepararMisTurnos(); return; }
   const d = REP.data;
+  // Al volver, la lista es la del turno de este reporte
+  MT.sel = {fecha: d.fecha, turno: +d.turno}; suscribirMT();
   if(!REP.editable){
     $('barra').classList.add('hide');
     const razon = d.anulado ? 'Está anulado.' : d.origen === 'excel' ? 'Se importó del Excel; solo un administrador lo corrige.'
@@ -3721,7 +3692,7 @@ function despuesDeCerrar(){
     <p style="margin:6px 0 0;font-size:14.5px;color:#3D4B60">${esc(d.maquina)}${m.nombre ? ' · ' + esc(m.nombre) : ''} · ${esc(textoTurno(d))}${nc ? '' : ' · en objetivo'}</p>
     ${nc ? `<p class="mini" style="margin:4px 0 0">Causa: <b>${esc(nombreCausa(nc.causaPrincipal))}</b></p>` : ''}
     ${sig ? `<button class="btn" style="width:100%;margin-top:16px" onclick="abrirDeMisTurnos('${sig.fecha}','${esc(sig.k)}',${sig.turno})">Siguiente: ${esc(sig.k)} · ${esc(sig.m.nombre || '')}</button>`
-      : '<p style="margin:14px 0 0;font-weight:600;color:#0B5E41">Listo: no te falta ninguna máquina.</p>'}
+      : '<p style="margin:14px 0 0;font-weight:600;color:#0B5E41">Listo: ya no te falta ninguna máquina de este turno.</p>'}
     <button class="btn-link" style="margin-top:10px" onclick="volverATurnos()">Ver mis turnos</button></div>`;
   window.scrollTo(0, 0);
   toast('Turno cerrado.');
@@ -3780,30 +3751,40 @@ window.addEventListener('beforeunload', () => {
   if(REP && REP.sucio){ try{ localStorage.setItem('prod:rep:' + REP.id, JSON.stringify({en: Date.now(), data: REP.data})); }catch(e){} }
 });
 
-/* ═══════════════ MIS TURNOS (SPEC-021) ═══════════════
-   Lo primero que ve el supervisor: los turnos que ya empezaron y siguen en
-   plazo, con las máquinas de su departamento y en qué va cada una. */
-let MT = {resumen: {}, nt: {}, dias: null};
+/* ═══════════════ TURNOS POR CAPTURAR (SPEC-021) ═══════════════
+   Lo primero que ve el supervisor: las máquinas de su departamento en el
+   turno que va por la hora, y en qué va cada una. Para otro turno u otro día
+   se toca el turno o la fecha (v1.17.0). */
+let MT = {resumen: {}, nt: {}, sel: null, dia: null};
 let escuchasMT = [];
-function soltarMisTurnos(){ escuchasMT.forEach(r => { try{ r.off(); }catch(e){} }); escuchasMT = []; MT.dias = null; }
-function prepararMisTurnos(){
-  const hoy = Calculo.turnoDeHora().fecha;
-  if(MT.dias && MT.dias[0] === hoy && escuchasMT.length){ pintarMisTurnos(); return; }
+function soltarMisTurnos(){ escuchasMT.forEach(r => { try{ r.off(); }catch(e){} }); escuchasMT = []; MT.dia = null; }
+/** El turno que se ve; si no se ha elegido, el que va por la hora. */
+function turnoMT(){ if(!MT.sel) MT.sel = Object.assign({}, Calculo.turnoDeHora()); return MT.sel; }
+/** Escucha los resúmenes y no trabajados de la fecha elegida (y del día anterior, por el sábado de acondicionado). */
+function suscribirMT(){
+  const fecha = turnoMT().fecha;
+  if(MT.dia === fecha && escuchasMT.length) return;
   soltarMisTurnos();
-  // Un día más atrás: el sábado de acondicionado depende de la jornada del viernes (SPEC-020)
-  const dias = [hoy, Calculo.sumarDias(hoy, -1), Calculo.sumarDias(hoy, -2)];
-  MT = {resumen: {}, nt: {}, dias, error: null};
+  const sel = MT.sel, dias = [Calculo.sumarDias(fecha, -1), fecha];
+  MT = {resumen: {}, nt: {}, sel, dia: fecha, error: null, cargando: true};
   [...new Set(dias.map(mesDe))].forEach(mes => {
-    const ds = dias.filter(x => mesDe(x) === mes).sort();
+    const ds = dias.filter(x => mesDe(x) === mes);
     [['resumen', 'resumen'], ['nt', 'noTrabajados']].forEach(([clave, ruta]) => {
       const q = R(`${ruta}/${mes}`).orderByKey().startAt(ds[0]).endAt(ds[ds.length - 1] + '~');
-      q.on('value', s => { Object.keys(MT[clave]).filter(k => mesDe(k) === mes).forEach(k => delete MT[clave][k]);
-        Object.assign(MT[clave], s.val() || {}); MT.error = null; pintarMisTurnos(); },
+      q.on('value', s => { if(MT.dia !== fecha) return;
+        Object.keys(MT[clave]).filter(k => mesDe(k) === mes).forEach(k => delete MT[clave][k]);
+        Object.assign(MT[clave], s.val() || {}); MT.error = null; MT.cargando = false; pintarMisTurnos(); },
         e => { MT.error = e.message || e.code; pintarMisTurnos(); });
       escuchasMT.push(q);
     });
   });
-  pintarMisTurnos();
+}
+function prepararMisTurnos(){ suscribirMT(); pintarMisTurnos(); }
+function elegirTurnoMT(fecha, turno){
+  const s = turnoMT();
+  if(fecha) s.fecha = fecha;
+  if(turno) s.turno = +turno;
+  suscribirMT(); pintarMisTurnos();
 }
 /** «vence el 17/12 a las 23:59»: el plazo del supervisor (fin del día siguiente al turno). */
 function textoVence(fecha){ const d = new Date(limiteDe(fecha) - 60000); return `vence el ${dos(d.getDate())}/${dos(d.getMonth() + 1)} a las 23:59`; }
@@ -3815,43 +3796,73 @@ function estadoMaquinaMT(fecha, k, turno, esperado){
     const txt = f.length ? 'Cerrado · debajo del objetivo' + (r.causa ? ', explicado' : '') : 'Cerrado · en objetivo';
     return {est: 'ok', txt, listo: true};
   }
-  if(r) return {est: 'borr', txt: 'Borrador' + (r.supervisorNomina && r.supervisorNomina !== sesion.nomina ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '') + ' · ' + textoVence(fecha), cta: 'Seguir'};
+  const vencido = sesion.rol !== 'ADMIN' && ahora >= limiteDe(fecha);
+  if(r) return {est: 'borr', txt: 'Borrador' + (r.supervisorNomina && r.supervisorNomina !== sesion.nomina ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '')
+    + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha)), cta: vencido ? '' : 'Seguir'};
   if(n) return {est: 'nt', txt: 'No se trabajó · ' + String((CAT.noTrabajado[n.causa] || {}).nombre || n.causa).toLowerCase(), listo: true, nt: n};
   if(!esperado) return null;
+  // SPEC-012: pasado el plazo, el supervisor ya no lo captura; un administrador sí
+  if(vencido) return {est: 'vencido', txt: 'Sin capturar · venció el plazo; solo un administrador lo captura', cerrado: true};
   return ahora > venceEn(fecha, turno) ? {est: 'atrasado', txt: 'Atrasado · ' + textoVence(fecha), cta: 'Capturar'}
     : {est: 'pend', txt: 'Por capturar · ' + textoVence(fecha), cta: 'Capturar'};
 }
-function gruposMisTurnos(){
-  const ahora = Date.now(), admin = sesion.rol === 'ADMIN', dias = (MT.dias || []).slice(0, 2), grupos = [];
-  const maqs = [].concat(...areasActivas().map(([aid]) => maquinasDe(aid)));
-  dias.forEach(fecha => [3, 2, 1].forEach(turno => {
-    if(ahora < empiezaEn(fecha, turno) || (!admin && ahora >= limiteDe(fecha))) return;
-    const ms = maqs.map(([k, m]) => {
-      const e = estadoMaquinaMT(fecha, k, turno, esperadosDe(k, fecha, MT.resumen).includes(turno));
-      return e ? Object.assign({fecha, turno, k, m}, e) : null;
-    }).filter(Boolean);
-    if(ms.length) grupos.push({fecha, turno, ms, listos: ms.filter(x => x.listo).length});
-  }));
-  return grupos;
+/** Las máquinas del turno elegido: las que lo tienen esperado y las que ya tienen reporte o marca. */
+function maquinasMT(){
+  const {fecha, turno} = turnoMT();
+  const maqs = [].concat(...areasActivas().map(([aid]) => maquinasDe(aid).map(([k, m]) => [k, m, aid])));
+  return maqs.map(([k, m, aid]) => {
+    const e = estadoMaquinaMT(fecha, k, turno, esperadosDe(k, fecha, MT.resumen).includes(turno));
+    return e ? Object.assign({fecha, turno, k, m, area: aid}, e) : null;
+  }).filter(Boolean);
 }
+// Compatibilidad: un solo grupo, el del turno elegido
+function gruposMisTurnos(){ const ms = maquinasMT(); return ms.length ? [{fecha: MT.sel.fecha, turno: MT.sel.turno, ms, listos: ms.filter(x => x.listo).length}] : []; }
 function pintarMisTurnos(){
   const el = $('cap-turnos'); if(!el) return;
-  if(MT.error){ el.innerHTML = `<div class="aviso aviso-red">No se pudieron leer tus turnos: ${esc(MT.error)}</div>`; return; }
-  const grupos = gruposMisTurnos();
-  // Los turnos listos que el supervisor abrió siguen abiertos al repintar
-  const abiertos = new Set([...el.querySelectorAll('details.mt-listo[open]')].map(x => x.dataset.g));
-  const fila = x => `<button class="mt-maq ${x.est}" onclick="abrirDeMisTurnos('${x.fecha}','${esc(x.k)}',${x.turno})">
+  const {fecha, turno} = turnoMT(), hoy = Calculo.turnoDeHora().fecha, h = Calculo.horarioDe(turno, 8).txt;
+  const empezo = Date.now() >= empiezaEn(fecha, turno), admin = sesion.rol === 'ADMIN';
+  const vencido = !admin && Date.now() >= limiteDe(fecha);
+  const ms = MT.error || !empezo ? [] : maquinasMT(), listos = ms.filter(x => x.listo).length;
+  const fila = x => x.cerrado
+    ? `<div class="mt-maq ${x.est}" data-area="${x.area}" data-area-nombre="${esc((CAT.areas[x.area] || {}).nombre || x.area)}" data-k="${esc(x.k)}"><span class="mt-clave">${esc(x.k)}</span><span class="mt-txt"><b>${esc(x.m.nombre || x.k)}</b><span>${esc(x.txt)}</span></span></div>`
+    : `<button class="mt-maq ${x.est}" data-area="${x.area}" data-area-nombre="${esc((CAT.areas[x.area] || {}).nombre || x.area)}" data-k="${esc(x.k)}" onclick="abrirDeMisTurnos('${x.fecha}','${esc(x.k)}',${x.turno})">
       <span class="mt-clave">${esc(x.k)}</span><span class="mt-txt"><b>${esc(x.m.nombre || x.k)}</b><span>${esc(x.txt)}</span></span>
       ${x.cta ? `<span class="mt-cta">${x.cta}</span><span class="mt-flecha" aria-hidden="true">›</span>` : ''}</button>`;
-  const grupo = g => {
-    const h = Calculo.horarioDe(g.turno, 8).txt, todo = g.listos === g.ms.length;
-    const cab = `<div class="mt-gt"><b>Turno ${g.turno} · ${esc(fechaLarga(g.fecha))}, ${esc(h)}</b><span>${g.listos} de ${g.ms.length} listos</span></div>`;
-    const lista = `<div class="mt-lista">${g.ms.map(fila).join('')}</div>`;
-    return todo ? `<details class="mt-grupo mt-listo" data-g="${g.fecha}_${g.turno}" ${abiertos.has(g.fecha + '_' + g.turno) ? 'open' : ''}><summary>✓ Turno ${g.turno} · ${esc(fechaLarga(g.fecha))}: ${g.ms.length === 1 ? 'la máquina está lista' : `las ${g.ms.length} máquinas están listas`}</summary>${cab}${lista}</details>`
-      : `<div class="mt-grupo">${cab}${lista}</div>`;
-  };
-  el.innerHTML = `<div class="mt-cab"><h1>Turnos por capturar</h1><p>Toca la máquina que vas a capturar.</p></div>
-    ${grupos.length ? grupos.map(grupo).join('') : '<div class="vacio">No tienes turnos por capturar. Para otro día o turno, usa «¿Otro día o turno?».</div>'}`;
+  // El turno y la fecha se cambian tocándolos
+  const elegir = `<span class="mt-elige">
+      <select id="mt-turno" class="mt-pick" aria-label="Turno" onchange="elegirTurnoMT(null, this.value)">${[1, 2, 3].map(t => `<option value="${t}" ${t === +turno ? 'selected' : ''}>Turno ${t}</option>`).join('')}</select>
+      <span class="mt-punto">·</span>
+      <span class="mt-pick mt-fecha" title="Cambiar la fecha"><span>${esc(fechaLarga(fecha))}</span><span class="mt-ico" aria-hidden="true">▾</span>
+        <input id="mt-fecha" type="date" aria-label="Fecha" value="${fecha}" max="${hoy}" ${admin ? '' : `min="${Calculo.sumarDias(hoy, -1)}"`}
+          onclick="try{ this.showPicker(); }catch(e){}" onchange="if(this.value) elegirTurnoMT(this.value, null)"></span>
+      <span class="mt-hor">${esc(h)}</span></span>`;
+  let cuerpo;
+  if(MT.error) cuerpo = `<div class="aviso aviso-red">No se pudieron leer los turnos: ${esc(MT.error)}</div>`;
+  else if(!empezo) cuerpo = `<div class="vacio">El turno ${turno} del ${esc(fechaLarga(fecha))} todavía no empieza.</div>`;
+  else {
+    const otra = !vencido ? '<button class="mt-maq mt-otra" id="mt-otra" onclick="modalOtraMaquina()"><span class="mt-mas" aria-hidden="true">+</span><span class="mt-txt"><b>Otra máquina</b><span>Una que no está en la lista y trabajó en este turno</span></span></button>' : '';
+    cuerpo = `${ms.length ? '' : `<div class="vacio">${MT.cargando ? 'Cargando…' : 'Ninguna máquina tiene este turno programado.'}</div>`}
+      <div class="mt-lista">${ms.map(fila).join('')}${otra}</div>
+      ${vencido ? '<p class="nota">Ya pasó el plazo de este turno (fin del día siguiente). Si falta algo, pídeselo a un administrador.</p>' : ''}`;
+  }
+  const cuenta = ms.length ? `${listos} de ${ms.length} listos` : '', clave = fecha + '_' + turno;
+  // Al llegar datos nuevos solo se repinta la lista: el turno o la fecha que se está eligiendo no se cierran
+  if(el.dataset.sel === clave && $('mt-cuerpo')){ $('mt-cuerpo').innerHTML = cuerpo; $('mt-cuenta').textContent = cuenta; return; }
+  el.dataset.sel = clave;
+  el.innerHTML = `<div class="mt-cab"><h1>Turnos por capturar</h1><p>Toca la máquina que vas a capturar. Para otro turno u otro día, toca el turno o la fecha.</p></div>
+    <div class="mt-grupo"><div class="mt-gt">${elegir}<span class="mt-cuenta" id="mt-cuenta">${cuenta}</span></div><div id="mt-cuerpo">${cuerpo}</div></div>`;
+}
+/** «Otra máquina»: las de su departamento que no están en la lista del turno. */
+function modalOtraMaquina(){
+  const {fecha, turno} = turnoMT(), en = new Set(maquinasMT().map(x => x.k));
+  const grupos = areasActivas().map(([aid, a]) => [a, maquinasDe(aid).filter(([k]) => !en.has(k)), aid]).filter(([, l]) => l.length);
+  abrirModal(`<div class="modal-t">Otra máquina · Turno ${turno} · ${esc(fechaLarga(fecha))}</div>
+    <p class="mini" style="margin-top:0">Las que no tienen este turno programado. Elige la que trabajó.</p>
+    <div class="mo-lista">${grupos.length ? grupos.map(([a, l, aid]) => `<div class="mo-area" data-area="${aid}"><b>${esc(a.nombre)}</b><div class="mo-maqs">
+      ${l.map(([k, m]) => `<button data-k="${esc(k)}">${esc(k)}<small>${esc(m.nombre || '')}</small></button>`).join('')}</div></div>`).join('')
+      : '<p class="mini">Todas tus máquinas ya están en la lista.</p>'}</div>
+    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button></div>`, {hoja: true});
+  $('modal-box').querySelector('.mo-lista').onclick = e => { const b = e.target.closest('[data-k]'); if(b){ cerrarModal(); abrirDeMisTurnos(fecha, b.dataset.k, turno); } };
 }
 /** Jornada que tuvo una máquina de acondicionado el último día hábil antes de la fecha. */
 async function jornadaSugerida(maq, fecha, turno){
@@ -3870,14 +3881,11 @@ async function abrirDeMisTurnos(fecha, maq, turno){
   const jornada = r ? 8 : await jornadaSugerida(maq, fecha, turno);
   abrirReporte(fecha, maq, turno, {jornada});
 }
-/** El siguiente turno que le falta al supervisor (para «Siguiente: …» al cerrar). */
+/** La siguiente máquina por capturar del mismo turno (para «Siguiente: …» al cerrar). */
 function siguientePendiente(excepto){
-  const gs = gruposMisTurnos(), [f, , t] = String(excepto || '').split('_');
-  // Primero las del mismo turno que se acaba de cerrar
-  gs.sort((a, b) => (b.fecha === f && String(b.turno) === t) - (a.fecha === f && String(a.turno) === t));
-  for(const g of gs) for(const x of g.ms)
-    if(!x.listo && idReporte(x.fecha, x.k, x.turno) !== excepto && !(x.est === 'borr' && /Borrador de /.test(x.txt))) return x;
-  return null;
+  const [f, , t] = String(excepto || '').split('_'), s = turnoMT();
+  if(s.fecha !== f || String(s.turno) !== t) return null;
+  return maquinasMT().find(x => !x.listo && !x.cerrado && idReporte(x.fecha, x.k, x.turno) !== excepto && !(x.est === 'borr' && /Borrador de /.test(x.txt))) || null;
 }
 
 /* ═══════════════ PENDIENTES Y TURNOS NO TRABAJADOS (SPEC-010) ═══════════════ */
@@ -3991,6 +3999,7 @@ function modalNoTrabajado(fecha, maq, turno, existente, alGuardar){
     <div id="nt-campos">${e.causa ? campos(e.causa) : ''}</div>
     <label>Comentario</label><textarea id="nt-com" ${escribe ? '' : 'readonly'}>${esc(e.comentario || '')}</textarea>
     <div class="errores" id="nt-err"></div>
+    ${existente && escribe ? `<button class="btn-link" id="nt-capturar" onclick="cerrarModal(); abrirReporte('${fecha}','${esc(maq)}',${turno})">Sí se trabajó: capturar el reporte</button>` : ''}
     <div class="modal-pie">
       ${existente && escribe ? '<button class="btn btn-2" id="nt-quitar" style="margin-right:auto;color:var(--red)">Quitar la marca</button>' : ''}
       <button class="btn btn-2" onclick="cerrarModal()">${escribe ? 'Cancelar' : 'Cerrar'}</button>
@@ -5579,7 +5588,6 @@ async function cargarAcondicionado(){
   try{ await R('').update(up); }
   catch(e){ toast('No se pudo cargar: ' + (e.message || e), true); return; }
   await cargarCatalogos(false);
-  $('cap-area').innerHTML = '';
   pintarCatalogos('areas');
   toast('Catálogo de acondicionado cargado. Activa las áreas cuando se empiece a capturar.');
 }
@@ -5635,7 +5643,7 @@ function editarArea(id){
       if(v.mermaUnidad === 'metros'){ v.mermaMetrosDesde = $('ea-mud').value || (a.mermaUnidad === 'kg' ? Calculo.aFecha(new Date()) : a.mermaMetrosDesde || null); if(!v.mermaMetrosDesde) delete v.mermaMetrosDesde; }
       else delete v.mermaMetrosDesde;
     }
-    if(await guardarCat('areas/' + id, JSON.parse(JSON.stringify(v)), 'Área guardada.')){ cerrarModal(); $('cap-area').innerHTML = ''; }
+    if(await guardarCat('areas/' + id, JSON.parse(JSON.stringify(v)), 'Área guardada.')){ cerrarModal(); }
   };
 }
 

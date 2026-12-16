@@ -48,15 +48,15 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
   const sup = await abrir(b, '1237', {fecha: HOY});
   {
     const p = sup;
-    ok((await p.inputValue('#cap-fecha')) === '2026-12-08' && (await p.inputValue('#cap-turno')) === '2', 'propone fecha y turno por la hora');
-    // Mis turnos: los turnos que ya empezaron y siguen en plazo, con la fecha escrita
-    const grupos = await p.$$eval('#cap-turnos .mt-gt b', x => x.map(e => e.textContent));
-    ok(grupos[0] === 'Turno 2 · Martes 08/12/2026, 14:00 a 21:30' && grupos[1] === 'Turno 1 · Martes 08/12/2026, 06:00 a 14:00' && grupos.includes('Turno 1 · Lunes 07/12/2026, 06:00 a 14:00') && grupos.length === 5,
-      'Mis turnos: del más nuevo al más viejo, con la fecha escrita y sin el turno 3 que no empieza: ' + grupos.join(' | '));
-    ok(/Por capturar · vence el 09\/12 a las 23:59/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`, e => e.textContent)), 'cada máquina dice en qué va y cuándo vence');
-    ok(/Atrasado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-07','FL1',2"]`, e => e.textContent)), 'el turno que ya venció en Pendientes sale atrasado');
-    ok(!(await p.$(`.mt-maq[onclick*="'RT5'"]`)), 'sin las máquinas que no tienen ese turno esperado');
-    ok(!(await p.$eval('#cap-elegir', e => e.open)) && /¿Otro día o turno\?/.test(await txt(p, '#cap-elegir summary')), 'el selector queda plegado en «¿Otro día o turno?»');
+    ok((await p.inputValue('#mt-fecha')) === '2026-12-08' && (await p.inputValue('#mt-turno')) === '2', 'muestra el día y el turno que van por la hora');
+    // Turnos por capturar (v1.17.0): solo las máquinas de ese turno; el turno y la fecha se cambian tocándolos
+    const claves = await p.$$eval('#cap-turnos .mt-maq[data-k]', x => x.map(e => e.dataset.k));
+    ok(claves.join() === 'FL1,FL2,FL3,FL4,RT6,RT7,LAM1,DEP1' && /Turno 2/.test(await p.$eval('#mt-turno', e => e.selectedOptions[0].textContent)) && /Martes 08\/12\/2026/.test(await txt(p, '.mt-fecha')),
+      'las máquinas del turno, con Laminadora 1 y Depuradora 1 y sin RT5, que no lo tiene: ' + claves);
+    await p.fill('#mt-fecha', '2026-12-07'); await espera(p, 400);
+    ok(/Atrasado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-07','FL1',2"]`, e => e.textContent)), 'tocando la fecha, otro día: el turno que ya venció en Pendientes sale atrasado');
+    await p.fill('#mt-fecha', '2026-12-08'); await p.selectOption('#mt-turno', '1'); await espera(p, 400);
+    ok(/Por capturar · vence el 09\/12 a las 23:59/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`, e => e.textContent)), 'tocando el turno, otro turno: cada máquina dice en qué va y cuándo vence');
     await p.click(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`); await espera(p, 700);
     ok(/Turno 1 · Martes 08\/12\/2026, 06:00 a 14:00/.test(await txt(p, '#cap-turno-txt')) && await p.$eval('#cap-turnos', e => e.classList.contains('hide')), 'abre el reporte en lugar de la lista');
     let [t1] = await tramos(p);
@@ -275,7 +275,10 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.click(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`); await espera(p, 200);
     await p.click('#modal .btn-2:has-text("Cancelar")'); await espera(p, 100);
     await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
-    await abrirReporte(p, 'FLEXO', 'FL2', '2026-12-07', 1);
+    await p.fill('#mt-fecha', '2026-12-07'); await p.selectOption('#mt-turno', '1'); await espera(p, 400);
+    await p.click(`.mt-maq[onclick*="'2026-12-07','FL2',1"]`); await espera(p, 200);
+    ok(/No se trabajó · falta de personal/.test(await p.$eval('.mt-maq[data-k="FL2"]', e => e.textContent)) && !!(await p.$('#nt-capturar')), 'en la lista abre su registro, con «Sí se trabajó: capturar el reporte»');
+    await p.click('#nt-capturar'); await espera(p, 500);
     ok(!!(await p.$('#cf-si')), 'avisa que el turno estaba marcado como no trabajado');
     await p.click('#cf-si'); await espera(p, 400);
     const [t] = await tramos(p);
@@ -312,7 +315,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(await p.$eval('#nav button.on', e => e.textContent) === 'Catálogos', 'el admin entra directo a Catálogos');
     await p.click('text=Cargar catálogos iniciales'); await espera(p, 200); await p.click('#cf-si'); await espera(p, 700);
     let a = await arbol(p);
-    ok(Object.keys(a.prod.catalogos.conceptos).length === 63 && Object.keys(a.prod.catalogos.maquinas).join() === 'FL1,FL2,FL3,FL4,RT5,RT6,RT7,LAM1,REF1,REF2,REF3,PEG1,PEG2,PEG3,REV1,REV2,REV3,REV4,REV6,REV8,COR1,COR2,COR3'
+    ok(Object.keys(a.prod.catalogos.conceptos).length === 63 && Object.keys(a.prod.catalogos.maquinas).join() === 'FL1,FL2,FL3,FL4,RT5,RT6,RT7,LAM1,DEP1,REF1,REF2,REF3,PEG1,PEG2,PEG3,REV1,REV2,REV3,REV4,REV6,REV8,COR1,COR2,COR3'
        && a.prod.catalogos.acondicionado && a.prod.catalogos.materiales.PETG, 'semilla cargada: objetivos por clave de Mantenimiento (con acondicionado, SPEC-020)');
     ok(a.prod.catalogos.areas.REFILADO.activa === false && a.prod.catalogos.areas.DIGITAL.activa === false, 'Refilado y Digital nacen inactivas');
     ok(a.prod.catalogos.familias.flexografia === 'FLEXO' && a.prod.catalogos.familias.digital === 'DIGITAL' && a.prod.catalogos.alias.LAM === 'LAM1', 'familias y claves del Excel en la semilla');
@@ -448,6 +451,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(repDe(await arbol(p), '2026-12-08_FL3_1').tramos[t1].guardada === true, 'la OP guardada se envía en el borrador');
     // El turno siguiente ofrece seguir con la misma OP
     await p.click('[data-c="volver"]'); await espera(p, 600);
+    await p.selectOption('#mt-turno', '2'); await espera(p, 300);
     await p.click(`.mt-maq[onclick*="'2026-12-08','FL3',2"]`); await espera(p, 900);
     const [t2] = await tramos(p);
     ok(/Sigue la OP del turno anterior/.test(await txt(p, '.copiar-ant') || '') && /OP 50210 · etiqueta 30210 · operador 489/.test(await txt(p, '.copiar-ant')), 'ofrece seguir con la OP del turno anterior');
@@ -456,6 +460,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
       && await p.inputValue(`[data-t="${t2}"][data-f="cantidad"]`) === '' && !(await p.$('.copiar-ant')), 'copia OP, etiqueta y operador; la cantidad se escribe');
     await p.click('[data-c="volver"]'); await espera(p, 400);
     // «Este turno no se trabajó» desde un turno en blanco
+    await p.selectOption('#mt-turno', '1'); await espera(p, 300);
     await p.click(`.mt-maq[onclick*="'2026-12-08','FL4',1"]`); await espera(p, 700);
     await p.click('[data-c="noTrabajado"]'); await espera(p, 200);
     await p.selectOption('#nt-causa', 'falta_personal'); await espera(p, 100);
@@ -570,14 +575,20 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
   {
     const p = await abrir(b, '2058', {fecha: HOY});
     await p.click('#nav button:has-text("Captura")'); await espera(p, 300);
-    await p.click('#cap-elegir summary'); await espera(p, 100);
-    const areas = await p.$$eval('#cap-area option', x => x.map(e => e.value).filter(Boolean));
-    ok(areas.join() === 'FLEXO,ROTO,LAMINADO,DEPURADO', 'solo áreas activas: ' + areas);
-    await p.selectOption('#cap-area', 'LAMINADO'); await espera(p, 100);
-    ok((await p.$$eval('#cap-maq option', x => x.map(e => e.value).filter(Boolean))).join() === 'LAM1', 'laminado: la LAM1 de Mantenimiento');
-    await p.selectOption('#cap-area', 'DEPURADO'); await espera(p, 100);
-    const dep = await p.$$eval('#cap-maq option', x => x.map(e => e.value + '|' + e.textContent).filter(t => t[0] !== '|'));
-    ok(dep.length === 1 && /^DEP1\|/.test(dep[0]) && /Depuradora de impresión/.test(dep[0]), 'depurado: la DEP1 con su descripción de Mantenimiento: ' + dep);
+    // Las máquinas de su lista y las de «Otra máquina», por área
+    const capturables = async () => {
+      const l = await p.$$eval('#cap-turnos .mt-maq[data-k]', x => x.map(e => [e.dataset.area, e.dataset.k, e.textContent.replace(/\s+/g, ' ')]));
+      await p.click('#mt-otra'); await espera(p, 150);
+      const o = await p.$$eval('.mo-area', x => [].concat(...x.map(a => [...a.querySelectorAll('[data-k]')].map(b => [a.dataset.area, b.dataset.k, b.textContent]))));
+      await p.evaluate(() => cerrarModal());
+      return l.concat(o);
+    };
+    let cap = await capturables();
+    const areas = [...new Set(cap.map(x => x[0]))].sort();
+    ok(areas.join() === 'DEPURADO,FLEXO,LAMINADO,ROTO', 'solo áreas activas: ' + areas);
+    ok(cap.filter(x => x[0] === 'LAMINADO').map(x => x[1]).join() === 'LAM1', 'laminado: la LAM1 de Mantenimiento');
+    const dep = cap.filter(x => x[0] === 'DEPURADO');
+    ok(dep.length === 1 && dep[0][1] === 'DEP1' && /Depuradora de impresión/.test(dep[0][2]), 'depurado: la DEP1 con su descripción de Mantenimiento: ' + JSON.stringify(dep));
     const rech = await p.evaluate(() => window.__rechazos.filter(r => /^manto:/.test(r.lectura || '')).length);
     ok(rech === 0, 'la lectura de máquinas pasa las reglas de Mantenimiento');
     const otras = await p.evaluate(async () => { const r = []; for(const ruta of ['manto_db/ots', 'manto_db/personal', 'manto_db']){
@@ -602,10 +613,9 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     a = await arbol(p);
     ok(a.prod.catalogos.maquinas.DEP1.captura === false && !a.prod.catalogos.maquinas.DEP1.objetivos, 'apagar la captura guarda solo eso');
     ok(/no se captura/.test(await p.$eval('#cat-cuerpo tr.clic:has-text("DEP1")', e => e.textContent)), 'la DEP1 queda como «no se captura»');
-    await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
-    await p.evaluate(() => { $('cap-elegir').open = true; });
-    await p.selectOption('#cap-area', 'DEPURADO'); await espera(p, 100);
-    ok(!(await p.$$eval('#cap-maq option', x => x.map(e => e.value))).includes('DEP1'), 'y ya no aparece para capturar');
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 300);
+    cap = await capturables();
+    ok(!cap.some(x => x[1] === 'DEP1'), 'y ya no aparece para capturar');
     // Claves del Excel
     await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
     await p.click('text=Máquinas y objetivos'); await espera(p, 300);

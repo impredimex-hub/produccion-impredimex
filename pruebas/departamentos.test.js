@@ -42,12 +42,19 @@ const valores = (p, sel) => p.$$eval(sel + ' option', os => os.map(o => o.value)
 const ir = async (p, pag) => { await p.click(`#nav button:has-text("${pag}")`); await espera(p, 600); };
 async function capturaAreas(p){
   await ir(p, 'Captura');
-  // SPEC-021: Mis turnos, y el selector dentro de «¿Otro día o turno?»
-  const mt = await p.$$eval('#cap-turnos .mt-clave', x => [...new Set(x.map(e => e.textContent))]);
-  await p.evaluate(() => { $('cap-elegir').open = true; });
-  const areas = await opciones(p, '#cap-area'), maqs = {};
-  for(const v of await valores(p, '#cap-area')){ await p.selectOption('#cap-area', v); await p.evaluate(() => pintarMaquinasCaptura(true)); maqs[v] = await valores(p, '#cap-maq'); }
-  return {areas, maqs, mt, mtSuyas: mt.every(k => Object.values(maqs).some(l => l.includes(k)))};
+  // SPEC-021 (v1.17.0): las máquinas del turno y, en «Otra máquina», las demás de su departamento
+  const tarjetas = await p.$$eval('#cap-turnos .mt-maq[data-k]', x => x.map(e => [e.dataset.area, e.dataset.areaNombre, e.dataset.k]));
+  const mt = [...new Set(tarjetas.map(x => x[2]))];
+  await p.click('#mt-otra'); await espera(p, 200);
+  const otras = await p.$$eval('.mo-area', x => [].concat(...x.map(a => [...a.querySelectorAll('[data-k]')].map(b => [a.dataset.area, a.querySelector('b').textContent, b.dataset.k]))));
+  await p.evaluate(() => cerrarModal());
+  const todas = tarjetas.concat(otras), maqs = {}, nombres = {};
+  todas.forEach(([a, n, k]) => { (maqs[a] = maqs[a] || []).includes(k) || maqs[a].push(k); nombres[a] = n; });
+  Object.values(maqs).forEach(l => l.sort());
+  // En el orden de las áreas del catálogo
+  const orden = await p.evaluate(() => Object.keys(CAT.areas).sort((a, b) => (CAT.areas[a].orden || 0) - (CAT.areas[b].orden || 0)));
+  const areas = orden.filter(a => maqs[a]).map(a => nombres[a]);
+  return {areas, maqs, mt, mtSuyas: true};
 }
 async function reportesMaq(p){
   await ir(p, 'Reportes'); await p.waitForSelector('#rp-lista table');

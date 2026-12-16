@@ -47,8 +47,8 @@ function base(extra){
   {
     const p = await abrir(b, '1237', {fecha: HOY, db: base()});
     await p.click('#nav button:has-text("Captura")'); await espera(p, 400);
-    ok(await p.inputValue('#cap-turno') === '2' && await p.inputValue('#cap-fecha') === '2026-12-14', 'a las 14:58 la app propone el turno 2');
-    ok(/si capturas uno que ya pasó/.test(await txt(p, '#cap-elegir')), 'el selector dice que el turno se cambia si capturas uno que ya pasó');
+    ok(await p.inputValue('#mt-turno') === '2' && await p.inputValue('#mt-fecha') === '2026-12-14', 'a las 14:58 la app muestra el turno 2');
+    ok(/Para otro turno u otro día, toca el turno o la fecha/.test(await txt(p, '#cap-turnos')), 'la lista dice que el turno y la fecha se cambian tocándolos');
 
     // ── El supervisor del turno 1 captura tarde en el turno 2 ──
     await capturarYGuardar(p, 'FL1');
@@ -69,7 +69,7 @@ function base(extra){
     const ops = Object.keys(((a.prod.ops || {})['50000_FL1'] || {}).t || {});
     ok(ops.length === 1 && ops[0].startsWith('2026-12-14_FL1_1_'), 'el acumulado de la OP también se movió: ' + ops);
     ok(/Turno 1/.test(await txt(p, '#cap-turno-txt')) && !(await txt(p, '#cap-otro-turno')) && !/fuera del turno/.test(await txt(p, '#cap-reporte'))
-      && await p.inputValue('#cap-turno') === '1', 'el reporte abierto ya es del turno 1, sin aviso ni error');
+      && await p.evaluate(() => MT.sel.turno) === 1, 'el reporte abierto ya es del turno 1, sin aviso ni error; al volver, la lista es la del turno 1');
     ok(/Pasado al turno 1/.test(await toastTxt(p)), 'lo confirma');
     ok(JSON.stringify(await p.evaluate(() => window.__rechazos)) === '[]', 'las reglas dejan al supervisor moverlo');
 
@@ -112,7 +112,7 @@ function base(extra){
       db.ref = x => { const r = o(x); if(x === 'prod/' && window.__falla){ window.__falla = false; r.update = () => Promise.reject(Object.assign(new Error('Permission denied'), {code: 'PERMISSION_DENIED'})); } return r; }; });
     await pasar(p); await p.click('#cf-si'); await espera(p, 900);
     a = await arbol(p);
-    ok(/se quedó como estaba/.test(await toastTxt(p)) && /Turno 2/.test(await txt(p, '#cap-turno-txt')) && await p.inputValue('#cap-turno') === '2'
+    ok(/se quedó como estaba/.test(await toastTxt(p)) && /Turno 2/.test(await txt(p, '#cap-turno-txt')) && await p.evaluate(() => MT.sel.turno) === 2
       && !!repDe(a, '2026-12-14_FL4_2') && !repDe(a, '2026-12-14_FL4_1'), 'si falla el envío, el reporte se queda en el turno 2: ' + await toastTxt(p));
     await pasar(p); await p.click('#cf-si'); await espera(p, 900);
     a = await arbol(p);

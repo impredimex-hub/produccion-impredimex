@@ -1,6 +1,6 @@
 // Acondicionado (SPEC-020): refilado, pegado, revisado y corte en la captura.
 //   NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js
-const {abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, MANTO, CALIDAD, SEMILLA, llenarOP, concepto, verOP, irAPaso, aAnalisis, pasoActual} = require('./arnes.js');
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, MANTO, CALIDAD, SEMILLA, llenarOP, concepto, verOP, irAPaso, aAnalisis, pasoActual, abrirSelector} = require('./arnes.js');
 let fallas = 0, total = 0;
 const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
 const HOY = new Date(2026, 11, 9, 10, 0).getTime();            // miércoles 9 dic 2026
@@ -34,13 +34,12 @@ async function llenar(p, tid, d){
   await espera(p, 200);
 }
 const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
+// Turno «1/12»: el turno 1 con jornada de 12 horas (se cambia en el encabezado del reporte si la app propuso otra)
+const jornadaDe = p => p.evaluate(() => REP && REP.data && +REP.data.jornada === 12 ? 12 : 8);
 async function abrirRep(p, area, maq, fecha, turno){
-  if(await p.$eval('#cap-elegir', e => e.classList.contains('hide'))){ await p.evaluate(() => volverATurnos()); await espera(p, 300); }
-  await p.evaluate(() => { $('cap-elegir').open = true; });
-  await p.selectOption('#cap-area', area); await espera(p, 100);
-  await p.selectOption('#cap-maq', maq); await p.fill('#cap-fecha', fecha); await espera(p, 250);
-  await p.selectOption('#cap-turno', String(turno)); await espera(p, 50);
-  await p.click('#cap-abrir'); await espera(p, 600);
+  const [t, j] = String(turno).split('/');
+  await abrirSelector(p, area, maq, fecha, t);
+  if(t !== '3' && (j === '12') !== (await jornadaDe(p) === 12)){ await p.click('[data-c="jornada"]'); await espera(p, 300); }
 }
 const enProd = async p => { if(await pasoActual(p) !== 'prod') await irAPaso(p, 'prod'); };
 const errores = async p => { await enProd(p); return p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errores')].map(x => x.textContent).join(' ').replace(/\s+/g, ' ').trim()); };
@@ -79,11 +78,8 @@ const analisis = async p => { await aAnalisis(p); return solo(await txt(p, '.an-
   {
     const p = await abrir(b, '1237', opciones(base()));
     await p.click('#nav button:has-text("Captura")').catch(() => {}); await espera(p, 300);
-    await p.evaluate(() => { $('cap-elegir').open = true; });
-    await p.selectOption('#cap-area', 'PEGADO'); await espera(p, 150);
-    const turnos = await p.$$eval('#cap-turno option', o => o.map(x => x.value));
-    ok(JSON.stringify(turnos) === '["1","1/12","2","2/12"]', 'acondicionado: cuatro turnos, de 8 y de 12 horas: ' + turnos);
     await abrirRep(p, 'PEGADO', 'PEG2', '2026-12-08', '1');
+    ok(/jornada de 8 h · 06:00 a 14:00/.test(solo(await txt(p, '.rp-cab'))) && /Cambiar a 12 h/.test(await txt(p, '[data-c="jornada"]')), 'acondicionado: la jornada de 8 o 12 horas se elige en el reporte');
     const [tid] = await tramos(p);
     await llenar(p, tid, {operadorNomina: '3101', inicio: '06:00', fin: '14:00', op: '53107', etiqueta: '30110', cantidad: 52042,
       conceptos: [['paros', 'p_autorizacion_calidad', 70, {motivo_calidad: 'Espera de auditor'}], ['paros', 'p_cambio_trabajo', 10], ['paros', 'p_comedor', 30],
@@ -138,16 +134,12 @@ const analisis = async p => { await aAnalisis(p); return solo(await txt(p, '.an-
     let a = await arbol(p);
     ok(a.prod.reportes['2026-12']['2026-12-08_PEG1_1'].jornada === 12 && a.prod.resumen['2026-12']['2026-12-08_PEG1_1'].jornada === 12, 'se guarda la jornada de 12 horas');
     // Al día siguiente la app propone 12 horas para esa máquina
-    await p.evaluate(() => volverATurnos()); await espera(p, 300);
-    await p.evaluate(() => { $('cap-elegir').open = true; });
-    await p.selectOption('#cap-area', 'PEGADO'); await espera(p, 100);
-    await p.selectOption('#cap-turno', '2'); await p.selectOption('#cap-maq', 'PEG1');
-    await p.fill('#cap-fecha', '2026-12-09'); await p.dispatchEvent('#cap-fecha', 'change'); await espera(p, 500);
-    ok((await p.inputValue('#cap-turno')) === '2/12', 'propone la jornada del día hábil anterior: ' + await p.inputValue('#cap-turno'));
-    await p.selectOption('#cap-maq', 'PEG2'); await p.dispatchEvent('#cap-maq', 'change'); await espera(p, 500);
-    ok((await p.inputValue('#cap-turno')) === '2', 'otra máquina que trabajó de 8 horas: 8 horas');
-    await p.selectOption('#cap-maq', 'PEG1'); await p.fill('#cap-fecha', '2026-12-12'); await p.dispatchEvent('#cap-fecha', 'change'); await espera(p, 500);
-    ok((await p.inputValue('#cap-turno')) === '2', 'el sábado se propone de 8 horas');
+    await abrirSelector(p, 'PEGADO', 'PEG1', '2026-12-09', 2);
+    ok(await jornadaDe(p) === 12 && /jornada de 12 h · 18:00 a 06:00/.test(solo(await txt(p, '.rp-cab'))), 'propone la jornada del día hábil anterior: ' + await jornadaDe(p));
+    await abrirSelector(p, 'PEGADO', 'PEG2', '2026-12-09', 2);
+    ok(await jornadaDe(p) === 8, 'otra máquina que trabajó de 8 horas: 8 horas');
+    await abrirSelector(p, 'PEGADO', 'PEG1', '2026-12-12', 2);
+    ok(await jornadaDe(p) === 8, 'el sábado se propone de 8 horas');
     await abrirRep(p, 'PEGADO', 'PEG1', '2026-12-09', '2/12');
     const [t2] = await tramos(p);
     await llenar(p, t2, {operadorNomina: '3101', inicio: '18:00', fin: '05:50', op: '53301', etiqueta: '30110', cantidad: 60000});

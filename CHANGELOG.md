@@ -7,6 +7,49 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.17.0] — 2026-12-16
+
+### Cambiado
+
+- **Turnos por capturar muestra un solo turno** (SPEC-021).
+  - Al entrar se ven solo las máquinas del día y del turno que van por la
+    hora.
+  - Para otro turno u otro día se toca el turno o la fecha en el
+    encabezado. El supervisor elige desde ayer; el administrador, cualquier
+    día.
+  - Ya no hay otros turnos en la lista ni el selector «¿Otro día o turno?».
+  - **Otra máquina** abre una que no tiene ese turno programado.
+  - Un turno que todavía no empieza no se captura. Pasado el plazo, lo que
+    falta se ve pero el supervisor ya no lo abre.
+  - Al volver de un reporte, la lista es la del turno de ese reporte.
+  - Cuando llegan datos nuevos, se actualiza solo la lista: el turno o la
+    fecha que se está eligiendo no se cierran.
+- En acondicionado, la jornada de 8 o 12 horas se propone al abrir el
+  reporte, como antes, y se cambia en su encabezado.
+- El registro de un turno no trabajado ofrece «Sí se trabajó: capturar el
+  reporte».
+
+### Agregado
+
+- **Laminadora 1 y Depuradora 1 se programan como las flexos**: lunes a
+  viernes tres turnos, sábado turnos 1 y 2. Salen en la lista y en
+  Pendientes.
+  - En la base actual las programa el primer administrador que entre con esta
+    versión. Es una sola vez, y solo si no tenían ningún turno.
+  - Después se ajustan en Catálogos → Turnos esperados.
+
+### Reglas
+
+- Sin cambios: no hay que publicar reglas.
+
+### Pruebas
+
+- `captura`: 48 casos. `app`: 201. `acondicionado`, `departamentos` y
+  `cambiar-turno` usan el turno y la fecha de la lista.
+- Todas pasan. `importar` necesita los Excel reales.
+
+---
+
 ## [1.16.0] — 2026-12-16
 
 ### Cambiado

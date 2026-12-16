@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.16.0
+**Versión vigente:** 1.17.0
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -17,8 +17,9 @@ Mantenimiento.
 ## Qué hace
 
 - **Captura** (supervisor), en tres pasos (v1.16.0). Primero «Turnos por
-  capturar»: los turnos que ya empezaron y siguen en plazo, con sus máquinas y
-  en qué va cada una. Luego, por máquina:
+  capturar»: las máquinas del turno que va por la hora y en qué va cada una.
+  Para otro turno u otro día se toca el turno o la fecha (v1.17.0). Luego,
+  por máquina:
   1. **Producción**: los datos de cada OP. El horario del turno ya viene, y
      se puede seguir con la OP del turno anterior.
   2. **Paros y merma**, por OP: botones con los conceptos más usados y una

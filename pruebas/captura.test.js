@@ -8,7 +8,10 @@ const HOY = new Date(2026, 11, 16, 15, 0).getTime();          // miércoles 16 d
 const LIM = d => new Date(2026, 11, d + 2).getTime();
 const repDe = (a, id) => ((a.prod.reportes || {})[id.slice(0, 7)] || {})[id];
 const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
-const fila = (p, fecha, maq, turno) => p.$eval(`.mt-maq[onclick*="'${fecha}','${maq}',${turno}"]`, e => e.className + '|' + e.textContent.replace(/\s+/g, ' ')).catch(() => null);
+// La tarjeta de una máquina en la lista del turno que se ve (comprueba que sea ese turno)
+const fila = async (p, fecha, maq, turno) => { const s = await p.evaluate(() => turnoMT());
+  if(s.fecha !== fecha || s.turno !== turno) return 'otro turno: ' + s.fecha + ' ' + s.turno;
+  return p.$eval(`#cap-turnos .mt-maq[data-k="${maq}"]`, e => e.className + '|' + e.textContent.replace(/\s+/g, ' ')).catch(() => null); };
 const DATOS = {operadorNomina: 489, op: 55001, etiqueta: 30120, cantidad: 30000};
 
 function base(extra){
@@ -28,46 +31,92 @@ function base(extra){
 (async () => {
   const b = await chromium.launch();
 
-  // ── 1. Mis turnos ──
+  // ── 1. Turnos por capturar: un turno a la vez; se cambian el turno y la fecha tocándolos (v1.17.0) ──
   {
     const p = await abrir(b, '1237', {fecha: HOY, db: base()});
     await espera(p, 600);
-    ok(await p.$eval('#nav button.on', e => e.textContent) === 'Captura' && /Turnos por capturar/.test(await txt(p, '#cap-turnos')), 'el supervisor entra a Mis turnos');
-    const grupos = await p.$$eval('#cap-turnos .mt-gt b', x => x.map(e => e.textContent));
-    ok(grupos[0] === 'Turno 2 · Miércoles 16/12/2026, 14:00 a 21:30' && grupos.length === 5 && grupos[4] === 'Turno 1 · Martes 15/12/2026, 06:00 a 14:00',
-      'turnos de hoy y de ayer, el más nuevo primero, con la fecha escrita: ' + grupos.join(' | '));
-    ok(!grupos.some(g => /14\/12/.test(g)), 'el antier ya pasó su plazo: no aparece');
+    ok(await p.$eval('#nav button.on', e => e.textContent) === 'Captura' && /Turnos por capturar/.test(await txt(p, '#cap-turnos')), 'el supervisor entra a Turnos por capturar');
+    ok(await p.inputValue('#mt-turno') === '2' && await p.inputValue('#mt-fecha') === '2026-12-16' && /Miércoles 16\/12\/2026/.test(await txt(p, '.mt-fecha'))
+      && /14:00 a 21:30/.test(await txt(p, '.mt-hor')), 'empieza en el turno y el día que van por la hora, con la fecha escrita');
+    const claves = async () => p.$$eval('#cap-turnos .mt-maq[data-k]', x => x.map(e => e.dataset.k));
+    ok((await claves()).join() === 'FL1,FL2,FL3,FL4,RT6,RT7,LAM1,DEP1', 'solo las máquinas de ese turno, con Laminadora 1 y Depuradora 1: ' + await claves());
+    ok(!(await p.$('#cap-elegir')) && !(await p.$('details.mt-listo')), 'sin otros turnos ni el selector de antes');
+    ok(await txt(p, '#mt-cuenta') === '0 de 8 listos', 'cuenta cuántas están listas');
+    // Tocar el turno lo cambia
+    await p.selectOption('#mt-turno', '1'); await espera(p, 400);
     ok(/borr\|.*Borrador de LOPEZ RUIZ SAMUEL/.test(await fila(p, '2026-12-16', 'FL2', 1)), 'el borrador de otro supervisor dice de quién es');
     ok(/ok\|.*Cerrado · debajo del objetivo, explicado/.test(await fila(p, '2026-12-16', 'RT6', 1)) && /ok\|.*Cerrado · en objetivo/.test(await fila(p, '2026-12-16', 'FL1', 1)), 'cerrados: en objetivo o explicado');
     ok(/nt\|.*No se trabajó · falta de personal/.test(await fila(p, '2026-12-16', 'RT7', 1)), 'no trabajado con su causa');
-    ok((await p.$$eval('.mt-grupo .mt-gt span', x => x.map(e => e.textContent)))[1] === '5 de 6 listos', 'cuenta cuántas máquinas están listas en el turno');
-    ok(!(await p.$('details.mt-listo')), 'un turno con algo pendiente no se pliega');
-    // El borrador de FL2 se cierra (lo hace su supervisor): el turno 1 queda listo y se pliega
+    ok(await txt(p, '#mt-cuenta') === '5 de 8 listos' && /06:00 a 14:00/.test(await txt(p, '.mt-hor')), 'el turno 1: cuántas listas y su horario');
+    // Al llegar datos nuevos no se repinta lo que se está eligiendo
+    const antes = await p.$('#mt-turno');
     await p.evaluate(() => { MT.resumen['2026-12-16_FL2_1'].estado = 'cerrado'; pintarMisTurnos(); });
-    ok(/las 6 máquinas están listas/.test(await txt(p, 'details.mt-listo summary') || '') && !(await p.$eval('details.mt-listo', e => e.open)), 'un turno con todo listo se pliega');
+    ok(await txt(p, '#mt-cuenta') === '6 de 8 listos' && await antes.evaluate(e => e.isConnected), 'los datos nuevos actualizan la lista sin repintar el turno y la fecha');
+    // El turno 3 de hoy todavía no empieza
+    await p.selectOption('#mt-turno', '3'); await espera(p, 300);
+    ok(/El turno 3 del Miércoles 16\/12\/2026 todavía no empieza/.test(await txt(p, '#mt-cuerpo')) && !(await p.$('#mt-otra')), 'un turno que no empieza no se captura');
+    // Tocar la fecha la cambia
+    await p.fill('#mt-fecha', '2026-12-15'); await p.selectOption('#mt-turno', '2'); await espera(p, 500);
+    ok(/Martes 15\/12\/2026/.test(await txt(p, '.mt-fecha')) && /atrasado\|.*Atrasado · vence el 16\/12/.test(await fila(p, '2026-12-15', 'FL1', 2)), 'otro día: su lista, con lo atrasado');
+    await p.fill('#mt-fecha', '2026-12-14'); await espera(p, 500);
+    ok(/vencido\|.*venció el plazo/.test(await fila(p, '2026-12-14', 'FL1', 2)) && !(await p.$('button.mt-maq[data-k="FL1"]')) && !(await p.$('#mt-otra'))
+      && /Ya pasó el plazo/.test(await txt(p, '#mt-cuerpo')), 'pasado el plazo, el supervisor ya no captura');
     // Una máquina en no trabajado abre su registro
-    await p.click('details.mt-listo summary'); await espera(p, 100);
-    await p.evaluate(() => pintarMisTurnos());
-    ok(await p.$eval('details.mt-listo', e => e.open), 'un turno listo que se abrió sigue abierto aunque la lista se actualice');
+    await p.fill('#mt-fecha', '2026-12-16'); await p.selectOption('#mt-turno', '1'); await espera(p, 500);
     await p.click(`.mt-maq[onclick*="'2026-12-16','RT7',1"]`); await espera(p, 300);
     ok(/Turno no trabajado/.test(await txt(p, '#modal-box')) && await p.inputValue('#nt-causa') === 'falta_personal', 'tocar un no trabajado abre su registro');
     await p.click('#modal-box .btn-2:has-text("Cancelar")'); await espera(p, 100);
+    // «Otra máquina»: las que no tienen ese turno programado
+    await p.click('#mt-otra'); await espera(p, 200);
+    const otras = await p.$$eval('.mo-maqs [data-k]', x => x.map(e => e.dataset.k));
+    ok(otras.includes('RT5') && !otras.some(k => ['FL1', 'RT7', 'LAM1', 'DEP1'].includes(k)), '«Otra máquina» ofrece las que no tienen el turno: ' + otras);
+    await p.click('.mo-maqs [data-k="RT5"]'); await espera(p, 700);
+    ok(/RT5/.test(await txt(p, '.rp-cab')) && /Turno 1 · Miércoles 16\/12\/2026/.test(await txt(p, '#cap-turno-txt')), 'y abre su reporte en ese turno');
+    await p.click('[data-c="volver"]'); await espera(p, 400);
+    ok(await p.inputValue('#mt-turno') === '1' && await p.inputValue('#mt-fecha') === '2026-12-16', 'al volver sigue en el turno que estaba');
     // Al volver con ‹ se guarda el borrador
+    await p.selectOption('#mt-turno', '2'); await espera(p, 300);
     await p.click(`.mt-maq[onclick*="'2026-12-16','FL4',2"]`); await espera(p, 700);
     const [t] = await tramos(p);
     await llenarOP(p, t, {operadorNomina: 489, op: 55100});
     await p.click('[data-c="volver"]'); await espera(p, 700);
     ok(repDe(await arbol(p), '2026-12-16_FL4_2') && /borr\|.*Borrador · vence el 17\/12/.test(await fila(p, '2026-12-16', 'FL4', 2)), '‹ guarda el borrador y la lista lo muestra');
-    ok(p.errores.length === 0, 'Mis turnos sin errores ' + p.errores);
+    // Al salir de Captura y volver, se ve el turno que va por la hora
+    await p.selectOption('#mt-turno', '1'); await espera(p, 200);
+    await p.click('#nav button:has-text("Tablero")'); await espera(p, 300);
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 400);
+    ok(await p.inputValue('#mt-turno') === '2', 'al volver a Captura, el turno que va por la hora');
+    ok(p.errores.length === 0, 'Turnos por capturar sin errores ' + p.errores);
     await p.close();
   }
   {
-    // El administrador no tiene plazo: también ve el antier
-    const p = await abrir(b, '2058', {fecha: new Date(2026, 11, 17, 9, 0).getTime(), db: base()});
+    // El administrador no tiene plazo: captura un turno de hace días
+    const p = await abrir(b, '2058', {fecha: HOY, db: base()});
     await p.click('#nav button:has-text("Captura")'); await espera(p, 600);
-    const grupos = await p.$$eval('#cap-turnos .mt-gt b, #cap-turnos details.mt-listo summary', x => x.map(e => e.textContent));
-    ok(grupos.some(g => /Turno 1 · Miércoles 16\/12/.test(g)) && grupos.some(g => /Turno 3 · Miércoles 16\/12/.test(g)), 'el administrador ve los turnos de ayer: ' + grupos.length);
+    await p.fill('#mt-fecha', '2026-12-10'); await p.selectOption('#mt-turno', '1'); await espera(p, 500);
+    ok(!!(await p.$('button.mt-maq[data-k="FL1"]')) && !!(await p.$('#mt-otra')) && !(await p.$eval('#mt-fecha', e => e.min)), 'el administrador abre turnos de cualquier día');
+    // La primera vez que entra, Laminadora 1 y Depuradora 1 quedan programadas como las flexos
+    const cat = (await arbol(p)).prod.catalogos;
+    ok(JSON.stringify(cat.maquinas.LAM1.esquema) === JSON.stringify(cat.maquinas.FL1.esquema) && cat.migraciones.esquemaLamDep > 0, 'LAM1 y DEP1 quedan programadas como las flexos');
     await p.close();
+  }
+  {
+    // En una base de antes, sin turnos para LAM1 y DEP1, el administrador los programa una sola vez
+    const db = base(d => { d.prod.catalogos.maquinas.LAM1.esquema = {0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: []}; delete (d.prod.catalogos.maquinas.DEP1 || {}).esquema;
+      d.prod.catalogos.maquinas.RT5 = Object.assign({}, d.prod.catalogos.maquinas.RT5); });
+    const p = await abrir(b, '2058', {fecha: HOY, db});
+    await espera(p, 600);
+    let cat = (await arbol(p)).prod.catalogos;
+    const n = (e, d) => Object.keys((e || {})[d] || {}).length;
+    ok(n(cat.maquinas.LAM1.esquema, 1) === 3 && n(cat.maquinas.LAM1.esquema, 0) === 0 && n(cat.maquinas.DEP1.esquema, 6) === 2 && [0, 1, 2, 3, 4, 5, 6].every(d => !n(cat.maquinas.RT5.esquema, d)),
+      'una base de antes: programa LAM1 y DEP1 (lunes a viernes 3 turnos, sábado 2) y no toca RT5');
+    // Si después se les quitan los turnos en Catálogos, no se vuelven a poner
+    await p.evaluate(() => R('catalogos/maquinas/LAM1/esquema').set({0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: []}));
+    const a = await arbol(p); await p.close();
+    const q = await abrir(b, '2058', {fecha: HOY, db: a}); await espera(q, 600);
+    cat = (await arbol(q)).prod.catalogos;
+    ok([0, 1, 2, 3, 4, 5, 6].every(d => !n(cat.maquinas.LAM1.esquema, d)), 'solo una vez: lo que se ajuste en Catálogos se respeta');
+    await q.close();
   }
 
   // ── 2. Análisis: borrador, quitar sucesos, catálogo de tipos ──

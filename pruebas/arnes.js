@@ -123,16 +123,26 @@ const txt = (p, sel) => p.$eval(sel, e => e.textContent.trim()).catch(() => null
 const arbol = p => p.evaluate(() => window.__arbol());
 
 /* ── Captura en tres pasos (SPEC-021) ── */
-// «¿Otro día o turno?»: el selector de siempre, dentro de un desplegable
+// SPEC-021 (v1.17.0): la lista es de un turno; se cambian el turno y la fecha tocándolos.
+// Abre la máquina desde su tarjeta o desde «Otra máquina».
+async function elegirTurno(p, fecha, turno){
+  if(await p.$eval('#cap-turnos', e => e.classList.contains('hide')).catch(() => false)){ await p.evaluate(() => volverATurnos()); await espera(p, 300); }
+  if(fecha){ await p.fill('#mt-fecha', fecha); await espera(p, 250); }
+  if(turno != null){ await p.selectOption('#mt-turno', String(turno)); await espera(p, 250); }
+  return p.evaluate(() => turnoMT());
+}
 async function abrirSelector(p, area, maq, fecha, turno){
-  // Con un reporte abierto, el selector se ve al volver a Mis turnos
-  if(await p.$eval('#cap-elegir', e => e.classList.contains('hide')).catch(() => false)){ await p.evaluate(() => volverATurnos()); await espera(p, 300); }
-  await p.evaluate(() => { const d = document.getElementById('cap-elegir'); if(d) d.open = true; });
-  if(area){ await p.selectOption('#cap-area', area); await espera(p, 80); }
-  if(maq) await p.selectOption('#cap-maq', maq);
-  if(fecha) await p.fill('#cap-fecha', fecha);
-  if(turno != null) await p.selectOption('#cap-turno', String(turno));
-  await p.click('#cap-abrir'); await espera(p, 500);
+  const s = await elegirTurno(p, fecha, turno);
+  const tarjeta = await p.$(`button.mt-maq[onclick*="'${s.fecha}','${maq}',${s.turno})"]`);
+  if(tarjeta) await tarjeta.click();
+  else if(await p.$('#mt-otra')){
+    await p.click('#mt-otra'); await espera(p, 150);
+    if(await p.$(`.mo-maqs [data-k="${maq}"]`)) await p.click(`.mo-maqs [data-k="${maq}"]`);
+    else { await p.evaluate(() => cerrarModal()); await p.evaluate(([f, k, t]) => abrirDeMisTurnos(f, k, t), [s.fecha, maq, s.turno]); }
+  }
+  // Sin tarjeta ni «Otra máquina» (fuera de plazo o turno que no empieza): como lo abriría Pendientes
+  else await p.evaluate(([f, k, t]) => abrirDeMisTurnos(f, k, t), [s.fecha, maq, s.turno]);
+  await espera(p, 600);
 }
 const pasoActual = p => p.evaluate(() => REP && REP.paso);
 async function irAPaso(p, paso){ await p.click(`#cap-pasos [data-p="${paso}"]`); await espera(p, 200); }
@@ -192,4 +202,4 @@ async function cerrarTurnoCon(p, op){
 }
 const espera = (p, ms) => p.waitForTimeout(ms);
 module.exports = { abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, SEMILLA, ORIGEN, MANTO, CALIDAD,
-  abrirSelector, irAPaso, llenarOP, verOP, concepto, aAnalisis, suceso, cerrarTurnoCon, pasoActual };
+  abrirSelector, elegirTurno, irAPaso, llenarOP, verOP, concepto, aAnalisis, suceso, cerrarTurnoCon, pasoActual };

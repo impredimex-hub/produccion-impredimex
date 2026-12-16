@@ -1470,24 +1470,33 @@ gerente de operaciones: la captura tenía muchos pasos y particularidades donde
 el supervisor se confundía u omitía algo. La captura de datos debe ser muy
 sencilla para que el supervisor se enfoque en las causas y el análisis.
 
-### Mis turnos
-- Al entrar a Captura, el supervisor ve **los turnos que le tocan capturar**,
-  en lugar de elegir área, máquina, fecha y turno. Salen del esquema de cada
-  máquina (SPEC-004) y de lo que puede ver por su departamento (SPEC-002):
-  impresión ve flexo, roto, digital, laminado y DEP1 (Laminadora 1 y
-  Depuradora 1 incluidas); acondicionado, lo suyo. Una máquina sale en un
-  turno si lo tiene en sus turnos esperados (Catálogos → Turnos esperados) o
-  si ese turno ya tiene reporte o marca de no trabajado.
-- Se agrupan por turno, del más reciente al más viejo: los turnos de hoy y de
-  ayer que ya empezaron y siguen dentro del plazo (SPEC-012). El título lleva la
-  **fecha escrita** («Turno 1 · Miércoles 16/12/2026, 06:00 a 14:00»), nunca
-  «hoy» ni «ayer».
-- Cada máquina dice su estado: por capturar (con su plazo), borrador, cerrado
-  (en objetivo o explicado) o no trabajado. Un turno con todo capturado se
-  resume en una línea.
+### Turnos por capturar
+- Al entrar a Captura, el supervisor ve **las máquinas del turno que va por la
+  hora**, en lugar de elegir área, máquina, fecha y turno. Salen del esquema de
+  cada máquina (SPEC-004) y de lo que puede ver por su departamento (SPEC-002).
+  Una máquina sale si tiene ese turno en sus turnos esperados (Catálogos →
+  Turnos esperados) o si ese turno ya tiene reporte o marca de no trabajado.
+- El encabezado dice el turno, la **fecha escrita** («Turno 2 · Miércoles
+  16/12/2026, 14:00 a 21:30»), nunca «hoy» ni «ayer», y cuántas máquinas están
+  listas. **Para otro turno u otro día se toca el turno o la fecha** (v1.17.0).
+  El supervisor elige desde ayer; el administrador, cualquier día. Un turno que
+  todavía no empieza no se captura.
+- Cada máquina dice su estado: por capturar o atrasado (con su plazo),
+  borrador (y de quién, si no es suyo), cerrado (en objetivo o explicado) o no
+  trabajado. Pasado el plazo (SPEC-012), lo que falta se ve pero el supervisor
+  ya no lo abre.
 - Tocar una máquina abre su reporte. Desde esta lista no se puede abrir un
-  turno equivocado. Para otro día u otro turno queda «¿Otro día o turno?», con
-  el selector de antes, y Pendientes.
+  turno equivocado. Una máquina en no trabajado abre su registro, con «Sí se
+  trabajó: capturar el reporte».
+- **Otra máquina** abre una que no tiene ese turno programado (por ejemplo
+  RT5), en el turno que se ve.
+- Al volver de un reporte con ‹, la lista es la del turno de ese reporte; al
+  entrar de nuevo a Captura, la del turno que va por la hora.
+- Laminadora 1 y Depuradora 1 se programan como las flexos (lunes a viernes
+  tres turnos, sábado turnos 1 y 2; decisión del 16 de diciembre de 2026). En
+  una base de antes, el primer administrador que entra con la v1.17.0 las
+  programa, una sola vez y solo si no tenían ningún turno
+  (`catalogos/migraciones/esquemaLamDep`). Después se ajustan en Catálogos.
 
 ### Los tres pasos
 El reporte se captura en tres pasos, con un botón por paso arriba:
@@ -1540,7 +1549,7 @@ la OP de cada paro. Si algo quedó debajo del objetivo:
 - Si todo cumple, solo se cierra.
 
 Al cerrar, el turno queda de solo lectura y la app ofrece la siguiente máquina
-por capturar, primero del mismo turno.
+por capturar del mismo turno.
 
 El administrador que corrige un turno cerrado (SPEC-012) entra al análisis,
 con todas las OP guardadas y lo que se explicó. «Guardar corrección» se
@@ -1586,6 +1595,7 @@ Raíz `prod/` en `impredimex-produccion`.
 | `catalogos/causasNoCumplimiento/<id>` | SPEC-009 |
 | `catalogos/causasNoTrabajado/<id>` | SPEC-010 |
 | `catalogos/tiposSuceso/<id>` | SPEC-021: `nombre`, `orden`, `activa` |
+| `catalogos/migraciones/<nombre>` | Cuándo se hizo un ajuste de una sola vez a los catálogos (`esquemaLamDep`, v1.17.0) |
 | `componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando con la captura: `nombre`, `porNomina`, `en`. Fuera de `catalogos` para que el supervisor pueda agregar |
 | `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, sucesos, explicacion, acciones}` (`secundarias` hasta la v1.15), `analisis` (borrador del análisis, SPEC-021), `historial`, `anulado`, `origen`, `archivo` |
 | Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `guardada` (SPEC-021), `indicadores`, `excel` (valores del archivo, si se importó) |
