@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.15.0
+**Versión vigente:** 1.16.0
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -16,12 +16,18 @@ Mantenimiento.
 
 ## Qué hace
 
-- **Captura** (supervisor): el reporte de cada máquina en su turno, con una o
-  más OP. Paros y merma por concepto; los conceptos clave piden su causa
-  (qué falló, qué material, si la liberación estaba agendada…) y «Otro» no se
-  graba sin descripción. Los indicadores del Excel se calculan al momento.
-- **Por qué no se cumplió**: al cerrar un turno debajo del objetivo, la app
-  propone la causa con los paros del turno y pide la explicación.
+- **Captura** (supervisor), en tres pasos (v1.16.0). Primero «Turnos por
+  capturar»: los turnos que ya empezaron y siguen en plazo, con sus máquinas y
+  en qué va cada una. Luego, por máquina:
+  1. **Producción**: los datos de cada OP. El horario del turno ya viene, y
+     se puede seguir con la OP del turno anterior.
+  2. **Paros y merma**, por OP: botones con los conceptos más usados y una
+     ventana que pide la cantidad y el detalle que exige cada uno (qué falló,
+     qué material…). Cada OP se guarda antes de pasar al análisis.
+  3. **Análisis y cierre**: los indicadores, dónde se perdió el tiempo, la
+     causa principal (la app la sugiere) y los sucesos. Cada suceso lleva su
+     tipo, un comentario de al menos 35 caracteres y a qué indicador le pegó.
+     Todo indicador debajo del objetivo debe quedar explicado.
 - **Pendientes**: qué turnos faltan por registrar, y marcar los no trabajados
   con su causa.
 - **Reportes**: consulta por mes, detalle, correcciones con historial y

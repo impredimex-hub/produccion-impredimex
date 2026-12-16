@@ -1,43 +1,19 @@
 // Pruebas de la app en navegador, con Firebase simulado y las reglas reales.
 //   NODE_PATH=$(npm root -g) node pruebas/app.test.js
-const {abrir, espera, txt, arbol, chromium, baseConCatalogos} = require('./arnes.js');
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos, abrirSelector, irAPaso, llenarOP, verOP, concepto, aAnalisis, suceso, cerrarTurnoCon, pasoActual} = require('./arnes.js');
 let fallas = 0, total = 0;
 const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
 const HOY = new Date(2026, 11, 8, 15, 0).getTime();          // martes 8 dic 2026, 15:00, turno 2
 const LIM = new Date(2026, 11, 10).getTime();
 
+// SPEC-021: paso 1 los datos de la OP; paso 2 sus paros y merma, uno por ventana
 async function llenarTramo(p, tid, d){
-  const f = async (campo, v) => { const s = `[data-t="${tid}"][data-f="${campo}"]`; await p.fill(s, v); await p.press(s, 'Tab'); };
-  for(const k of ['operadorNomina','inicio','fin','op','etiqueta','cantidad']) if(d[k] != null) await f(k, String(d[k]));
-  for(const [tipo, id, v, det] of (d.conceptos || [])){
-    const yaEsta = await p.$(`#cc-${tid}-${tipo}-${id}`);
-    if(!yaEsta){
-      const boton = await p.$(`[data-c="add"][data-t="${tid}"][data-tipo="${tipo}"][data-id="${id}"]`);
-      if(boton) await boton.click(); else await p.selectOption(`[data-c="addsel"][data-t="${tid}"][data-tipo="${tipo}"]`, id);
-    }
-    await p.fill(`#cc-${tid}-${tipo}-${id} [data-c="val"]`, String(v));
-    for(const [campo, x] of Object.entries(det || {})){
-      const sel = `#cc-${tid}-${tipo}-${id} [data-d="${campo}"]`;
-      const tag = await p.$eval(sel, e => e.tagName).catch(() => null);
-      if(tag === 'SELECT') await p.selectOption(sel, x);
-      else if(tag === 'BUTTON') await p.click(`${sel}[data-v="${x}"]`);
-      else await p.fill(sel, x);
-    }
-  }
+  await llenarOP(p, tid, d);
+  for(const [tipo, id, v, det] of (d.conceptos || [])) await concepto(p, tid, tipo, id, v, det);
   await espera(p, 150);
 }
 const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
-async function abrirReporte(p, area, maq, fecha, turno, op){
-  await p.selectOption('#cap-area', area); await p.selectOption('#cap-maq', maq);
-  await p.fill('#cap-fecha', fecha); await p.selectOption('#cap-turno', String(turno));
-  await p.click('#cap-abrir'); await espera(p, 500);
-  if(!(op && op.plegadas)) await desplegarTodo(p);
-}
-// Un reporte que ya existe abre con sus OP plegadas (SPEC-007); las pruebas
-// que capturan las despliegan.
-async function desplegarTodo(p){
-  for(let i = 0; i < 20; i++){ const x = await p.$('.tramo.plegado'); if(!x) break; await x.click(); await espera(p, 120); }
-}
+const abrirReporte = (p, area, maq, fecha, turno) => abrirSelector(p, area, maq, fecha, turno);
 const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a.prod.reportes[id.slice(0, 7)][id];
 
 (async () => {
@@ -68,39 +44,81 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.close();
   }
 
-  // ── 2. Captura completa (SPEC-006 a 009) ──
+  // ── 2. Captura completa en tres pasos (SPEC-006 a 009, SPEC-021) ──
   const sup = await abrir(b, '1237', {fecha: HOY});
   {
     const p = sup;
     ok((await p.inputValue('#cap-fecha')) === '2026-12-08' && (await p.inputValue('#cap-turno')) === '2', 'propone fecha y turno por la hora');
-    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
+    // Mis turnos: los turnos que ya empezaron y siguen en plazo, con la fecha escrita
+    const grupos = await p.$$eval('#cap-turnos .mt-gt b', x => x.map(e => e.textContent));
+    ok(grupos[0] === 'Turno 2 · Martes 08/12/2026, 14:00 a 21:30' && grupos[1] === 'Turno 1 · Martes 08/12/2026, 06:00 a 14:00' && grupos.includes('Turno 1 · Lunes 07/12/2026, 06:00 a 14:00') && grupos.length === 5,
+      'Mis turnos: del más nuevo al más viejo, con la fecha escrita y sin el turno 3 que no empieza: ' + grupos.join(' | '));
+    ok(/Por capturar · vence el 09\/12 a las 23:59/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`, e => e.textContent)), 'cada máquina dice en qué va y cuándo vence');
+    ok(/Atrasado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-07','FL1',2"]`, e => e.textContent)), 'el turno que ya venció en Pendientes sale atrasado');
+    ok(!(await p.$(`.mt-maq[onclick*="'RT5'"]`)), 'sin las máquinas que no tienen ese turno esperado');
+    ok(!(await p.$eval('#cap-elegir', e => e.open)) && /¿Otro día o turno\?/.test(await txt(p, '#cap-elegir summary')), 'el selector queda plegado en «¿Otro día o turno?»');
+    await p.click(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`); await espera(p, 700);
+    ok(/Turno 1 · Martes 08\/12\/2026, 06:00 a 14:00/.test(await txt(p, '#cap-turno-txt')) && await p.$eval('#cap-turnos', e => e.classList.contains('hide')), 'abre el reporte en lugar de la lista');
     let [t1] = await tramos(p);
-    // Botones: los 8 más usados; «Otro» no es botón
-    const botones = await p.$$eval(`[data-c="add"][data-t="${t1}"][data-tipo="paros"]`, x => x.map(e => e.dataset.id));
-    ok(botones.length === 8 && botones[0] === 'p_reajustes' && !botones.includes('p_otro'), 'ocho conceptos como botón, sin «Otro»: ' + botones.join(','));
-    await llenarTramo(p, t1, {operadorNomina: 489, inicio: '06:00', fin: '10:00', op: 52001, etiqueta: 30120, cantidad: 15000,
-      conceptos: [['paros','p_cambio_trabajo',40], ['paros','p_entonacion',30], ['paros','p_otro',20], ['merma','m_arranque',200], ['merma','m_tonalidad',50]]});
+    ok(await p.inputValue(`[data-t="${t1}"][data-f="inicio"]`) === '06:00' && await p.inputValue(`[data-t="${t1}"][data-f="fin"]`) === '14:00' && /480 min/.test(await txt(p, '#min-' + t1)),
+      'la primera OP trae el horario del turno');
+    ok(await p.$eval('#b-paso', e => e.classList.contains('apagado')) && /Falta la nómina del operador/.test(await txt(p, '#barra-falta')), 'la barra dice lo que falta');
+    await p.click('#cap-pasos [data-p="paros"]'); await espera(p, 300);
+    ok(await pasoActual(p) === 'prod' && /Falta la nómina del operador/.test(await txt(p, '#err-' + t1)), 'sin la producción completa no pasa a paros');
+    await llenarOP(p, t1, {operadorNomina: 489, op: 52001, etiqueta: 30120, cantidad: 15000});
     ok((await txt(p, '#pn-' + t1)) === 'ADRIAN GUADALUPE SOSA BAUTISTA', 'nombre del operador desde el padrón');
-    ok(/ETQ PEPINO/.test(await txt(p, '#etq-' + t1)) && (await p.inputValue(`[data-t="${t1}"][data-f="tipoEtiqueta"]`)) === 'M', 'etiqueta y tipo desde el catálogo');
-    // Segunda OP
-    await p.click('text=+ Agregar otra OP en este turno'); await espera(p, 200);
+    ok(/ETQ PEPINO/.test(await txt(p, '#etq-' + t1)) && await p.$eval('#tipo-' + t1, e => e.classList.contains('hide')), 'etiqueta desde la galería; el tipo se pone solo y no se pide');
+    // Segunda OP: hereda el operador y termina con el turno; al escribir su inicio, la primera termina ahí
+    await p.click('text=+ Corrió otra OP en este turno'); await espera(p, 200);
     const t2 = (await tramos(p)).find(x => x !== t1);
-    ok((await p.inputValue(`[data-t="${t2}"][data-f="operadorNomina"]`)) === '489' && (await p.inputValue(`[data-t="${t2}"][data-f="inicio"]`)) === '10:00',
-      'la nueva OP hereda operador y empieza donde terminó la anterior');
-    await llenarTramo(p, t2, {fin: '14:00', op: 52002, etiqueta: 29745, cantidad: 9000,
-      conceptos: [['paros','p_comedor',30], ['paros','p_falla_mecanica',45, {que_fallo: 'Bomba de tinta'}], ['merma','m_registro',120]]});
+    ok((await p.inputValue(`[data-t="${t2}"][data-f="operadorNomina"]`)) === '489' && (await p.inputValue(`[data-t="${t2}"][data-f="inicio"]`)) === '' && (await p.inputValue(`[data-t="${t2}"][data-f="fin"]`)) === '14:00',
+      'la nueva OP hereda el operador y termina con el turno');
+    await llenarOP(p, t2, {inicio: '10:00', op: 52002, etiqueta: 29745, cantidad: 9000});
+    ok(await p.inputValue(`[data-t="${t1}"][data-f="fin"]`) === '10:00', 'la OP 1 termina donde empieza la OP 2');
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(await pasoActual(p) === 'paros' && (await p.$$eval('.op-sel button', x => x.length)) === 2, 'paso 2: elige de qué OP registra');
+    // Botones: los 8 más usados; «Otro» no es botón
+    const botones = await p.$$eval(`.tile[data-c="add"][data-t="${t1}"][data-tipo="paros"]`, x => x.map(e => e.dataset.id));
+    ok(botones.length === 8 && botones[0] === 'p_reajustes' && !botones.includes('p_otro'), 'ocho conceptos como botón, sin «Otro»: ' + botones.join(','));
+    // «Otro» desde «Otro concepto…»: no se agrega sin su descripción
+    await p.click(`.tile[data-c="masConc"][data-t="${t1}"][data-tipo="paros"]`); await espera(p, 150);
+    await p.click('.mc-lista [data-mid="p_otro"]'); await espera(p, 150);
+    await p.fill('#mc-val', '20'); await espera(p, 80);
+    ok(/Falta: describe la causa/.test(await txt(p, '#mc-ok')), '«Otro» sin descripción no se agrega');
+    await p.fill('[data-mcd="descripcion"]', 'corto'); await espera(p, 80);
+    await p.click('#mc-ok'); await espera(p, 100);
+    ok(/al menos 15 caracteres/.test(await txt(p, '#mc-err')) && !!(await p.$('#mc-val')), '«Otro» con menos de 15 caracteres tampoco');
+    await p.fill('[data-mcd="descripcion"]', 'Se esperó al montacargas para bajar la bobina'); await espera(p, 80);
+    ok(await txt(p, '#mc-ok') === 'Agregar 20 min', 'con la descripción, el botón dice cuánto agrega');
+    await p.click('#mc-ok'); await espera(p, 150);
+    for(const [tipo, id, v] of [['paros','p_cambio_trabajo',40], ['paros','p_entonacion',30], ['merma','m_arranque',200], ['merma','m_tonalidad',50]]) await concepto(p, t1, tipo, id, v);
+    // Falla mecánica pide «¿Qué falló?» en su ventana
+    await concepto(p, t2, 'paros', 'p_comedor', 30);
+    await p.click(`.tile[data-c="add"][data-t="${t2}"][data-tipo="paros"][data-id="p_falla_mecanica"]`); await espera(p, 150);
+    await p.fill('#mc-val', '45'); await espera(p, 80);
+    ok(/Falta: qué falló/.test(await txt(p, '#mc-ok')), 'falla mecánica: pide «¿Qué falló?» antes de agregarla');
+    await p.fill('[data-mcd="que_fallo"]', 'Bomba de tinta'); await p.click('#mc-ok'); await espera(p, 150);
+    await concepto(p, t2, 'merma', 'm_registro', 1500);   // la merma también queda debajo del objetivo
+    await verOP(p, t1, 'paros');
+    const regs = await p.$$eval('.reg', x => x.map(e => e.dataset.id));
+    ok(regs.join() === 'p_otro,p_cambio_trabajo,p_entonacion' && /Parada 90 min/.test(await txt(p, '.tleyenda')), 'la OP 1 lista sus paros en el orden en que se escogieron y su tiempo parado');
+    // No se llega al análisis sin guardar las dos OP
+    await p.click('#cap-pasos [data-p="analisis"]'); await espera(p, 300);
+    ok(await pasoActual(p) === 'paros' && /Primero guarda/.test(await txt(p, '#toast')), 'sin guardar las OP no pasa al análisis');
+    ok(await txt(p, '#b-paso') === 'Guardar OP 1', 'el botón guarda la OP que se ve');
+    await p.click('#b-paso'); await espera(p, 400);
+    ok(await p.evaluate(t => REP.data.tramos[t].guardada === true && REP.opSel !== t, t1) && /Guardada/.test(await p.$eval(`.op-sel [data-t="${t1}"]`, e => e.textContent)), 'OP 1 guardada; pasa a la OP 2');
+    ok(await txt(p, '#b-paso') === 'Guardar OP 2 y pasar al análisis', 'la última OP guarda y pasa al análisis');
+    // Cambiar algo en una OP guardada la deja sin guardar
+    await concepto(p, t1, 'paros', 'p_entonacion', 30);
+    ok(await p.evaluate(t => !REP.data.tramos[t].guardada, t1), 'si cambia algo de la OP, hay que volver a guardarla');
+    await p.click('#b-paso'); await espera(p, 400);
     // Borrador automático
     await espera(p, 4600);
     let a = await arbol(p);
     ok(repDe(a, '2026-12-08_FL1_1') && repDe(a, '2026-12-08_FL1_1').estado === 'borrador', 'se guarda solo como borrador');
     ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].estado === 'borrador', 'resumen del borrador');
-    // Cerrar: falta la descripción de «Otro»
-    await p.click('#b-cerrar'); await espera(p, 300);
-    ok(/Otro: falta «Describe la causa»/.test(await txt(p, '#err-' + t1)), '«Otro» sin descripción no cierra');
-    await p.fill(`#cc-${t1}-paros-p_otro [data-d="descripcion"]`, 'corto');
-    await p.click('#b-cerrar'); await espera(p, 300);
-    ok(/al menos 15 caracteres/.test(await txt(p, '#err-' + t1)), '«Otro» con menos de 15 caracteres no cierra');
-    await p.fill(`#cc-${t1}-paros-p_otro [data-d="descripcion"]`, 'Se esperó al montacargas para bajar la bobina');
+    ok(await aAnalisis(p), 'con las dos OP guardadas llega al análisis');
     // Indicadores del turno contra el cálculo propio
     const calc = await p.evaluate(() => { const c = calcularReporte(REP.data, REP.id); return {tramos: c.porTramo, turno: c.turno, fuera: c.fuera.map(f => f.id)}; });
     const c1 = calc.tramos[t1];
@@ -114,42 +132,60 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(c1.arrDesc === 160 && Math.abs(c1.mermaPct - (250 - 160) / 15000) < 1e-9, 'arranque + tonalidad, tope 160 m: ' + c1.arrDesc);
     ok(calc.turno.L === 24000 && calc.turno.M === 480 && calc.turno.P === 165, 'el turno suma los tramos');
     ok(calc.fuera.includes('disponibilidad') === (calc.turno.disp < 0.5482), 'evaluación contra objetivo');
-    await p.click('#b-cerrar'); await espera(p, 400);
     // Sin el cambio, la OP 1 da 169% de productividad: la app pregunta si es real
-    ok(/¿La productividad es real\?/.test(await txt(p, '#modal-box') || ''), 'productividad de 169% en la OP 1: pregunta si es real');
-    await p.click('#cf-si'); await espera(p, 400);
-    ok(!!(await p.$('#nc-exp')), 'debajo del objetivo: pide explicación');
-    const sugerida = await p.$eval('input[name="nc-principal"]:checked', e => e.value).catch(() => null);
-    ok(sugerida === 'mantenimiento', 'sugiere la categoría con más tiempo (falla mecánica 45 > cambio de trabajo 40; comedor no cuenta): ' + sugerida);
-    const primeras = await p.$$eval('#nc-ops > .opcion', x => x.map(e => e.dataset.causa));
-    ok(primeras[0] === 'mantenimiento' && primeras[1] === 'cambios', 'la sugerida va primero y luego las que tienen tiempo: ' + primeras.join(','));
-    await p.click('#nc-ok'); await espera(p, 200);
-    ok(/al menos 20 caracteres/.test(await txt(p, '#nc-err')), 'sin explicación no cierra');
-    await p.check('input[name="nc-principal"][value="cambios"]');
-    await p.check('.nc-sec[value="mantenimiento"]');
-    await p.fill('#nc-exp', 'La bomba de tinta falló y el cambio de la OP 52001 tardó más de lo normal.');
+    ok(/La productividad de OP 1 salió en 1[67]\d/.test(await txt(p, '#pa-' + t1) || ''), 'productividad de 169% en la OP 1: pregunta si es real');
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(/Confirma si la productividad de OP 1 es real/.test(await txt(p, '#toast')) && repDe(await arbol(p), '2026-12-08_FL1_1').estado === 'borrador', 'sin confirmarla no cierra');
+    await p.click(`[data-c="prodSi"][data-t="${t1}"]`); await espera(p, 300);
+    ok(!(await p.$('#pa-' + t1)), 'confirmada, el aviso se quita');
+    const fuera = await p.evaluate(() => REP.calc.fuera.map(f => f.id));
+    ok(fuera.length >= 2 && !!(await p.$('.an-why')), 'debajo del objetivo: pide el análisis (' + fuera.join(', ') + ')');
+    const chips = await p.$$eval('#an-causas .causa', x => x.map(e => e.dataset.causa + (e.classList.contains('on') ? '*' : '')));
+    ok(chips[0] === 'mantenimiento*' && chips[1] === 'cambios', 'sugiere la categoría con más tiempo (falla mecánica 45 > cambio de trabajo 40; comedor no cuenta) y luego las que tienen tiempo: ' + chips.join(','));
+    const perd = await txt(p, '.an-izq');
+    ok(/Falla mecánica \(Bomba de tinta\) 45 min en OP 2/.test(perd) && /Comedor/.test(perd), 'dónde se perdió el tiempo, con el detalle y la OP');
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(/Para cerrar falta: registrar al menos un suceso/.test(await txt(p, '#toast')), 'sin sucesos no cierra');
+    // Sucesos: tipo, comentario de 35 o más y a qué indicador le pegó
+    const tipos = await p.$$eval('#suc-tipo-0 option', x => x.map(e => e.textContent).filter((t, i) => i));
+    ok(tipos.length === 9 && tipos[0] === 'Falla de materia prima' && tipos[8] === 'Falla de condiciones de tintas', 'los nueve tipos de suceso: ' + tipos.join(' | '));
+    await suceso(p, 0, 'falla_mp', 'Bomba de tinta falló', [fuera[0]]);
+    ok(/al menos 35 caracteres \(20 de 35\)/.test(await txt(p, '#suc-nota-0')), 'el comentario pide 35 caracteres y dice cuántos lleva');
+    await suceso(p, 0, 'herramental', 'La bomba de tinta falló a media OP y se corrió más lento', []);
+    ok(await txt(p, '#suc-nota-0') === '✓ Listo', 'suceso completo');
+    const nombre1 = await p.evaluate(i => REP.calc.fuera[i].nombre.toLowerCase(), 1);
+    ok(new RegExp('Ningún suceso explica ' + nombre1).test(await txt(p, '#an-nocub')), 'dice qué indicador no explica ningún suceso: ' + await txt(p, '#an-nocub'));
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(/explicar .*con algún suceso/.test(await txt(p, '#toast')) && repDe(await arbol(p), '2026-12-08_FL1_1').estado === 'borrador', 'con un indicador sin explicar no cierra');
+    await suceso(p, 1, 'velocidad_ideal', 'El cambio de la OP 52001 tardó más de lo normal por ajustes', fuera.slice(1));
+    ok(await txt(p, '#an-nocub') === '', 'todos los indicadores quedan explicados');
+    await p.click('[data-c="causa"][data-causa="cambios"]'); await espera(p, 100);
     // Acciones: responsable por nómina, con su nombre del padrón; varias a la vez (SPEC-011)
-    await p.check('#nc-acc'); await espera(p, 100);
-    await p.fill('#nc-acc-campos .accion-fila:nth-child(1) .ac-que', 'Revisar la bomba de tinta de FL1');
-    await p.fill('#nc-acc-campos .accion-fila:nth-child(1) .ac-nom', '1502'); await espera(p, 400);
-    ok(await txt(p, '#nc-acc-campos .accion-fila:nth-child(1) .ac-nombre') === 'ERICK ROMAN SANTIAGO TICANTE', 'la nómina del responsable trae su nombre');
-    await p.click('#nc-acc-campos .ac-otra'); await espera(p, 100);
-    await p.fill('#nc-acc-campos .accion-fila:nth-child(2) .ac-que', 'Capacitar al operador en cambio de OP');
-    await p.fill('#nc-acc-campos .accion-fila:nth-child(2) .ac-nom', '99999'); await espera(p, 400);
-    ok(/no encontrada/.test(await txt(p, '#nc-acc-campos .accion-fila:nth-child(2) .ac-nombre')), 'nómina que no existe: lo dice');
-    await p.click('#nc-ok'); await espera(p, 400);
-    ok(/Acción 2: la nómina 99999 no está en el padrón/.test(await txt(p, '#nc-err')), 'no cierra con un responsable que no existe');
-    await p.fill('#nc-acc-campos .accion-fila:nth-child(2) .ac-nom', '555'); await espera(p, 400);
-    await p.click('#nc-ok'); await espera(p, 400);
-    ok(/Acción 2: DADO DE BAJA está dado de baja/.test(await txt(p, '#nc-err')), 'ni con uno dado de baja');
-    await p.fill('#nc-acc-campos .accion-fila:nth-child(2) .ac-nom', '489'); await espera(p, 400);
-    await p.click('#nc-ok'); await espera(p, 700);
+    await p.check('#an-acc'); await espera(p, 100);
+    await p.fill('#an-acc-campos .accion-fila:nth-child(1) .ac-que', 'Revisar la bomba de tinta de FL1');
+    await p.fill('#an-acc-campos .accion-fila:nth-child(1) .ac-nom', '1502'); await espera(p, 400);
+    ok(await txt(p, '#an-acc-campos .accion-fila:nth-child(1) .ac-nombre') === 'ERICK ROMAN SANTIAGO TICANTE', 'la nómina del responsable trae su nombre');
+    await p.click('#an-acc-campos .ac-otra'); await espera(p, 100);
+    await p.fill('#an-acc-campos .accion-fila:nth-child(2) .ac-que', 'Capacitar al operador en cambio de OP');
+    await p.fill('#an-acc-campos .accion-fila:nth-child(2) .ac-nom', '99999'); await espera(p, 400);
+    ok(/no encontrada/.test(await txt(p, '#an-acc-campos .accion-fila:nth-child(2) .ac-nombre')), 'nómina que no existe: lo dice');
+    await p.click('#b-paso'); await espera(p, 400);
+    ok(/Acción 2: la nómina 99999 no está en el padrón/.test(await txt(p, '#an-err')), 'no cierra con un responsable que no existe');
+    await p.fill('#an-acc-campos .accion-fila:nth-child(2) .ac-nom', '555'); await espera(p, 400);
+    await p.click('#b-paso'); await espera(p, 400);
+    ok(/Acción 2: DADO DE BAJA está dado de baja/.test(await txt(p, '#an-err')), 'ni con uno dado de baja');
+    await p.fill('#an-acc-campos .accion-fila:nth-child(2) .ac-nom', '489'); await espera(p, 400);
+    await p.click('#b-paso'); await espera(p, 900);
     a = await arbol(p);
-    const r = repDe(a, '2026-12-08_FL1_1');
-    ok(r.estado === 'cerrado' && r.noCumplimiento.causaPrincipal === 'cambios' && r.noCumplimiento.causaSugerida === 'mantenimiento'
-       && Object.values(r.noCumplimiento.secundarias).join() === 'mantenimiento', 'se guardan la causa elegida y la sugerida');
+    const r = repDe(a, '2026-12-08_FL1_1'), nc = r.noCumplimiento || {}, suc = Object.values(nc.sucesos || {});
+    ok(r.estado === 'cerrado' && nc.causaPrincipal === 'cambios' && nc.causaSugerida === 'mantenimiento' && !nc.secundarias, 'se guardan la causa elegida y la sugerida');
+    ok(suc.length === 2 && suc[0].tipo === 'herramental' && suc[0].tipoNombre === 'Falta o fallo de herramental' && Object.values(suc[0].indicadores).join() === fuera[0]
+      && suc[1].tipo === 'velocidad_ideal' && Object.values(suc[1].indicadores).join() === fuera.slice(1).join(), 'se guardan los sucesos con su tipo y sus indicadores');
+    ok(nc.explicacion === 'Falta o fallo de herramental: La bomba de tinta falló a media OP y se corrió más lento · Fallo no permite correr a velocidad ideal: El cambio de la OP 52001 tardó más de lo normal por ajustes',
+      'la explicación de texto se arma con los sucesos: ' + nc.explicacion);
+    ok(!('analisis' in r) && Object.values(r.tramos).every(t => t.guardada === true), 'el borrador del análisis no queda en el reporte cerrado; las OP quedan guardadas');
     const acc = Object.values(a.prod.acciones || {}).sort((x, y) => x.que.localeCompare(y.que));
-    ok(acc.length === 2 && acc.every(x => x.reportes['2026-12-08_FL1_1'] === '2026-12') && Object.keys(r.noCumplimiento.acciones).length === 2, 'las dos acciones quedan ligadas al reporte');
+    ok(acc.length === 2 && acc.every(x => x.reportes['2026-12-08_FL1_1'] === '2026-12' && x.causa === 'cambios') && Object.keys(nc.acciones).length === 2, 'las dos acciones quedan ligadas al reporte');
     ok(acc[1].responsableNomina === '1502' && acc[1].responsable === 'ERICK ROMAN SANTIAGO TICANTE' && acc[0].responsableNomina === '489', 'cada acción guarda nómina y nombre del responsable');
     ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].causa === 'cambios', 'el resumen lleva la causa');
     const opr = (a.prod.resumen['2026-12']['2026-12-08_FL1_1'].operadores || {})['489'] || {};
@@ -158,14 +194,18 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(Object.keys(a.prod.ops['52001_FL1'].t).length === 1 && Object.keys(a.prod.ops['52002_FL1'].t).length === 1, 'acumulados por OP');
     ok(a.prod.componentes.FL1 && Object.values(a.prod.componentes.FL1)[0].nombre === 'Bomba de tinta', '«¿Qué falló?» alimenta los componentes');
     ok(!(await p.evaluate(() => localStorage.getItem('prod:rep:2026-12-08_FL1_1'))), 'sin copia local después de enviar');
+    // Turno cerrado: dice cuál sigue
+    const fin = await txt(p, '#cap-cerrado');
+    ok(/Turno cerrado/.test(fin) && /Causa: Cambios y ajustes/.test(fin) && /Siguiente: FL2 · Flexográfica 2/.test(fin), 'al cerrar dice la causa y la siguiente máquina: ' + fin.replace(/\s+/g, ' '));
+    await p.click('#cap-cerrado .btn-link'); await espera(p, 400);
+    ok(/Cerrado · debajo del objetivo, explicado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`, e => e.textContent)), 'en Mis turnos queda cerrado y explicado');
 
     // SPEC-012 (v1.5.2): cerrado, el supervisor ya no modifica nada, ni dentro del plazo
     const bloqueado = async (pg, m) => ok(/El turno está cerrado y ya no se puede modificar/.test(await txt(pg, '#cap-solo-lectura') || '')
       && await pg.$eval('#barra', e => e.classList.contains('hide')) && !(await pg.$('#cap-reporte input, #cap-reporte select, #cap-reporte textarea')), m);
-    await bloqueado(p, 'al cerrar, el supervisor lo ve de solo lectura y sin campos');
-    ok(/Turno cerrado/.test(await txt(p, '#cap-reporte')), 'y con el aviso de turno cerrado');
-    await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
-    await bloqueado(p, 'y al volver a abrirlo, aunque siga en su plazo');
+    await p.click(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`); await espera(p, 600);
+    await bloqueado(p, 'al volver a abrirlo, el supervisor lo ve de solo lectura y sin campos, aunque siga en su plazo');
+    ok(/Herramental|herramental/.test(await txt(p, '#cap-reporte')) && /Fallo no permite correr a velocidad ideal/.test(await txt(p, '#cap-reporte')), 'el detalle muestra los sucesos');
     const intento = await p.evaluate(async t => { try{ await R(`reportes/2026-12/2026-12-08_FL1_1/tramos/${t}/cantidad`).set(9500); return 'escribió'; }catch(e){ return e.code || e.message; } }, t2);
     ok(/PERMISSION_DENIED/i.test(intento), 'las reglas tampoco lo dejan por fuera de la pantalla: ' + intento);
     await p.evaluate(() => { window.__rechazos = window.__rechazos.filter(x => !(x.escritura && /2026-12-08_FL1_1\/tramos/.test(x.escritura.join()))); });
@@ -174,24 +214,26 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     // Corrección del administrador, con motivo (SPEC-012)
     {
       const adm = await abrir(b, '2058', {fecha: HOY, db: a});
-      await abrirReporte(adm, 'FLEXO', 'FL1', '2026-12-08', 1);
-      ok(/Como administrador puedes corregirlo/.test(await txt(adm, '#cap-reporte')), 'el administrador sí lo puede corregir');
-      ok((await txt(adm, '#b-cerrar')) === 'Guardar corrección' && await adm.$eval('#b-cerrar', e => e.disabled), 'cerrado: el botón es «Guardar corrección», apagado sin cambios');
-      await adm.click(`[data-c="desplegar"][data-t="${t2}"]`).catch(() => {}); await espera(adm, 150);
-      await adm.fill(`[data-t="${t2}"][data-f="cantidad"]`, '9500'); await espera(adm, 100);
-      await adm.click('#b-cerrar'); await espera(adm, 300);
+      await abrirSelector(adm, 'FLEXO', 'FL1', '2026-12-08', 1);
+      ok(/Como administrador puedes corregirlo/.test(await txt(adm, '#cap-reporte')) && await pasoActual(adm) === 'analisis', 'el administrador sí lo puede corregir; abre en el análisis');
+      ok(await adm.inputValue('#suc-tipo-0') === 'herramental' && /bomba de tinta/.test(await adm.inputValue('#suc-com-0')), 'el análisis abre con lo que se explicó');
+      ok((await txt(adm, '#b-paso')) === 'Guardar corrección' && await adm.$eval('#b-paso', e => e.classList.contains('apagado')) && /Sin cambios/.test(await txt(adm, '#barra-falta')), 'cerrado: el botón es «Guardar corrección», apagado sin cambios');
+      await llenarOP(adm, t2, {cantidad: 9500});
+      ok(await adm.evaluate(t => !REP.data.tramos[t].guardada, t2), 'cambiar la OP 2 la deja sin guardar');
+      ok(await aAnalisis(adm), 'y se guarda de nuevo para volver al análisis');
+      await adm.click('#b-paso'); await espera(adm, 300);
       ok(!!(await adm.$('#pt-txt')), 'la corrección pide motivo');
-      await adm.fill('#pt-txt', 'El operador corrigió los metros del contador'); await adm.click('#pt-si'); await espera(adm, 400);
-      if(await adm.$('#nc-exp')){ await adm.click('#nc-ok'); await espera(adm, 600); }
+      await adm.fill('#pt-txt', 'El operador corrigió los metros del contador'); await adm.click('#pt-si'); await espera(adm, 600);
       const h = Object.values(repDe(await arbol(adm), '2026-12-08_FL1_1').historial || {});
-      ok(h.length === 1 && h[0].motivo === 'El operador corrigió los metros del contador' && h[0].porNomina === '2058' && Object.values(h[0].cambios).some(c => /OP 2 · cantidad/.test(c.campo) && c.antes === 9000 && c.despues === 9500),
-        'la corrección del administrador queda en el historial: ' + JSON.stringify(h[0] && h[0].cambios));
+      ok(h.length === 1 && h[0].motivo === 'El operador corrigió los metros del contador' && h[0].porNomina === '2058' && Object.values(h[0].cambios).some(c => /OP 2 · cantidad/.test(c.campo) && c.antes === 9000 && c.despues === 9500)
+        && !Object.values(h[0].cambios).some(c => /guardada|analisis/.test(c.campo)), 'la corrección del administrador queda en el historial, sin las marcas de la captura: ' + JSON.stringify(h[0] && h[0].cambios));
       ok(adm.errores.length === 0, 'corrección sin errores de JavaScript ' + adm.errores);
       await adm.close();
     }
     await p.setViewportSize({width: 390, height: 844}); await espera(p, 200);
     await p.screenshot({path: '/tmp/p-telefono.png'});
     await p.setViewportSize({width: 1366, height: 900});
+    await p.click('#cap-reporte .btn-link'); await espera(p, 300);
   }
 
   // ── 3. Otro supervisor y plazos (SPEC-012, reglas) ──
@@ -239,7 +281,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const [t] = await tramos(p);
     await llenarTramo(p, t, {operadorNomina: 489, inicio: '06:00', fin: '14:00', op: 53000, etiqueta: 29745, cantidad: 40000,
       conceptos: [['paros','p_comedor',30]]});
-    await p.click('#b-guardar'); await espera(p, 600);
+    await p.click('#b-paso'); await espera(p, 700);
     const a = await arbol(p);
     ok(!(a.prod.noTrabajados && a.prod.noTrabajados['2026-12'] && a.prod.noTrabajados['2026-12']['2026-12-07_FL2_1']) && repDe(a, '2026-12-07_FL2_1'),
       'al guardar el reporte se quita la marca de no trabajado');
@@ -319,6 +361,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
     await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 1);
     ok(!/anulado/i.test(await txt(p, '#cap-reporte') || '') && (await tramos(p)).length === 1 && !(await p.$eval('[data-f="cantidad"]', e => e.value)), 'el turno anulado se captura de nuevo, en blanco');
+    await p.click('#cap-reporte [data-c="volver"]'); await espera(p, 300);
     await p.click('#nav button:has-text("Reportes")'); await espera(p, 300);
     // Exportar
     await p.click('text=Exportar a Excel'); await espera(p, 200);
@@ -326,40 +369,50 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const [descarga] = await Promise.all([p.waitForEvent('download', {timeout: 15000}), p.click('#ex-ok')]);
     await descarga.saveAs('/tmp/export-prueba.xlsx');
     ok(/Base_datos_produccion_2026-12\.xlsx/.test(descarga.suggestedFilename()), 'descarga el Excel: ' + descarga.suggestedFilename());
+    try{
+      const XLSX = require(require.resolve('xlsx-js-style', {paths: [process.env.NODE_PATH || '', '/home/claude/herr/node_modules']}));
+      const wb = XLSX.readFile('/tmp/export-prueba.xlsx');
+      const suc = XLSX.utils.sheet_to_json(wb.Sheets.SUCESOS || {}, {header: 1});
+      ok(wb.SheetNames.includes('SUCESOS') && suc[0].join() === 'Fecha,Turno,Máquina,Supervisor,Causa principal,Tipo de suceso,Indicadores a los que pegó,Comentario', 'el Excel trae la hoja de sucesos: ' + wb.SheetNames.join(','));
+    }catch(e){ ok(false, 'no se pudo leer el Excel exportado: ' + e.message); }
     ok(p.errores.length === 0, 'anular y exportar sin errores ' + p.errores);
     await p.close();
   }
 
-  // ── 6d. Tipo de etiqueta automático y conceptos en el orden en que se escogen (SPEC-006, SPEC-007) ──
+  // ── 6d. Tipo de etiqueta automático y conceptos en el orden en que se escogen (SPEC-006, SPEC-007, SPEC-021) ──
   {
     const p = await abrir(b, '1237', {fecha: HOY});
     await abrirReporte(p, 'FLEXO', 'FL1', '2026-12-08', 2);
     const [t] = await tramos(p);
-    const sel = `[data-t="${t}"][data-f="tipoEtiqueta"]`;
+    const sel = `[data-t="${t}"][data-f="tipoEtiqueta"]`, oculto = () => p.$eval('#tipo-' + t, e => e.classList.contains('hide'));
+    ok(await oculto(), 'sin etiqueta no se pide el tipo');
     await llenarTramo(p, t, {operadorNomina: 489, inicio: '17:00', fin: '18:00', op: 50210, etiqueta: 30210, cantidad: 10000});
-    ok(await p.inputValue(sel) === 'E' && await p.$eval(sel, e => e.disabled) && /de la galería/.test(await txt(p, '#tr-' + t)), 'tipo «Envolvente» de la galería → E, fijo');
+    ok(await p.inputValue(sel) === 'E' && await oculto() && /tipo E/.test(await txt(p, '#etq-' + t)), 'tipo «Envolvente» de la galería → E, sin pedirlo');
     await p.fill(`[data-t="${t}"][data-f="etiqueta"]`, '30211'); await p.press(`[data-t="${t}"][data-f="etiqueta"]`, 'Tab'); await espera(p, 400);
-    ok(await p.inputValue(sel) === '' && !(await p.$eval(sel, e => e.disabled)) && /no dice si es envolvente, manga o autoadherible \(dice «0»\)/.test(await txt(p, '#etq-' + t)),
+    ok(await p.inputValue(sel) === '' && !(await oculto()) && /no dice si es envolvente, manga o autoadherible \(dice «0»\)/.test(await txt(p, '#etq-' + t)),
       'la galería no dice el tipo: se pide a mano y se dice por qué');
     await p.fill(`[data-t="${t}"][data-f="etiqueta"]`, '30120'); await p.press(`[data-t="${t}"][data-f="etiqueta"]`, 'Tab'); await espera(p, 400);
-    ok(await p.inputValue(sel) === 'M' && await p.$eval(sel, e => e.disabled), 'otra etiqueta cambia el tipo solo');
+    ok(await p.inputValue(sel) === 'M' && await oculto(), 'otra etiqueta cambia el tipo solo');
     // Paros y merma en el orden en que se escogen, no en el del catálogo
     const orden = [['paros', 'p_junta', 10], ['paros', 'p_reajustes', 12], ['paros', 'p_cambio_trabajo', 50], ['merma', 'm_rayas', 20], ['merma', 'm_cambio_cinta', 30]];
-    for(const [tipo, id, v] of orden){
-      const boton = await p.$(`[data-c="add"][data-t="${t}"][data-tipo="${tipo}"][data-id="${id}"]`);
-      if(boton) await boton.click(); else await p.selectOption(`[data-c="addsel"][data-t="${t}"][data-tipo="${tipo}"]`, id);
-      await espera(p, 100); await p.fill(`#cc-${t}-${tipo}-${id} [data-c="val"]`, String(v)); await espera(p, 50);
-    }
-    const vistos = async tipo => p.$$eval(`#tr-${t} [id^="cc-${t}-${tipo}-"]`, x => x.map(e => e.id.split('-').slice(3).join('-')));
+    for(const [tipo, id, v] of orden) await concepto(p, t, tipo, id, v);
+    const vistos = async tipo => { await verOP(p, t, tipo); return p.$$eval('.reg', x => x.map(e => e.dataset.id)); };
     ok((await vistos('paros')).join() === 'p_junta,p_reajustes,p_cambio_trabajo' && (await vistos('merma')).join() === 'm_rayas,m_cambio_cinta', 'se apilan como se escogieron: ' + await vistos('paros'));
+    // La ventana de un concepto registrado lo cambia o lo quita
+    await verOP(p, t, 'paros');
+    await p.click(`.reg[data-id="p_reajustes"]`); await espera(p, 150);
+    ok(await p.inputValue('#mc-val') === '12' && await txt(p, '#mc-ok') === 'Guardar cambio' && !!(await p.$('#mc-quitar')), 'tocar un paro registrado abre su ventana para cambiarlo');
+    await p.click('#mc-quitar'); await espera(p, 150);
+    ok((await p.$$eval('.reg', x => x.map(e => e.dataset.id))).join() === 'p_junta,p_cambio_trabajo' && /Tiempo del turno/.test(await txt(p, '.tiempo')) && /Parada 60 min/.test(await txt(p, '.tleyenda')), '«Quitar de la lista» lo quita y el tiempo parado se ajusta');
+    await concepto(p, t, 'paros', 'p_reajustes', 12);
     await espera(p, 4600);
     const a = await arbol(p), tr = Object.values(repDe(a, '2026-12-08_FL1_2').tramos)[0];
-    ok(tr.tipoEtiqueta === 'M' && tr.tipoAuto === true && tr.paros.p_junta.n === 1 && tr.paros.p_cambio_trabajo.n === 3, 'se guardan el tipo de la galería y el orden');
+    ok(tr.tipoEtiqueta === 'M' && tr.tipoAuto === true && tr.paros.p_junta.n === 1 && tr.paros.p_cambio_trabajo.n === 3 && tr.paros.p_reajustes.n === 4, 'se guardan el tipo de la galería y el orden');
     await p.close();
     const p2 = await abrir(b, '1237', {fecha: HOY, db: a});
     await abrirReporte(p2, 'FLEXO', 'FL1', '2026-12-08', 2);
-    const [t2] = await tramos(p2);
-    ok((await p2.$$eval(`#tr-${t2} [id^="cc-${t2}-paros-"]`, x => x.map(e => e.id.split('-').slice(3).join('-')))).join() === 'p_junta,p_reajustes,p_cambio_trabajo', 'al volver a abrir conserva el orden');
+    ok(await pasoActual(p2) === 'paros', 'un borrador con la producción completa abre en paros y merma');
+    ok((await p2.$$eval('.reg', x => x.map(e => e.dataset.id))).join() === 'p_junta,p_cambio_trabajo,p_reajustes', 'al volver a abrir conserva el orden');
     ok(p2.errores.length === 0 && p.errores.length === 0, 'tipo y orden sin errores ' + p.errores + p2.errores);
     await p2.close();
   }
@@ -374,84 +427,77 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(await p.inputValue(sel) === '489' && /ADRIAN GUADALUPE SOSA BAUTISTA/.test(await txt(p, '#pn-' + t)), 'la nómina se queda solo con números («489|» → 489) y trae el nombre');
     await p.fill(sel, '99999'); await p.dispatchEvent(sel, 'change'); await espera(p, 400);
     await llenarTramo(p, t, {inicio: '14:00', fin: '21:30', op: 50300, etiqueta: 30120, cantidad: 9000});
-    await p.click('#b-cerrar'); await espera(p, 500);
-    ok(/La nómina 99999 no está en el padrón/.test(await txt(p, '#err-' + t) || ''), 'una nómina que no está en el padrón no deja cerrar: ' + await txt(p, '#err-' + t));
+    ok(/La nómina 99999 no está en el padrón/.test(await txt(p, '#barra-falta') || ''), 'la barra dice que la nómina no está en el padrón: ' + await txt(p, '#barra-falta'));
+    await p.click('#b-paso'); await espera(p, 500);
+    ok(await pasoActual(p) === 'prod' && /La nómina 99999 no está en el padrón/.test(await txt(p, '#err-' + t) || ''), 'una nómina que no está en el padrón no deja avanzar: ' + await txt(p, '#err-' + t));
     ok(p.errores.length === 0, 'sin errores ' + p.errores);
     await p.close();
   }
-  // ── 6e. Guardar máquina pliega las OP en pestañas (SPEC-007) ──
+  // ── 6e. Sigue la OP del turno anterior, «No se trabajó» desde la captura (SPEC-021) ──
   {
     const p = await abrir(b, '1237', {fecha: HOY});
-    await abrirReporte(p, 'FLEXO', 'FL3', '2026-12-08', 2);
-    ok(await p.$eval('#b-guardar', e => e.textContent.trim()) === 'Guardar máquina', 'el botón dice «Guardar máquina»');
-    const [t1] = await tramos(p);
-    await llenarTramo(p, t1, {operadorNomina: 489, inicio: '14:00', fin: '17:00', op: 50210, etiqueta: 30210, cantidad: 8000});
-    ok(!(await p.$('.ind-tramo')), 'sin indicadores repetidos en la tarjeta');
-    await p.click('#b-guardar'); await espera(p, 600);
-    let tab = await txt(p, '#tr-' + t1);
-    ok(await p.$('#tr-' + t1 + '.plegado') && /FL3 · OP 50210 · Etiqueta 30210/.test(tab) && !(await p.$(`#tr-${t1} [data-f="cantidad"]`)), 'guardada, la OP queda en una pestaña con máquina, OP y etiqueta: ' + tab);
-    ok(/Máquina guardada/.test(await txt(p, '#toast') || ''), 'avisa «Máquina guardada»');
-    await p.click('#tr-' + t1); await espera(p, 200);
-    ok(await p.inputValue(`[data-t="${t1}"][data-f="cantidad"]`) === '8000', 'un clic la despliega con lo capturado');
-    // Otra OP: la anterior se pliega y la nueva queda abierta
-    await p.click('text=+ Agregar otra OP en este turno'); await espera(p, 300);
-    const ts = await p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '') + (e.classList.contains('plegado') ? ':p' : ':a')));
-    ok(ts.length === 2 && ts[0] === t1 + ':p' && /:a$/.test(ts[1]), 'al agregar otra OP, la anterior se pliega: ' + ts);
-    const t2 = ts[1].split(':')[0];
-    await llenarTramo(p, t2, {operadorNomina: 489, inicio: '17:00', fin: '21:30', op: 50211, etiqueta: 30120});
-    await p.click('#b-guardar'); await espera(p, 600);
-    ok((await p.$$eval('.tramo.plegado', x => x.length)) === 2 && /falta 1 dato/.test(await txt(p, '#tr-' + t2)), 'la pestaña avisa si a la OP le falta algo');
-    // Plegar a mano
-    await p.click('#tr-' + t2); await espera(p, 200);
-    await p.click(`#tr-${t2} [data-c="plegar"]`); await espera(p, 200);
-    ok(!!(await p.$('#tr-' + t2 + '.plegado')), 'también se pliega a mano');
-    // Cerrar con datos faltantes despliega la OP con el problema
-    await p.click('#b-cerrar'); await espera(p, 400);
-    ok(!(await p.$('#tr-' + t2 + '.plegado')) && /Falta la cantidad/.test(await txt(p, '#err-' + t2) || '') && !!(await p.$('#tr-' + t1 + '.plegado')), 'al cerrar, se despliega solo la OP con datos faltantes');
-    await p.fill(`[data-t="${t2}"][data-f="cantidad"]`, '9000'); await p.press(`[data-t="${t2}"][data-f="cantidad"]`, 'Tab');
-    await p.click('#b-guardar'); await espera(p, 600);
-    const guardado = await arbol(p);
-    ok(p.errores.length === 0, 'pestañas sin errores ' + p.errores);
+    await abrirReporte(p, 'FLEXO', 'FL3', '2026-12-08', 1);
+    let [t1] = await tramos(p);
+    ok(!(await p.$('.copiar-ant')), 'sin turno anterior capturado no ofrece copiarlo');
+    await llenarTramo(p, t1, {operadorNomina: 489, op: 50210, etiqueta: 30210, cantidad: 8000});
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(await txt(p, '#b-paso') === 'Guardar la OP y pasar al análisis', 'con una sola OP el botón la guarda y pasa al análisis');
+    ok(/Todavía no hay paros\. Si la máquina no paró, guarda la OP/.test(await txt(p, '.p2')), 'sin paros lo dice');
+    await p.click('#b-paso'); await espera(p, 700);
+    ok(await pasoActual(p) === 'analisis' && /OP guardada/.test(await txt(p, '#toast')), 'guardada, pasa al análisis');
+    ok(repDe(await arbol(p), '2026-12-08_FL3_1').tramos[t1].guardada === true, 'la OP guardada se envía en el borrador');
+    // El turno siguiente ofrece seguir con la misma OP
+    await p.click('[data-c="volver"]'); await espera(p, 600);
+    await p.click(`.mt-maq[onclick*="'2026-12-08','FL3',2"]`); await espera(p, 900);
+    const [t2] = await tramos(p);
+    ok(/Sigue la OP del turno anterior/.test(await txt(p, '.copiar-ant') || '') && /OP 50210 · etiqueta 30210 · operador 489/.test(await txt(p, '.copiar-ant')), 'ofrece seguir con la OP del turno anterior');
+    await p.click('.copiar-ant'); await espera(p, 500);
+    ok(await p.inputValue(`[data-t="${t2}"][data-f="op"]`) === '50210' && await p.inputValue(`[data-t="${t2}"][data-f="etiqueta"]`) === '30210' && await p.inputValue(`[data-t="${t2}"][data-f="operadorNomina"]`) === '489'
+      && await p.inputValue(`[data-t="${t2}"][data-f="cantidad"]`) === '' && !(await p.$('.copiar-ant')), 'copia OP, etiqueta y operador; la cantidad se escribe');
+    await p.click('[data-c="volver"]'); await espera(p, 400);
+    // «Este turno no se trabajó» desde un turno en blanco
+    await p.click(`.mt-maq[onclick*="'2026-12-08','FL4',1"]`); await espera(p, 700);
+    await p.click('[data-c="noTrabajado"]'); await espera(p, 200);
+    await p.selectOption('#nt-causa', 'falta_personal'); await espera(p, 100);
+    await p.click('#nt-ok'); await espera(p, 700);
+    const a = await arbol(p);
+    ok(a.prod.noTrabajados['2026-12']['2026-12-08_FL4_1'].causa === 'falta_personal' && !repDe(a, '2026-12-08_FL4_1'), '«Este turno no se trabajó» lo marca sin dejar reporte');
+    ok(!(await p.$eval('#cap-turnos', e => e.classList.contains('hide'))) && /No se trabajó · falta de personal/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL4',1"]`, e => e.textContent)), 'y regresa a Mis turnos con la máquina marcada');
+    ok(p.errores.length === 0, 'turno anterior y no trabajado sin errores ' + p.errores);
     await p.close();
-    // Al volver a abrir, sus OP están plegadas
-    const p2 = await abrir(b, '1237', {fecha: HOY, db: guardado});
-    await abrirReporte(p2, 'FLEXO', 'FL3', '2026-12-08', 2, {plegadas: true});
-    ok((await p2.$$eval('.tramo', x => x.filter(e => e.classList.contains('plegado')).length)) === 2, 'un reporte guardado abre con sus OP plegadas');
-    await p2.close();
   }
 
   // ── 6f. Horario del turno y resultados imposibles (SPEC-006) ──
   {
     const p = await abrir(b, '1237', {fecha: HOY});
-    await abrirReporte(p, 'FLEXO', 'FL4', '2026-12-08', 1);
+    await abrirReporte(p, 'FLEXO', 'FL4', '2026-12-08', 2);
     const [t] = await tramos(p);
-    await llenarTramo(p, t, {operadorNomina: 489, inicio: '06:00', fin: '15:00', op: 54100, etiqueta: 30120, cantidad: 20000});
-    ok(/La hora de fin \(15:00\) está fuera del turno 1, que es de 06:00 a 14:00/.test(await txt(p, '#err-' + t) || '') && await p.$eval(`[data-t="${t}"][data-f="fin"]`, e => e.classList.contains('inp-mal')),
+    await llenarTramo(p, t, {operadorNomina: 489, inicio: '14:00', fin: '22:00', op: 54100, etiqueta: 30120, cantidad: 20000});
+    ok(/La hora de fin \(22:00\) está fuera del turno 2, que es de 14:00 a 21:30/.test(await txt(p, '#err-' + t) || '') && await p.$eval(`[data-t="${t}"][data-f="fin"]`, e => e.classList.contains('inp-mal')),
       'fin después del turno: se avisa en cuanto se captura y la hora se marca');
-    await p.click('#b-cerrar'); await espera(p, 300);
-    ok(!(await p.$('#nc-exp')) && /Falta 1 dato|Faltan/.test(await txt(p, '#toast') || ''), 'fuera de turno no cierra');
-    await p.fill(`[data-t="${t}"][data-f="fin"]`, '14:00'); await p.press(`[data-t="${t}"][data-f="fin"]`, 'Tab'); await espera(p, 200);
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(await pasoActual(p) === 'prod' && /Falta completar la producción/.test(await txt(p, '#toast') || ''), 'fuera de turno no avanza');
+    await p.fill(`[data-t="${t}"][data-f="fin"]`, '21:30'); await p.press(`[data-t="${t}"][data-f="fin"]`, 'Tab'); await espera(p, 200);
     ok(!/fuera del turno/.test(await txt(p, '#err-' + t) || ''), 'dentro del turno, el aviso se quita');
     // Velocidad del doble o más del objetivo (100 m/min): no se captura
     await p.fill(`[data-t="${t}"][data-f="cantidad"]`, '100000'); await p.press(`[data-t="${t}"][data-f="cantidad"]`, 'Tab'); await espera(p, 200);
-    ok(/el doble o más del objetivo \(100\)\. Es imposible/.test(await txt(p, '#err-' + t) || ''), 'velocidad de 208: imposible');
+    ok(/el doble o más del objetivo \(100\)\. Es imposible/.test(await txt(p, '#err-' + t) || ''), 'velocidad de 222: imposible');
     // Productividad de más de 250% (con velocidad creíble): no se captura
-    await p.fill(`[data-t="${t}"][data-f="cantidad"]`, '70000'); await p.press(`[data-t="${t}"][data-f="cantidad"]`, 'Tab'); await espera(p, 200);
-    ok(/Productividad de 280(\.0)?%: más de 250%/.test(await txt(p, '#err-' + t) || '') && !/el doble/.test(await txt(p, '#err-' + t)), 'productividad de 280%: imposible');
-    await p.click('#b-cerrar'); await espera(p, 300);
-    ok(!(await p.$('#nc-exp')) && !(await p.$('#cf-si')), 'y no cierra');
-    // De 150% a 250%: se pregunta
-    await p.fill(`[data-t="${t}"][data-f="cantidad"]`, '45000'); await p.press(`[data-t="${t}"][data-f="cantidad"]`, 'Tab'); await espera(p, 200);
-    ok(/Productividad de 180(\.0)?%: al cerrar el turno se te preguntará/.test(await txt(p, '#err-' + t) || ''), 'productividad de 180%: se avisa que se preguntará');
-    await p.click('#b-cerrar'); await espera(p, 300);
-    ok(/La productividad es real/.test(await txt(p, '#modal-box') || '') && /180(\.0)?%/.test(await txt(p, '#modal-box')), 'al cerrar pregunta si es real');
-    await p.click('#cf-no'); await espera(p, 200);
-    ok((await arbol(p)).prod.reportes?.['2026-12']?.['2026-12-08_FL4_1']?.estado !== 'cerrado', '«Cancelar» regresa a revisar sin cerrar');
-    await p.click('#b-cerrar'); await espera(p, 300);
-    await p.click('#cf-si'); await espera(p, 700);
-    if(await p.$('#nc-exp')){ await p.check('input[name="nc-principal"] >> nth=0'); await p.fill('#nc-exp', 'Turno de prueba con productividad alta confirmada.'); await p.click('#nc-ok'); await espera(p, 700); }
-    const r = repDe(await arbol(p), '2026-12-08_FL4_1'), tr = r && Object.values(r.tramos)[0];
-    ok(r && r.estado === 'cerrado' && tr.prodConfirmada && tr.prodConfirmada.valor === 1.8 && tr.prodConfirmada.porNomina === '1237', 'confirmada, cierra y queda quién la confirmó');
+    await p.fill(`[data-t="${t}"][data-f="cantidad"]`, '65000'); await p.press(`[data-t="${t}"][data-f="cantidad"]`, 'Tab'); await espera(p, 200);
+    ok(/Productividad de 2[5-9]\d(\.\d)?%: más de 250%/.test(await txt(p, '#err-' + t) || '') && !/el doble/.test(await txt(p, '#err-' + t)), 'productividad de más de 250%: imposible: ' + await txt(p, '#err-' + t));
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(await pasoActual(p) === 'prod', 'y no avanza');
+    // De 150% a 250%: se pregunta en el análisis
+    await p.fill(`[data-t="${t}"][data-f="cantidad"]`, '40000'); await p.press(`[data-t="${t}"][data-f="cantidad"]`, 'Tab'); await espera(p, 200);
+    ok(/Productividad de 1[5-9]\d(\.\d)?%: en el análisis se te preguntará/.test(await txt(p, '#err-' + t) || ''), 'productividad de 150% a 250%: se avisa que se preguntará: ' + await txt(p, '#err-' + t));
+    ok(await aAnalisis(p), 'llega al análisis');
+    ok(/¿Es real\?/.test(await txt(p, '#pa-' + t) || '') && /confirmar la productividad/.test(await txt(p, '#barra-falta')), 'en el análisis pregunta si es real y no deja cerrar sin confirmarla');
+    await p.click('#b-paso'); await espera(p, 300);
+    ok(repDe(await arbol(p), '2026-12-08_FL4_2')?.estado !== 'cerrado', 'sin confirmar no cierra');
+    await p.click(`[data-c="prodSi"][data-t="${t}"]`); await espera(p, 300);
+    await cerrarTurnoCon(p);
+    const r = repDe(await arbol(p), '2026-12-08_FL4_2'), tr = r && Object.values(r.tramos)[0];
+    ok(r && r.estado === 'cerrado' && tr.prodConfirmada && tr.prodConfirmada.valor > 1.5 && tr.prodConfirmada.porNomina === '1237', 'confirmada, cierra y queda quién la confirmó');
     ok(p.errores.length === 0, 'límites sin errores ' + p.errores);
     await p.close();
   }
@@ -504,11 +550,13 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const [t] = await tramos(p);
     await llenarTramo(p, t, {operadorNomina: 489, inicio: '15:24', fin: '20:25', op: 52620, etiqueta: 30120, cantidad: 12000,
       conceptos: [['paros', 'p_comedor', 30]]});
-    await p.check(`[data-t="${t}"][data-f="prueba"]`); await espera(p, 200);
-    const barra = await txt(p, '#barra-ind');
-    ok(/Producido 12,000/.test(barra) && /Paros 30/.test(barra) && /solo hubo corrida de prueba/.test(barra), 'turno solo de prueba: muestra metros y paros: ' + barra);
-    ok(!(await p.$('#tr-' + t + ' .ind-tramo')), 'la tarjeta de la OP ya no repite los indicadores; quedan solo en la barra');
+    await irAPaso(p, 'prod');
+    await p.click(`#tr-${t} details.extra summary`); await espera(p, 100);
     ok(/Corrida de prueba/.test(await p.$eval(`[data-t="${t}"][data-f="prueba"]`, e => e.closest('label').textContent)), 'la casilla dice «Corrida de prueba»');
+    await p.check(`[data-t="${t}"][data-f="prueba"]`); await espera(p, 200);
+    ok(await aAnalisis(p), 'llega al análisis');
+    const res = await txt(p, '.an-res');
+    ok(/Solo hubo corrida de prueba: no se evalúa/.test(res) && /Producido 12,000 m · paros 30 min/.test(res) && !(await p.$('.an-why')), 'turno solo de prueba: muestra metros y paros, sin pedir explicación: ' + res);
     await espera(p, 4600);
     const r = (await arbol(p)).prod.resumen['2026-12']['2026-12-08_RT6_2'];
     ok(r && r.L === 0 && r.prueba && r.prueba.L === 12000 && r.prueba.P === 30, 'el resumen guarda la prueba aparte');
@@ -522,6 +570,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
   {
     const p = await abrir(b, '2058', {fecha: HOY});
     await p.click('#nav button:has-text("Captura")'); await espera(p, 300);
+    await p.click('#cap-elegir summary'); await espera(p, 100);
     const areas = await p.$$eval('#cap-area option', x => x.map(e => e.value).filter(Boolean));
     ok(areas.join() === 'FLEXO,ROTO,LAMINADO,DEPURADO', 'solo áreas activas: ' + areas);
     await p.selectOption('#cap-area', 'LAMINADO'); await espera(p, 100);
@@ -554,6 +603,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(a.prod.catalogos.maquinas.DEP1.captura === false && !a.prod.catalogos.maquinas.DEP1.objetivos, 'apagar la captura guarda solo eso');
     ok(/no se captura/.test(await p.$eval('#cat-cuerpo tr.clic:has-text("DEP1")', e => e.textContent)), 'la DEP1 queda como «no se captura»');
     await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
+    await p.evaluate(() => { $('cap-elegir').open = true; });
     await p.selectOption('#cap-area', 'DEPURADO'); await espera(p, 100);
     ok(!(await p.$$eval('#cap-maq option', x => x.map(e => e.value))).includes('DEP1'), 'y ya no aparece para capturar');
     // Claves del Excel
@@ -601,10 +651,22 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
   {
     const a = await arbol(sup);
     const p = await abrir(b, '1237', {fecha: HOY, db: a, viewport: {width: 390, height: 844}});
+    const anchoMT = await p.evaluate(() => document.documentElement.scrollWidth);
+    ok(anchoMT <= 392, 'Mis turnos en el teléfono, sin desplazamiento lateral: ' + anchoMT);
     await abrirReporte(p, 'ROTO', 'RT7', '2026-12-08', 2);
-    const ancho = await p.evaluate(() => document.documentElement.scrollWidth);
-    ok(ancho <= 392, 'en el teléfono no hay desplazamiento lateral: ' + ancho);
-    await p.screenshot({path: '/tmp/p-telefono-nuevo.png'});
+    const anchos = [];
+    const [t] = await tramos(p);
+    anchos.push(await p.evaluate(() => document.documentElement.scrollWidth));
+    await llenarTramo(p, t, {operadorNomina: 489, op: 50999, etiqueta: 30120, cantidad: 9000, conceptos: [['paros', 'p_comedor', 30]]});
+    anchos.push(await p.evaluate(() => document.documentElement.scrollWidth));
+    await p.click(`.tile[data-c="add"][data-tipo="paros"] >> nth=0`); await espera(p, 200);
+    ok(await p.$eval('#modal', e => e.classList.contains('hoja')), 'la ventana del concepto sale como hoja desde abajo');
+    await p.screenshot({path: '/tmp/p-telefono-hoja.png'});
+    await p.click('#mc-no'); await espera(p, 100);
+    ok(await aAnalisis(p), 'llega al análisis en el teléfono');
+    anchos.push(await p.evaluate(() => document.documentElement.scrollWidth));
+    ok(anchos.every(x => x <= 392), 'en el teléfono no hay desplazamiento lateral en ningún paso: ' + anchos);
+    await p.screenshot({path: '/tmp/p-telefono-nuevo.png', fullPage: true});
     await p.click('#nav button:has-text("Pendientes")'); await espera(p, 500);
     await p.screenshot({path: '/tmp/p-pendientes-tel.png', fullPage: true});
     ok(p.errores.length === 0, 'teléfono sin errores ' + p.errores);

@@ -119,7 +119,77 @@ async function abrir(navegador, nomina, opciones){
   if(!opciones.sinSesion && !opciones.noEsperar) await p.waitForSelector('#nav button', {timeout: 10000});
   return p;
 }
-const espera = (p, ms) => p.waitForTimeout(ms);
 const txt = (p, sel) => p.$eval(sel, e => e.textContent.trim()).catch(() => null);
 const arbol = p => p.evaluate(() => window.__arbol());
-module.exports = { abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, SEMILLA, ORIGEN, MANTO, CALIDAD };
+
+/* ── Captura en tres pasos (SPEC-021) ── */
+// «¿Otro día o turno?»: el selector de siempre, dentro de un desplegable
+async function abrirSelector(p, area, maq, fecha, turno){
+  // Con un reporte abierto, el selector se ve al volver a Mis turnos
+  if(await p.$eval('#cap-elegir', e => e.classList.contains('hide')).catch(() => false)){ await p.evaluate(() => volverATurnos()); await espera(p, 300); }
+  await p.evaluate(() => { const d = document.getElementById('cap-elegir'); if(d) d.open = true; });
+  if(area){ await p.selectOption('#cap-area', area); await espera(p, 80); }
+  if(maq) await p.selectOption('#cap-maq', maq);
+  if(fecha) await p.fill('#cap-fecha', fecha);
+  if(turno != null) await p.selectOption('#cap-turno', String(turno));
+  await p.click('#cap-abrir'); await espera(p, 500);
+}
+const pasoActual = p => p.evaluate(() => REP && REP.paso);
+async function irAPaso(p, paso){ await p.click(`#cap-pasos [data-p="${paso}"]`); await espera(p, 200); }
+// Paso 1: los datos de la OP
+async function llenarOP(p, tid, d){
+  if(await pasoActual(p) !== 'prod') await irAPaso(p, 'prod');
+  const f = async (campo, v) => { const s = `[data-t="${tid}"][data-f="${campo}"]`; await p.fill(s, v); await p.press(s, 'Tab'); };
+  for(const k of ['operadorNomina','inicio','fin','op','etiqueta','cantidad']) if(d[k] != null) await f(k, String(d[k]));
+  await espera(p, 150);
+}
+// Paso 2 en una OP y pestaña, sin esperar a que el paso 1 esté completo
+async function verOP(p, tid, tipo){
+  await p.evaluate(([t, tipo]) => { REP.paso = 'paros'; REP.opSel = t; REP.tab = tipo || 'paros'; pintarPaso(); }, [tid, tipo || 'paros']);
+  await espera(p, 80);
+}
+// Un concepto de paro o merma por su ventana: cantidad y detalle
+async function concepto(p, tid, tipo, id, v, det){
+  await verOP(p, tid, tipo);
+  const reg = await p.$(`.reg[data-t="${tid}"][data-tipo="${tipo}"][data-id="${id}"]`);
+  const tile = reg ? null : await p.$(`.tile[data-c="add"][data-t="${tid}"][data-tipo="${tipo}"][data-id="${id}"]`);
+  if(reg) await reg.click(); else if(tile) await tile.click();
+  else await p.evaluate(([t, tipo, id]) => modalConcepto(t, tipo, id), [tid, tipo, id]);
+  await espera(p, 80);
+  await p.fill('#mc-val', String(v));
+  for(const [campo, x] of Object.entries(det || {})){
+    if(await p.$(`[data-mcd="${campo}"]`)) await p.fill(`[data-mcd="${campo}"]`, x);
+    else await p.click(`[data-mcf="${campo}"][data-mco="${x}"]`);
+  }
+  await espera(p, 50);
+  await p.click('#mc-ok'); await espera(p, 120);
+}
+// Guarda las OP que falten hasta llegar al análisis
+async function aAnalisis(p){
+  for(let i = 0; i < 12 && await pasoActual(p) !== 'analisis'; i++){ await p.click('#b-paso'); await espera(p, 350); }
+  return await pasoActual(p) === 'analisis';
+}
+// Un suceso del análisis: tipo, comentario e indicadores
+async function suceso(p, i, tipo, comentario, indicadores){
+  while(!(await p.$('#suc-tipo-' + i))){ await p.click('[data-c="sucAdd"]'); await espera(p, 100); }
+  if(tipo) await p.selectOption('#suc-tipo-' + i, tipo);
+  if(comentario != null) await p.fill('#suc-com-' + i, comentario);
+  for(const id of indicadores || []) await p.check(`[data-a="ind"][data-i="${i}"][data-ind="${id}"]`);
+  await espera(p, 80);
+}
+// Llega al análisis y explica con un suceso que cubre todos los indicadores; luego cierra
+async function cerrarTurnoCon(p, op){
+  op = op || {};
+  if(!(await aAnalisis(p))) return false;
+  for(const id of await p.$$eval('[data-c="prodSi"]', x => x.map(e => e.dataset.t))){ await p.click(`[data-c="prodSi"][data-t="${id}"]`); await espera(p, 150); }
+  const fuera = await p.evaluate(() => REP.calc.fuera.map(f => f.id));
+  if(fuera.length){
+    if(op.causa) await p.click(`[data-c="causa"][data-causa="${op.causa}"]`);
+    await suceso(p, 0, op.tipo || 'falla_mp', op.comentario || 'Se registró lo que pasó en el turno con detalle suficiente', fuera);
+  }
+  await p.click('#b-paso'); await espera(p, 700);
+  return true;
+}
+const espera = (p, ms) => p.waitForTimeout(ms);
+module.exports = { abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, SEMILLA, ORIGEN, MANTO, CALIDAD,
+  abrirSelector, irAPaso, llenarOP, verOP, concepto, aAnalisis, suceso, cerrarTurnoCon, pasoActual };

@@ -2,44 +2,32 @@
 // fuera de su horario abre el turno que la app propone por la hora; el reporte
 // avisa de qué turno son las horas y lo pasa con todo, con las reglas reales.
 //   NODE_PATH=$(npm root -g) node pruebas/cambiar-turno.test.js
-const {abrir, espera, txt, arbol, chromium, baseConCatalogos} = require('./arnes.js');
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos, abrirSelector, llenarOP, concepto} = require('./arnes.js');
 let fallas = 0, total = 0;
 const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
 const HOY = new Date(2026, 11, 14, 14, 58).getTime();       // lunes 14 dic 2026, 14:58: la app propone el turno 2
 const LIM14 = new Date(2026, 11, 16).getTime(), LIM13 = new Date(2026, 11, 15).getTime();
 
 async function llenarTramo(p, tid, d){
-  const f = async (campo, v) => { const s = `[data-t="${tid}"][data-f="${campo}"]`; await p.fill(s, v); await p.press(s, 'Tab'); };
-  for(const k of ['operadorNomina', 'inicio', 'fin', 'op', 'etiqueta', 'cantidad']) if(d[k] != null) await f(k, String(d[k]));
-  for(const [tipo, id, v] of (d.conceptos || [])){
-    if(!(await p.$(`#cc-${tid}-${tipo}-${id}`))){
-      const boton = await p.$(`[data-c="add"][data-t="${tid}"][data-tipo="${tipo}"][data-id="${id}"]`);
-      if(boton) await boton.click(); else await p.selectOption(`[data-c="addsel"][data-t="${tid}"][data-tipo="${tipo}"]`, id);
-    }
-    await p.fill(`#cc-${tid}-${tipo}-${id} [data-c="val"]`, String(v));
-  }
+  await llenarOP(p, tid, d);
+  for(const [tipo, id, v] of (d.conceptos || [])) await concepto(p, tid, tipo, id, v);
   await espera(p, 150);
 }
 const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
 const repDe = (a, id) => ((a.prod.reportes || {})[id.slice(0, 7)] || {})[id];
 const resDe = (a, id) => ((a.prod.resumen || {})[id.slice(0, 7)] || {})[id];
-async function abrirTurno(p, maq, turno, fecha){
-  await p.selectOption('#cap-area', 'FLEXO'); await p.selectOption('#cap-maq', maq);
-  if(fecha) await p.fill('#cap-fecha', fecha);
-  if(turno) await p.selectOption('#cap-turno', String(turno));
-  await p.click('#cap-abrir'); await espera(p, 500);
-}
+const abrirTurno = (p, maq, turno, fecha) => abrirSelector(p, 'FLEXO', maq, fecha, turno || null);
 const DEL_1 = {operadorNomina: '489', inicio: '06:00', fin: '14:00', op: '50000', etiqueta: '29745', cantidad: 12000, conceptos: [['paros', 'p_comedor', 30]]};
 async function capturarYGuardar(p, maq, datos){
   await abrirTurno(p, maq, 2, '2026-12-14');
   const [t] = await tramos(p);
   await llenarTramo(p, t, datos || DEL_1);
-  await p.click('#b-guardar'); await espera(p, 700);
+  await p.evaluate(() => guardar('borrador', {silencioso: true})); await espera(p, 500);    // lo que hace el guardado automático
 }
 const pasar = async p => { await p.click('#cap-otro-turno [data-c="pasarTurno"]'); await espera(p, 400); };
 const toastTxt = p => p.$eval('#toast', e => e.textContent).catch(() => '');
 async function cambiarTurno(p, fecha, turno){
-  await p.click('.rep-cab [data-c="cambiarTurno"]'); await espera(p, 200);
+  await p.click('.rp-cab [data-c="cambiarTurno"]'); await espera(p, 200);
   await p.fill('#ct-fecha', fecha); await p.selectOption('#ct-turno', turno + '/8');
   await p.click('#ct-ok'); await espera(p, 700);
 }
@@ -80,16 +68,16 @@ function base(extra){
     ok(!repDe(a, '2026-12-14_FL1_2') && !resDe(a, '2026-12-14_FL1_2') && resDe(a, '2026-12-14_FL1_1').turno === 1, 'el turno 2 quedó libre, también su resumen');
     const ops = Object.keys(((a.prod.ops || {})['50000_FL1'] || {}).t || {});
     ok(ops.length === 1 && ops[0].startsWith('2026-12-14_FL1_1_'), 'el acumulado de la OP también se movió: ' + ops);
-    ok(/turno 1/.test(await txt(p, '.rep-cab')) && !(await txt(p, '#cap-otro-turno')) && !/fuera del turno/.test(await txt(p, '#cap-reporte'))
+    ok(/Turno 1/.test(await txt(p, '#cap-turno-txt')) && !(await txt(p, '#cap-otro-turno')) && !/fuera del turno/.test(await txt(p, '#cap-reporte'))
       && await p.inputValue('#cap-turno') === '1', 'el reporte abierto ya es del turno 1, sin aviso ni error');
     ok(/Pasado al turno 1/.test(await toastTxt(p)), 'lo confirma');
     ok(JSON.stringify(await p.evaluate(() => window.__rechazos)) === '[]', 'las reglas dejan al supervisor moverlo');
 
     // ── «Cambiar turno» a mano ──
     await cambiarTurno(p, '2026-12-14', '3');
-    ok(/todavía no empieza/.test(await toastTxt(p)) && /turno 1/.test(await txt(p, '.rep-cab')), 'a un turno que todavía no empieza no se mueve');
+    ok(/todavía no empieza/.test(await toastTxt(p)) && /Turno 1/.test(await txt(p, '#cap-turno-txt')), 'a un turno que todavía no empieza no se mueve');
     await cambiarTurno(p, '2026-12-11', '1');
-    ok(/Ya pasó el plazo/.test(await toastTxt(p)) && /turno 1/.test(await txt(p, '.rep-cab')), 'fuera de plazo no se mueve');
+    ok(/Ya pasó el plazo/.test(await toastTxt(p)) && /Turno 1/.test(await txt(p, '#cap-turno-txt')), 'fuera de plazo no se mueve');
     await cambiarTurno(p, '2026-12-13', '3');
     a = await arbol(p);
     ok(!!repDe(a, '2026-12-13_FL1_3') && !repDe(a, '2026-12-14_FL1_1') && repDe(a, '2026-12-13_FL1_3').limite === LIM13,
@@ -124,7 +112,7 @@ function base(extra){
       db.ref = x => { const r = o(x); if(x === 'prod/' && window.__falla){ window.__falla = false; r.update = () => Promise.reject(Object.assign(new Error('Permission denied'), {code: 'PERMISSION_DENIED'})); } return r; }; });
     await pasar(p); await p.click('#cf-si'); await espera(p, 900);
     a = await arbol(p);
-    ok(/se quedó como estaba/.test(await toastTxt(p)) && /turno 2/.test(await txt(p, '.rep-cab')) && await p.inputValue('#cap-turno') === '2'
+    ok(/se quedó como estaba/.test(await toastTxt(p)) && /Turno 2/.test(await txt(p, '#cap-turno-txt')) && await p.inputValue('#cap-turno') === '2'
       && !!repDe(a, '2026-12-14_FL4_2') && !repDe(a, '2026-12-14_FL4_1'), 'si falla el envío, el reporte se queda en el turno 2: ' + await toastTxt(p));
     await pasar(p); await p.click('#cf-si'); await espera(p, 900);
     a = await arbol(p);
@@ -140,7 +128,7 @@ function base(extra){
     await abrirTurno(p, 'FL1');
     await cambiarTurno(p, '2026-12-14', '1');
     let a = await arbol(p);
-    ok(/turno 1/.test(await txt(p, '.rep-cab')) && !repDe(a, '2026-12-14_FL1_2'), 'sin enviar: cambia en el equipo');
+    ok(/Turno 1/.test(await txt(p, '#cap-turno-txt')) && !repDe(a, '2026-12-14_FL1_2'), 'sin enviar: cambia en el equipo');
     await espera(p, 4600);
     a = await arbol(p);
     ok(!!repDe(a, '2026-12-14_FL1_1') && !repDe(a, '2026-12-14_FL1_2'), 'y se guarda solo en el turno 1');

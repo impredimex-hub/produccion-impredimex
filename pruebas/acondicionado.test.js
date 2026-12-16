@@ -1,6 +1,6 @@
 // Acondicionado (SPEC-020): refilado, pegado, revisado y corte en la captura.
 //   NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js
-const {abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, MANTO, CALIDAD, SEMILLA} = require('./arnes.js');
+const {abrir, espera, txt, arbol, chromium, baseConCatalogos, PADRON, MANTO, CALIDAD, SEMILLA, llenarOP, concepto, verOP, irAPaso, aAnalisis, pasoActual} = require('./arnes.js');
 let fallas = 0, total = 0;
 const ok = (c, m) => { total++; if(!c) fallas++; console.log((c ? 'OK    ' : 'FALLA ') + m); };
 const HOY = new Date(2026, 11, 9, 10, 0).getTime();            // miércoles 9 dic 2026
@@ -27,32 +27,25 @@ function base(extra){
 }
 const opciones = (db, fecha) => ({fecha: fecha || HOY, db, manto, calidad});
 
+// SPEC-021: paso 1 los datos de la OP; paso 2 sus paros y merma, uno por ventana
 async function llenar(p, tid, d){
-  const f = async (campo, v) => { const s = `[data-t="${tid}"][data-f="${campo}"]`; await p.fill(s, String(v)); await p.press(s, 'Tab'); };
-  for(const k of ['operadorNomina', 'inicio', 'fin', 'op', 'etiqueta', 'cantidad']) if(d[k] != null){ await f(k, d[k]); if(k === 'etiqueta') await espera(p, 300); }
-  for(const [tipo, id, v, det] of (d.conceptos || [])){
-    if(!(await p.$(`#cc-${tid}-${tipo}-${id}`))){
-      const b = await p.$(`[data-c="add"][data-t="${tid}"][data-tipo="${tipo}"][data-id="${id}"]`);
-      if(b) await b.click(); else await p.selectOption(`[data-c="addsel"][data-t="${tid}"][data-tipo="${tipo}"]`, id);
-    }
-    await p.fill(`#cc-${tid}-${tipo}-${id} [data-c="val"]`, String(v));
-    for(const [campo, x] of Object.entries(det || {})){
-      const sel = `#cc-${tid}-${tipo}-${id} [data-d="${campo}"]`;
-      const tag = await p.$eval(sel, e => e.tagName).catch(() => null);
-      if(tag === 'SELECT') await p.selectOption(sel, x); else if(tag === 'BUTTON') await p.click(`${sel}[data-v="${x}"]`); else await p.fill(sel, x);
-    }
-  }
+  await llenarOP(p, tid, d); await espera(p, 300);
+  for(const [tipo, id, v, det] of (d.conceptos || [])) await concepto(p, tid, tipo, id, v, det);
   await espera(p, 200);
 }
 const tramos = p => p.$$eval('.tramo', x => x.map(e => e.id.replace('tr-', '')));
 async function abrirRep(p, area, maq, fecha, turno){
+  if(await p.$eval('#cap-elegir', e => e.classList.contains('hide'))){ await p.evaluate(() => volverATurnos()); await espera(p, 300); }
+  await p.evaluate(() => { $('cap-elegir').open = true; });
   await p.selectOption('#cap-area', area); await espera(p, 100);
   await p.selectOption('#cap-maq', maq); await p.fill('#cap-fecha', fecha); await espera(p, 250);
   await p.selectOption('#cap-turno', String(turno)); await espera(p, 50);
   await p.click('#cap-abrir'); await espera(p, 600);
 }
-const barra = p => p.$eval('#barra-ind', e => e.textContent.replace(/\s+/g, ' ').trim());
-const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errores')].map(x => x.textContent).join(' ').replace(/\s+/g, ' ').trim());
+const enProd = async p => { if(await pasoActual(p) !== 'prod') await irAPaso(p, 'prod'); };
+const errores = async p => { await enProd(p); return p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errores')].map(x => x.textContent).join(' ').replace(/\s+/g, ' ').trim()); };
+const resumenAcond = async (p, tid) => { await verOP(p, tid, 'merma'); return solo(await txt(p, '#ar-' + tid)); };
+const analisis = async p => { await aAnalisis(p); return solo(await txt(p, '.an-res')); };
 
 (async () => {
   const b = await chromium.launch();
@@ -86,6 +79,7 @@ const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errore
   {
     const p = await abrir(b, '1237', opciones(base()));
     await p.click('#nav button:has-text("Captura")').catch(() => {}); await espera(p, 300);
+    await p.evaluate(() => { $('cap-elegir').open = true; });
     await p.selectOption('#cap-area', 'PEGADO'); await espera(p, 150);
     const turnos = await p.$$eval('#cap-turno option', o => o.map(x => x.value));
     ok(JSON.stringify(turnos) === '["1","1/12","2","2/12"]', 'acondicionado: cuatro turnos, de 8 y de 12 horas: ' + turnos);
@@ -94,19 +88,22 @@ const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errore
     await llenar(p, tid, {operadorNomina: '3101', inicio: '06:00', fin: '14:00', op: '53107', etiqueta: '30110', cantidad: 52042,
       conceptos: [['paros', 'p_autorizacion_calidad', 70, {motivo_calidad: 'Espera de auditor'}], ['paros', 'p_cambio_trabajo', 10], ['paros', 'p_comedor', 30],
                   ['merma', 'm_cambio_cinta', 8], ['merma', 'm_arranque', 0.7], ['merma', 'm_mal_refilado', 1.6]]});
+    await enProd(p);
     ok(/Metros pegados/.test(await txt(p, '#cap-tramos')), 'pegado captura «Metros pegados»');
-    ok(/kg pesados/.test(await txt(p, `#tr-${tid} .bloque:last-of-type`) || await txt(p, '#cap-tramos')), 'la merma se pide en kilos');
-    const res = solo(await txt(p, '#ar-' + tid));
+    await verOP(p, tid, 'merma');
+    ok(/Merma · 10\.3 kg/.test(await txt(p, '.tabs2')) && /Se pesa en kilos/.test(await txt(p, '.p2')), 'la merma se pide en kilos: ' + solo(await txt(p, '.tabs2')));
+    const res = await resumenAcond(p, tid);
     const est = 8.7 * 1000 / (52 * .12);
     ok(new RegExp(`De pegado: 8\\.7 kg ≈ ${Math.round(est).toLocaleString('en-US')} m estimados \\(2\\.68% de lo producido\\), sin evaluar`).test(res), 'estimada en metros con el sustrato y el eje: ' + res);
     ok(/de otro proceso \(no cuenta aquí\): refilado 1\.6 kg/.test(res), 'el mal refilado se le carga a refilado');
-    const bar = await barra(p);
-    ok(!/Merma \d/.test(bar) && /merma estimada ≈ 2\.68% · sin evaluar/.test(bar), 'barra: sin merma evaluada, con la estimada: ' + bar);
+    const bar = await analisis(p);
+    ok(!/Merma\s*Objetivo/.test(bar) && /merma estimada ≈ 2\.68% · sin evaluar/.test(bar), 'análisis: sin merma evaluada, con la estimada: ' + bar);
     // velocidad 52042/370, disponibilidad 370/450 (comedor no cuenta) contra 74.4%, productividad 52042/(350×450×0.744)
     const vel = 52042 / 370, objProd = 350 * 450 * (125000 / (350 * 480)), cumpl = (1 + Math.min(1, (52042 / objProd) / .95) + vel / 350) / 3;
-    ok(bar.includes('Cumplimiento ' + (Math.round(cumpl * 1000) / 10).toLocaleString('es-MX') + '%'), `cumplimiento de tres indicadores (${(cumpl * 100).toFixed(1)}%): ` + bar);
-    ok(!/debajo:[^·]*merma/.test(bar), 'la merma en kg no cuenta como incumplida');
-    await p.click('#b-guardar'); await espera(p, 700);
+    const cTurno = await p.evaluate(() => REP.calc.turno.cumplimiento);
+    ok(Math.abs(cTurno - cumpl) < 1e-9, `cumplimiento de tres indicadores (${(cumpl * 100).toFixed(1)}%): ` + cTurno);
+    ok(!(await p.evaluate(() => REP.calc.fuera.some(f => f.id === 'merma'))), 'la merma en kg no cuenta como incumplida');
+    await espera(p, 400);
     const a = await arbol(p), id = '2026-12-08_PEG2_1';
     const rep = a.prod.reportes['2026-12'][id], rs = a.prod.resumen['2026-12'][id];
     const t = Object.values(rep.tramos)[0];
@@ -126,17 +123,23 @@ const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errore
     const p = await abrir(b, '1237', opciones(base()));
     await p.click('#nav button:has-text("Captura")').catch(() => {}); await espera(p, 300);
     await abrirRep(p, 'PEGADO', 'PEG1', '2026-12-08', '1/12');
-    ok(/jornada de 12 h · 06:00 a 18:00/.test(solo(await txt(p, '.rep-cab'))), 'el reporte dice su jornada');
+    ok(/jornada de 12 h · 06:00 a 18:00/.test(solo(await txt(p, '.rp-cab'))), 'el reporte dice su jornada');
     const [tid] = await tramos(p);
+    ok(await p.inputValue(`[data-t="${tid}"][data-f="fin"]`) === '18:00', 'la OP en blanco trae el horario de 12 horas');
+    await p.click('[data-c="jornada"]'); await espera(p, 300);
+    ok(await p.inputValue(`[data-t="${tid}"][data-f="fin"]`) === '14:00', 'en blanco, al cambiar a 8 horas el horario propuesto cambia con el turno');
+    await p.click('[data-c="jornada"]'); await espera(p, 300);
     await llenar(p, tid, {operadorNomina: '3101', inicio: '06:00', fin: '18:00', op: '53300', etiqueta: '30110', cantidad: 70000, conceptos: [['paros', 'p_comedor', 30]]});
     ok(!/fuera del turno/.test(await errores(p)), 'de 06:00 a 18:00 cabe en el turno 1 de 12 horas');
     await p.click('[data-c="jornada"]'); await espera(p, 300);
-    ok(/fuera del turno 1, que es de 06:00 a 14:00/.test(await errores(p)) && /jornada de 8 h/.test(await txt(p, '.rep-cab')), 'cambiado a 8 horas, avisa que 18:00 queda fuera');
+    ok(/fuera del turno 1, que es de 06:00 a 14:00/.test(await errores(p)) && /jornada de 8 h/.test(await txt(p, '.rp-cab')), 'cambiado a 8 horas, lo capturado no se mueve y avisa que 18:00 queda fuera');
     await p.click('[data-c="jornada"]'); await espera(p, 300);
-    await p.click('#b-guardar'); await espera(p, 600);
+    await p.evaluate(() => guardar('borrador', {silencioso: true})); await espera(p, 600);
     let a = await arbol(p);
     ok(a.prod.reportes['2026-12']['2026-12-08_PEG1_1'].jornada === 12 && a.prod.resumen['2026-12']['2026-12-08_PEG1_1'].jornada === 12, 'se guarda la jornada de 12 horas');
     // Al día siguiente la app propone 12 horas para esa máquina
+    await p.evaluate(() => volverATurnos()); await espera(p, 300);
+    await p.evaluate(() => { $('cap-elegir').open = true; });
     await p.selectOption('#cap-area', 'PEGADO'); await espera(p, 100);
     await p.selectOption('#cap-turno', '2'); await p.selectOption('#cap-maq', 'PEG1');
     await p.fill('#cap-fecha', '2026-12-09'); await p.dispatchEvent('#cap-fecha', 'change'); await espera(p, 500);
@@ -148,7 +151,7 @@ const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errore
     await abrirRep(p, 'PEGADO', 'PEG1', '2026-12-09', '2/12');
     const [t2] = await tramos(p);
     await llenar(p, t2, {operadorNomina: '3101', inicio: '18:00', fin: '05:50', op: '53301', etiqueta: '30110', cantidad: 60000});
-    ok(!/fuera del turno/.test(await errores(p)) && (await p.inputValue('#min-' + t2)) === '710', 'turno 2 de 12 horas: 18:00 a 05:50 son 710 minutos');
+    ok(!/fuera del turno/.test(await errores(p)) && (await txt(p, '#min-' + t2)) === '710 min', 'turno 2 de 12 horas: 18:00 a 05:50 son 710 minutos');
     await p.close();
   }
 
@@ -160,17 +163,20 @@ const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errore
     const [tid] = await tramos(p);
     await llenar(p, tid, {operadorNomina: '3103', inicio: '06:00', fin: '13:50', op: '53197', etiqueta: '29678', cantidad: 36800,
       conceptos: [['paros', 'p_reajustes', 120], ['paros', 'p_comedor', 30], ['merma', 'm_cambio_cinta', 0.91], ['merma', 'm_falla_adhesivo', 5]]});
+    await enProd(p);
     ok(/Piezas cortadas/.test(await txt(p, '#cap-tramos')) && /= 1,752 m \(desarrollo 4\.76 cm\)/.test(await txt(p, '#am-' + tid)), 'corte: 36,800 piezas = 1,752 m con el desarrollo de la galería');
-    ok(/Producido 1,752 m/.test(await barra(p)), 'los indicadores van en metros');
-    ok(/de otro proceso \(no cuenta aquí\): pegado 5 kg/.test(solo(await txt(p, '#ar-' + tid))), 'la falla de adhesivo se le carga a pegado');
-    await p.click('text=+ Agregar otra OP en este turno'); await espera(p, 300);
+    ok(/de otro proceso \(no cuenta aquí\): pegado 5 kg/.test(await resumenAcond(p, tid)), 'la falla de adhesivo se le carga a pegado');
+    ok(/sobre 1,752 m producidos/.test(solo(await txt(p, '.p2'))), 'la merma se compara contra los metros');
+    await enProd(p);
+    await p.click('text=+ Corrió otra OP en este turno'); await espera(p, 300);
     const t2 = (await tramos(p))[1];
     await llenar(p, t2, {operadorNomina: '3103', inicio: '13:50', fin: '14:00', op: '53198', etiqueta: '30999', cantidad: 1000});
     ok(!!(await p.$(`#des-${t2} [data-f="desarrolloManual"]`)), 'la etiqueta sin desarrollo en la galería lo pide');
     await p.fill(`#des-${t2} [data-f="desarrolloManual"]`, '5'); await p.press(`#des-${t2} [data-f="desarrolloManual"]`, 'Tab'); await espera(p, 200);
     ok(/= 50 m \(desarrollo 5 cm, escrito a mano\)/.test(await txt(p, '#am-' + t2)), 'con el desarrollo escrito: 1,000 piezas = 50 m');
     await llenar(p, t2, {conceptos: [['merma', 'm_reajuste', 0.3]]});
-    ok(/no se puede estimar en metros: la galería no trae el eje/.test(solo(await txt(p, '#ar-' + t2))), 'sin eje en la galería dice por qué no se estima');
+    ok(/no se puede estimar en metros: la galería no trae el eje/.test(await resumenAcond(p, t2)), 'sin eje en la galería dice por qué no se estima');
+    ok(/Producido 1,802 m/.test(await analisis(p)), 'los indicadores van en metros');
     await p.close();
   }
 
@@ -183,9 +189,9 @@ const errores = p => p.$eval('#cap-tramos', e => [...e.querySelectorAll('.errore
     await llenar(p, tid, {operadorNomina: '3104', inicio: '06:00', fin: '11:20', op: '53101', etiqueta: '30110', cantidad: 44255,
       conceptos: [['paros', 'p_cambio_bobina', 40], ['paros', 'p_comedor', 30], ['merma', 'm_arranque', 9], ['merma', 'm_mal_refilado', 150],
                   ['merma', 'm_reajuste', 15], ['merma', 'm_registro', 40]]});
-    const bar = await barra(p);
-    ok(/Merma 0\.39% \/ 0\.8%/.test(bar), 'merma = conceptos ÷ metros refilados, sin lo de impresión (174 de 44,255): ' + bar);
-    ok(/de otro proceso \(no cuenta aquí\): impresión 40 m/.test(solo(await txt(p, '#ar-' + tid))), 'el registro movido se le carga a impresión');
+    ok(/de otro proceso \(no cuenta aquí\): impresión 40 m/.test(await resumenAcond(p, tid)), 'el registro movido se le carga a impresión');
+    const bar = await analisis(p);
+    ok(/Merma\s*Objetivo 0\.8% o menos\s*0\.39%/.test(bar), 'merma = conceptos ÷ metros refilados, sin lo de impresión (174 de 44,255): ' + bar);
     ok(!/estimada/.test(bar), 'en metros no hay estimación');
     await p.close();
   }

@@ -568,7 +568,9 @@ objetivos usados. Resumen del día actualizado (SPEC-018).
 
 # SPEC-007 — Captura rápida en teléfono
 
-**Estado:** implementado (v1.3.0)
+**Estado:** implementado (v1.3.0). Desde la v1.16.0 la pantalla es la de SPEC-021;
+siguen vigentes el orden por uso de los conceptos, «Otro» solo en «Más
+conceptos» y el teclado numérico. Ya no hay «Guardar máquina» ni OP plegadas.
 
 ### Por qué
 La captura es de 20 a 25 reportes al día. Si toma más que el Excel, se deja de
@@ -689,7 +691,9 @@ a la máquina**, y:
 
 # SPEC-009 — Por qué no se cumplió
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.0.0). Desde la v1.16.0 se captura en el paso
+Análisis y cierre de SPEC-021: la explicación es por sucesos y ya no hay causas
+secundarias.
 
 ### Por qué
 Es la razón de ser de la app: que cada turno debajo del objetivo diga por qué,
@@ -1454,6 +1458,120 @@ minutos. La merma de refilado de 2026 da 0.25%, contra 0.8% de objetivo.
 
 ---
 
+# SPEC-021 — Captura en tres pasos
+
+**Estado:** implementado (v1.16.0). Sustituye la pantalla de captura de
+SPEC-006 y SPEC-007, y la ventana de SPEC-009. Lo que se guarda, las fórmulas,
+las reglas de la empresa, el tablero y los reportes no cambian.
+
+### Por qué
+Decisión del 16 de diciembre de 2026, sobre un prototipo probado por el
+gerente de operaciones: la captura tenía muchos pasos y particularidades donde
+el supervisor se confundía u omitía algo. La captura de datos debe ser muy
+sencilla para que el supervisor se enfoque en las causas y el análisis.
+
+### Mis turnos
+- Al entrar a Captura, el supervisor ve **los turnos que le tocan capturar**,
+  en lugar de elegir área, máquina, fecha y turno. Salen del esquema de cada
+  máquina (SPEC-004) y de lo que puede ver por su departamento (SPEC-002):
+  impresión ve flexo, roto, digital, laminado y DEP1 (Laminadora 1 y
+  Depuradora 1 incluidas); acondicionado, lo suyo. Una máquina sale en un
+  turno si lo tiene en sus turnos esperados (Catálogos → Turnos esperados) o
+  si ese turno ya tiene reporte o marca de no trabajado.
+- Se agrupan por turno, del más reciente al más viejo: los turnos de hoy y de
+  ayer que ya empezaron y siguen dentro del plazo (SPEC-012). El título lleva la
+  **fecha escrita** («Turno 1 · Miércoles 16/12/2026, 06:00 a 14:00»), nunca
+  «hoy» ni «ayer».
+- Cada máquina dice su estado: por capturar (con su plazo), borrador, cerrado
+  (en objetivo o explicado) o no trabajado. Un turno con todo capturado se
+  resume en una línea.
+- Tocar una máquina abre su reporte. Desde esta lista no se puede abrir un
+  turno equivocado. Para otro día u otro turno queda «¿Otro día o turno?», con
+  el selector de antes, y Pendientes.
+
+### Los tres pasos
+El reporte se captura en tres pasos, con un botón por paso arriba:
+**Producción → Paros y merma → Análisis y cierre**. El de Paros y merma se
+abre cuando la producción está completa; el de Análisis, cuando **todas las
+OP están guardadas**. Lo capturado se guarda solo en el equipo y se envía; ya
+no hay «Guardar máquina».
+
+**1. Producción.** Solo lo que trae el reporte del operador: nómina, OP,
+etiqueta, cantidad y horario. El horario de la primera OP viene con el del
+turno. «+ Corrió otra OP en este turno» agrega una OP que termina cuando
+termina el turno: al escribir a qué hora empezó, la OP anterior termina a esa
+hora. Minutos y tipo de etiqueta se calculan solos; el tipo se pide a mano solo
+si la galería no lo dice. Sustrato, comentarios y corrida de prueba quedan
+plegados. «Sigue la OP del turno anterior» llena operador, OP y etiqueta con la
+última OP del turno anterior de esa máquina. «Este turno no se trabajó» marca
+el turno con su causa (SPEC-010) mientras no tenga reporte. En acondicionado,
+cambiar la jornada mueve el horario propuesto de una OP en blanco; lo
+capturado no se mueve.
+
+**2. Paros y merma, por OP.** Si corrió más de una OP, primero se elige la OP;
+luego «Paros» o «Merma». La lista, la barra del tiempo de la OP y los botones
+para agregar son de esa OP. Los paros se comparan contra el tiempo de esa OP.
+Cada concepto se agrega en una ventana que pide la cantidad y, en ese momento,
+el detalle que exige (SPEC-005, con su mínimo): el botón no deja agregarlo
+hasta tenerlo y dice qué falta. Tocar un concepto de la lista lo corrige o lo
+quita.
+- **Guardar OP.** Cada OP se guarda con el botón de abajo cuando no le falta
+  nada (producción, detalle de cada concepto, paros dentro de su tiempo); la
+  app pasa a la siguiente sin guardar. En la última, el botón guarda y pasa al
+  análisis. Una OP guardada lleva `guardada: true`; **cualquier cambio en ella
+  la deja sin guardar**, y el análisis se vuelve a cerrar hasta guardarla.
+- En acondicionado la merma se captura igual, con lo propio del área y lo que
+  viene de otro proceso por separado, en kg o metros según el área (SPEC-020).
+
+**3. Análisis y cierre.** El resultado del turno contra el objetivo (solo los
+indicadores que el área usa) y dónde se perdió el tiempo, por categoría y con
+la OP de cada paro. Si algo quedó debajo del objetivo:
+- **Causa principal**: la sugerida (SPEC-009) y las categorías con tiempo en el
+  turno como botones; las demás en «Otra causa…».
+- **Sucesos.** Cada cosa que pasó se registra por separado: **tipo de suceso**
+  (lista), **comentario** (al menos 35 caracteres) y **a qué indicador
+  incumplido le pegó** (uno o más; casillas «Prod.», «Vel.», «Disp.»,
+  «Merma», «Cambio» en una línea). Se pueden agregar varios por turno. Así se
+  pueden agrupar causas parecidas, que en un texto libre no se podía.
+- **Cada indicador incumplido debe quedar explicado por al menos un suceso.**
+  Si alguno no lo está, la app lo dice y no deja cerrar.
+- Acciones (SPEC-011), opcional, como antes.
+- La productividad de 150% a 250% se confirma aquí, antes de cerrar (SPEC-006).
+- Si todo cumple, solo se cierra.
+
+Al cerrar, el turno queda de solo lectura y la app ofrece la siguiente máquina
+por capturar, primero del mismo turno.
+
+El administrador que corrige un turno cerrado (SPEC-012) entra al análisis,
+con todas las OP guardadas y lo que se explicó. «Guardar corrección» se
+activa con un cambio y pide el motivo.
+
+### Tipos de suceso
+Catálogo `catalogos/tiposSuceso` (R1), que el administrador edita en
+Catálogos → Causas. Semilla: Falla de materia prima · Fallo no permite correr a
+velocidad ideal · Sin personal auxiliar · Falla de grabados / rodillos ·
+Surtimiento de materia prima · Falta de muestra para liberar · Falta o fallo de
+herramental · Abastecimiento de tintas · Falla de condiciones de tintas. Si la
+base no lo tiene, la app usa la semilla y la graba la primera vez que entra un
+administrador.
+
+### Datos
+`noCumplimiento` agrega `sucesos: [{tipo, tipoNombre, comentario,
+indicadores: [ids]}]`. `explicacion` se sigue llenando, con los sucesos en
+texto, para la exportación y los reportes de antes; `secundarias` ya no se
+captura. El borrador del análisis se guarda en el reporte como `analisis`
+mientras el turno está en borrador. Un reporte de antes de esta versión se
+corrige con el formato nuevo: su explicación entra como primer suceso. La
+exportación agrega la hoja **SUCESOS**, un renglón por suceso.
+
+### Pantalla
+Misma captura en teléfono, tableta y computadora. En computadora cada OP va en
+una fila (se pasa de campo con Tab), la lista de paros y los botones para
+agregar quedan lado a lado, el análisis va en dos columnas y la ventana de un
+concepto aparece al centro.
+
+---
+
 # Anexo A — Modelo de datos
 
 Raíz `prod/` en `impredimex-produccion`.
@@ -1467,9 +1585,10 @@ Raíz `prod/` en `impredimex-produccion`.
 | `catalogos/conceptos/<id>` | SPEC-005 |
 | `catalogos/causasNoCumplimiento/<id>` | SPEC-009 |
 | `catalogos/causasNoTrabajado/<id>` | SPEC-010 |
+| `catalogos/tiposSuceso/<id>` | SPEC-021: `nombre`, `orden`, `activa` |
 | `componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando con la captura: `nombre`, `porNomina`, `en`. Fuera de `catalogos` para que el supervisor pueda agregar |
-| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, secundarias, explicacion, acciones}`, `historial`, `anulado`, `origen`, `archivo` |
-| Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `indicadores`, `excel` (valores del archivo, si se importó) |
+| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, sucesos, explicacion, acciones}` (`secundarias` hasta la v1.15), `analisis` (borrador del análisis, SPEC-021), `historial`, `anulado`, `origen`, `archivo` |
+| Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `guardada` (SPEC-021), `indicadores`, `excel` (valores del archivo, si se importó) |
 | `noTrabajados/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Causa, detalle, quién y cuándo |
 | `resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>` | SPEC-018 |
 | `ops/<OP>_<máquina>/t/<reporte>_<tramo>` | Por tramo: `cant`, `merma`, `arrTon` (merma que cuenta para el arranque), `ts`, `fecha` |

@@ -42,9 +42,12 @@ const valores = (p, sel) => p.$$eval(sel + ' option', os => os.map(o => o.value)
 const ir = async (p, pag) => { await p.click(`#nav button:has-text("${pag}")`); await espera(p, 600); };
 async function capturaAreas(p){
   await ir(p, 'Captura');
+  // SPEC-021: Mis turnos, y el selector dentro de «¿Otro día o turno?»
+  const mt = await p.$$eval('#cap-turnos .mt-clave', x => [...new Set(x.map(e => e.textContent))]);
+  await p.evaluate(() => { $('cap-elegir').open = true; });
   const areas = await opciones(p, '#cap-area'), maqs = {};
   for(const v of await valores(p, '#cap-area')){ await p.selectOption('#cap-area', v); await p.evaluate(() => pintarMaquinasCaptura(true)); maqs[v] = await valores(p, '#cap-maq'); }
-  return {areas, maqs};
+  return {areas, maqs, mt, mtSuyas: mt.every(k => Object.values(maqs).some(l => l.includes(k)))};
 }
 async function reportesMaq(p){
   await ir(p, 'Reportes'); await p.waitForSelector('#rp-lista table');
@@ -76,6 +79,7 @@ const rechazos = p => p.evaluate(() => {
     ok(igual(c.areas, ['Depurado', 'Refilado', 'Pegado', 'Corte']), 'Captura: solo áreas de acondicionado y Depurado: ' + c.areas.join(', '));
     ok(igual(c.maqs.DEPURADO, ['DEP2']), 'en Depurado, solo DEP2: ' + c.maqs.DEPURADO);
     ok(igual(c.maqs.PEGADO, ['PEG1']) && igual(c.maqs.CORTE, ['COR1']) && igual(c.maqs.REFILADO, ['REF1']), 'sus máquinas de acondicionado');
+    ok(c.mtSuyas && !c.mt.some(k => /^(FL|RT|LAM|DEP1|OME)/.test(k)), 'Mis turnos: solo sus máquinas: ' + c.mt.join(', '));
     await ir(p, 'Pendientes');
     const pend = await txt(p, '#pg-pendientes');
     ok(/DEP2/.test(pend) && /PEG1/.test(pend) && !/FL1|RT7|LAM1|DEP1|OME1/.test(pend), 'Pendientes: solo sus máquinas');
@@ -103,6 +107,7 @@ const rechazos = p => p.evaluate(() => {
     ok(igual(c.areas, ['Flexografía', 'Rotograbado', 'Laminado', 'Depurado', 'Digital']), 'Captura: impresión, laminado, depurado y digital: ' + c.areas.join(', '));
     ok(igual(c.maqs.DEPURADO, ['DEP1']), 'en Depurado, solo DEP1');
     ok(igual(c.maqs.DIGITAL, ['OME1']) && c.maqs.FLEXO.length === 4, 'Digital y las cuatro flexos');
+    ok(c.mt.length > 0 && c.mtSuyas && c.mt.includes('FL1') && !c.mt.some(k => /^(PEG|REF|COR|REV|DEP2)/.test(k)), 'Mis turnos: impresión, sin acondicionado ni DEP2: ' + c.mt.join(', '));
     ok(igual(await reportesMaq(p), ['DEP1', 'FL1', 'LAM1', 'OME1', 'RT7']), 'Reportes: sin acondicionado ni DEP2');
     { const v = await exportarMaq(p); ok(igual(v, ['DEP', 'FL1']), 'Exportar a Excel: sin DEP2 (DEP1 sale como «DEP», como el Excel): ' + v); }
     await ir(p, 'Tablero'); await p.waitForFunction(() => /Actualizado/.test(document.getElementById('tb-estado').textContent), null, {timeout: 15000});

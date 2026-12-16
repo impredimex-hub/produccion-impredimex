@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.15.0';
+  const VERSION = '1.16.0';
 </script>
 
 <style>
@@ -373,15 +373,152 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
 .barra{position:fixed;left:0;right:0;bottom:0;z-index:44;background:#fff;border-top:1px solid var(--line);
   box-shadow:0 -4px 16px rgba(0,32,96,.08);padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 .barra-in{max-width:1400px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.barra-ind{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11.5px}
-.barra-estado{font-size:11px;color:var(--text3);width:100%}
-.barra .btn{margin:0;width:auto;padding:11px 16px}
-@media (max-width:600px){
+.barra-txt{flex:1 1 260px;min-width:0}
+.barra-falta{font-size:13px;font-weight:600;color:var(--amber);line-height:1.35}
+.barra-estado{font-size:11.5px;color:var(--text3)}
+.barra .btn{margin:0;width:auto;padding:12px 18px}
+#b-paso{min-width:280px}
+#b-paso.apagado{background:#C9D3E1;color:#3D4B60}
+@media (max-width:640px){
   .barra-in{gap:6px}
-  .barra-ind{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-  .barra-ind .ind{white-space:nowrap}
-  .barra .btn{flex:1 1 40%;padding:10px 12px}
+  .barra-txt{flex-basis:100%;text-align:center}
+  #b-anterior{flex:0 0 auto}
+  #b-paso{flex:1 1 auto;min-width:0}
 }
+
+/* ── Captura en tres pasos (SPEC-021) ── */
+.mt-cab h1{margin:2px 0 2px;font-size:22px;color:var(--navy-dark)}
+.mt-cab p{margin:0 0 14px;font-size:13.5px;color:var(--text2)}
+.mt-grupo{margin-bottom:18px}
+.mt-gt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.mt-gt b{font-size:14.5px;color:var(--text)}
+.mt-gt span{font-size:12.5px;color:var(--text2);white-space:nowrap}
+.mt-lista{display:grid;grid-template-columns:1fr;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mt-maq{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 14px;border:0;border-top:1px solid #EEF1F6;
+  background:#fff;font:inherit;text-align:left;cursor:pointer;color:var(--text)}
+.mt-maq:first-child{border-top:0}
+.mt-clave{flex:0 0 auto;width:46px;height:46px;border-radius:11px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12.5px}
+.mt-txt{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.mt-txt b{font-size:15px;font-weight:600}
+.mt-txt span{font-size:12.5px;font-weight:500}
+.mt-cta{display:none;font-size:12.5px;font-weight:700;color:var(--navy)}
+.mt-flecha{color:var(--navy);font-size:22px;line-height:1}
+.mt-maq.pend .mt-txt span{color:var(--amber)} .mt-maq.atrasado .mt-txt span{color:var(--red)}
+.mt-maq.borr .mt-txt span{color:var(--navy)} .mt-maq.ok .mt-txt span{color:var(--green)} .mt-maq.nt .mt-txt span{color:var(--text2)}
+details.mt-listo>summary{cursor:pointer;font-size:13px;color:var(--green);font-weight:600;padding:4px 0 8px}
+details.cap-otro>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--navy)}
+@media (min-width:900px){
+  .mt-lista{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;background:transparent;border:0;overflow:visible}
+  .mt-maq,.mt-maq:first-child{border:1px solid var(--line);border-radius:12px;min-height:86px}
+  .mt-flecha{display:none} .mt-cta{display:block}
+}
+.rp-cab{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px 12px;margin-bottom:12px}
+.rp-tit{flex:1 1 260px;min-width:0;display:flex;align-items:center;gap:4px}
+.rp-volver{flex:0 0 auto;width:44px;height:44px;border:0;background:transparent;color:var(--navy);font-size:26px;line-height:1;cursor:pointer}
+.rp-tit b{font-size:17px;color:var(--navy-dark)}
+.rp-tit .mini{display:block}
+.pasos{flex:1 1 360px;max-width:600px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.paso{height:44px;border-radius:10px;border:1px solid #C9D3E1;background:#fff;color:#3D4B60;font-weight:600;font-size:13px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px}
+.paso.actual{background:var(--navy);color:#fff;border-color:var(--navy)}
+.paso.hecho{background:#E3F2EB;color:#0B5E41;border-color:#B5DCC8}
+.paso.cerrado{background:var(--bg);color:#6B7A90;border-color:#E3E8F0;cursor:not-allowed}
+.paso .largo{display:none}
+@media (min-width:900px){.paso .largo{display:inline}.paso .corto{display:none}}
+.rp-extra{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
+.rp-intro{margin:0 0 12px;font-size:13.5px;color:var(--text2)}
+.op-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.op-campos>.ancho{grid-column:1/-1}
+@media (min-width:900px){.op-campos{grid-template-columns:repeat(6,minmax(0,1fr));gap:0 14px}.op-campos>.ancho{grid-column:auto}.op-campos>.c-hor{grid-column:span 2}}
+.horas{display:flex;align-items:center;gap:8px}.horas input{flex:1 1 0;min-width:0}.horas .min{white-space:nowrap;font-size:12.5px;color:var(--text2)}
+.pill-guardada{margin-left:auto}
+.tramo-cab .pill-guardada+.btn-quitar{margin-left:0}
+.copiar-ant{width:100%;min-height:52px;border:1px dashed #7F9CC8;border-radius:10px;background:var(--navy-light);color:var(--navy-dark);
+  text-align:left;padding:8px 12px;cursor:pointer;margin:6px 0 2px;font-size:13.5px}
+.fila-botones{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.fila-botones .btn{margin:0}
+@media (min-width:900px){.fila-botones{flex-direction:row;align-items:center}.fila-botones .btn{width:auto;padding:12px 20px}}
+.op-sel-t{font-size:13px;font-weight:600;color:#3D4B60;margin-bottom:8px}
+.op-sel{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.op-sel button{flex:1 1 100px;max-width:300px;min-height:64px;border-radius:12px;border:1.5px solid #C9D3E1;background:#fff;color:var(--navy-dark);
+  text-align:left;padding:8px 12px;cursor:pointer;display:flex;flex-direction:column;gap:1px;font:inherit}
+.op-sel button b{font-size:14px}.op-sel .h{font-size:12.5px}.op-sel .r{font-size:12px;opacity:.85}.op-sel .e{font-size:12.5px;font-weight:700;color:var(--amber)}
+.op-sel button.lista{background:#E3F2EB;border-color:#B5DCC8}.op-sel button.lista .e{color:#0B5E41}
+.op-sel button.mal{border-color:var(--red)}
+.op-sel button.sel{background:var(--navy);color:#fff;border-color:var(--navy)}.op-sel button.sel .e{color:#fff}
+.tabs2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#E3E8F0;border-radius:12px;padding:4px;max-width:520px;margin-bottom:14px}
+.tabs2 button{min-height:44px;border:0;border-radius:9px;background:transparent;color:#3D4B60;font-weight:600;font-size:14px;cursor:pointer}
+.tabs2 button.on{background:#fff;color:var(--navy-dark)}
+.p2{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-start}
+.p2>div{flex:1 1 420px;min-width:0}
+.tiempo{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.tiempo .tt{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--text2)}
+.tbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#E3E8F0;margin:8px 0;gap:2px}
+.tbar i{display:block;height:100%}.tbar i.t{background:var(--navy)}.tbar i.p{background:#D9822B}
+.tleyenda{display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap}
+.tleyenda span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--navy)}
+.tleyenda span.p::before{background:#D9822B}
+.sub2{margin:4px 0 6px;font-size:15px;font-weight:700;color:var(--text)}
+.reg{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;background:#fff;border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;margin-bottom:8px;text-align:left;cursor:pointer;font:inherit;color:var(--text)}
+.reg .n{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}.reg .n b{font-size:15px;font-weight:600}
+.reg .n small{font-size:12.5px;color:var(--text2)}.reg .v{font-size:16px;font-weight:700;color:var(--navy-dark);white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tile{min-height:52px;border:1px solid #C9D3E1;border-radius:12px;background:#fff;color:var(--navy-dark);font-weight:600;font-size:14px;
+  text-align:left;padding:8px 12px;cursor:pointer}
+.tile:hover{background:var(--navy-light)}
+.tile.otro{border-style:dashed;color:var(--text2);background:transparent}
+.mc-val{display:flex;align-items:center;gap:8px}.mc-val input{width:130px;font-size:22px;font-weight:700;text-align:center;padding:9px}
+.mc-rapidos{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mc-rapidos button{min-width:52px;min-height:44px;border:1px solid #C9D3E1;border-radius:10px;background:var(--bg);color:var(--navy-dark);font-weight:600;cursor:pointer}
+.mc-ops{display:flex;flex-wrap:wrap;gap:8px}
+.mc-ops button{min-height:44px;border-radius:22px;border:1.5px solid #C9D3E1;background:#fff;color:var(--navy-dark);font-weight:600;font-size:13.5px;padding:6px 14px;cursor:pointer}
+.mc-ops button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.mc-lista{display:grid;gap:8px;margin-top:10px}
+.mc-lista button{min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);font-weight:600;font-size:14px;text-align:left;padding:8px 14px;cursor:pointer}
+@media (max-width:640px){
+  .modal.hoja{align-items:flex-end;padding:0}
+  .modal.hoja .modal-box{border-radius:20px 20px 0 0;max-height:90vh;overflow-y:auto}
+}
+.an{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-start}
+.an-izq{flex:2 1 380px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.an-der{flex:3 1 420px;min-width:0;display:flex;flex-direction:column;gap:14px}
+.an .card{margin:0}
+.an-res{padding:0;overflow:hidden}
+.an-banner{padding:12px 14px;font-weight:700;font-size:15px}
+.an-banner.mal{background:#FCE8EB;color:#A50D25}.an-banner.bien{background:#E3F2EB;color:#0B5E41}
+.ind-fila{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid #EEF1F6}
+.ind-fila .n{flex:1 1 auto;min-width:0}.ind-fila .n b{display:block;font-size:14px;font-weight:600}.ind-fila .n span{font-size:12.5px;color:var(--text2)}
+.ind-fila .v{font-size:18px;font-weight:700;white-space:nowrap}
+.ind-est{flex:0 0 auto;width:82px;height:28px;border-radius:14px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;background:#EEF1F6;color:#3D4B60}
+.ind-est.bien{background:#E3F2EB;color:#0B5E41}.ind-est.mal{background:#FCE8EB;color:#A50D25}
+.an-tot{padding:10px 14px;border-top:1px solid #EEF1F6;font-size:12.5px;color:var(--text2)}
+.perd{margin-top:12px}.perd .t{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
+.perd .b{height:10px;border-radius:5px;background:#EEF1F6;overflow:hidden;margin:4px 0}.perd .b i{display:block;height:100%;background:#D9822B}
+.perd small{font-size:12.5px;color:var(--text2)}.perd.gris .t{color:var(--text2)}.perd.gris .b i{background:#AEB9C9}
+.an-why{border:2px solid var(--navy)}
+.an-why h2,.an-ok h2{margin:0 0 6px;font-size:17px;color:var(--navy-dark)}
+.an-ok h2{color:#0B5E41}
+.causas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.causa{min-height:44px;border-radius:22px;border:1.5px solid #C9D3E1;background:#fff;color:var(--navy-dark);font-weight:600;font-size:14px;padding:6px 14px;cursor:pointer}
+.causa.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.causas select{width:auto;max-width:100%;min-height:44px;border-radius:22px;font-size:14px;padding:6px 12px}
+.suceso{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:#fff}
+.suceso.listo{border-color:#B5DCC8}
+.suceso-t{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:var(--navy)}
+.suc-fila{display:flex;flex-wrap:wrap;gap:0 10px;align-items:flex-start}
+.suc-fila>.st{flex:1 1 270px;min-width:0}.suc-fila>.sc{flex:999 1 220px;min-width:0}
+.suc-fila textarea{min-height:46px;resize:vertical}
+.suc-ind-t{font-size:12px;font-weight:600;color:#3D4B60;margin-top:8px}
+.suc-ind{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;row-gap:4px}
+.suc-ind label{display:inline-flex;align-items:center;gap:4px;min-height:28px;margin:0;cursor:pointer;white-space:nowrap;font-size:9px;font-weight:500;color:var(--text2)}
+.suc-ind input{width:13.5px;height:13.5px;margin:0;padding:0;accent-color:var(--navy);cursor:pointer}
+.suc-ind label.on{color:var(--navy-dark);font-weight:700}
+.suc-nota{font-size:12px;color:var(--text2);margin-top:4px}.suc-nota.ok{color:var(--green)}
+.sin-cubrir{font-size:13px;font-weight:600;color:var(--amber);margin-top:10px}
+.cerrado-ok{border-color:#B5DCC8}
+.cerrado-ok .ok-t{font-size:19px;font-weight:700;color:#0B5E41}
+ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
 
 /* ── Pendientes (SPEC-010) ── */
 .cuad{border-collapse:separate;border-spacing:4px;width:100%;table-layout:fixed}
@@ -518,8 +655,9 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
 
   <!-- ── Captura (SPEC-006) ── -->
   <section id="pg-captura" class="hide">
-    <div class="card" id="cap-elegir">
-      <div class="card-t">Reporte de turno</div>
+    <div id="cap-turnos"></div>
+    <details class="card cap-otro" id="cap-elegir">
+      <summary>¿Otro día o turno?</summary>
       <div class="row c4">
         <div><label for="cap-area">Área</label><select id="cap-area" onchange="pintarMaquinasCaptura()"></select></div>
         <div><label for="cap-maq">Máquina</label><select id="cap-maq"></select></div>
@@ -528,8 +666,8 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
           <select id="cap-turno"><option value="1">1 · 06:00 a 14:00</option><option value="2">2 · 14:00 a 21:30</option><option value="3">3 · 21:30 a 06:00</option></select></div>
       </div>
       <button class="btn" id="cap-abrir" onclick="abrirDesdeSelector()">Abrir reporte</button>
-      <div class="nota">Se propone el turno que va por la hora; si capturas uno que ya pasó, cámbialo aquí. Si ya existe el reporte de esa máquina, fecha y turno, se abre; no se duplica.</div>
-    </div>
+      <div class="nota">Para capturar un turno que no está en tu lista. Se propone el turno que va por la hora; si capturas uno que ya pasó, cámbialo aquí. Si ya existe el reporte de esa máquina, fecha y turno, se abre; no se duplica.</div>
+    </details>
     <div id="cap-reporte"></div>
   </section>
 
@@ -653,10 +791,9 @@ details.extra summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--
 
 <div class="barra hide" id="barra">
   <div class="barra-in">
-    <div class="barra-ind" id="barra-ind"></div>
-    <button class="btn btn-2" id="b-guardar" onclick="guardarBorradorAhora()">Guardar máquina</button>
-    <button class="btn" id="b-cerrar" onclick="cerrarTurno()">Cerrar turno</button>
-    <div class="barra-estado" id="barra-estado"></div>
+    <div class="barra-txt"><div class="barra-falta" id="barra-falta"></div><div class="barra-estado" id="barra-estado"></div></div>
+    <button class="btn btn-2" id="b-anterior" onclick="pasoAnterior()">Anterior</button>
+    <button class="btn" id="b-paso" onclick="accionPaso()">Siguiente</button>
   </div>
 </div>
 </div>
@@ -1454,7 +1591,13 @@ const SEMILLA = (function(){
     PVC:     {nombre:'PVC', densidad:1.38},
     PETG240: {nombre:'PETG 240', micras:40, nota:'Se toma como 40 micras; por confirmar.'}
   };
-  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, reglas, materiales, NO_RESTA_DISP, hojas:{IMP, LAM, DEP},
+  // SPEC-021: tipos de suceso del análisis del turno
+  const tiposSuceso = {};
+  [['falla_mp', 'Falla de materia prima'], ['velocidad_ideal', 'Fallo no permite correr a velocidad ideal'], ['sin_auxiliar', 'Sin personal auxiliar'],
+   ['grabados', 'Falla de grabados / rodillos'], ['surtimiento_mp', 'Surtimiento de materia prima'], ['muestra', 'Falta de muestra para liberar'],
+   ['herramental', 'Falta o fallo de herramental'], ['tintas_abasto', 'Abastecimiento de tintas'], ['tintas_condiciones', 'Falla de condiciones de tintas']]
+    .forEach(([id, nombre], i) => { tiposSuceso[id] = {nombre, orden: i + 1, activa: true}; });
+  return { areas, maquinas, causas, noTrabajado, conceptos, familias, alias, reglas, materiales, tiposSuceso, NO_RESTA_DISP, hojas:{IMP, LAM, DEP},
            ACOND: Object.keys(HOJA_A) };
 })();
 
@@ -1525,6 +1668,7 @@ function toast(msg, mal){
 function abrirModal(html, op){
   op = op || {};
   $('modal-box').className = 'modal-box' + (op.ancho ? ' ancho' : '');
+  $('modal').classList.toggle('hoja', !!op.hoja);
   $('modal-box').innerHTML = html;
   $('modal').classList.remove('hide');
   if(op.fijo) $('modal').dataset.fijo = '1'; else delete $('modal').dataset.fijo;
@@ -1788,7 +1932,11 @@ async function cargarCatalogos(releerManto = true){
   if(await activarReglasIniciales(v)){ v = (await R('catalogos').once('value')).val() || {}; REGLAS_RECIEN = true; }
   CAT = { areas: v.areas || {}, conceptos: v.conceptos || {}, causas: v.causas || {}, noTrabajado: v.noTrabajado || {},
           familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {}, reglas: v.reglas || null,
-          materiales: v.materiales || {}, acondicionado: v.acondicionado || null };
+          materiales: v.materiales || {}, acondicionado: v.acondicionado || null,
+          tiposSuceso: v.tiposSuceso || JSON.parse(JSON.stringify(SEMILLA.tiposSuceso)) };
+  // SPEC-021: la primera vez que entra un administrador, los tipos de suceso quedan en la base
+  if(sesion.rol === 'ADMIN' && v.conceptos && !v.tiposSuceso)
+    R('catalogos/tiposSuceso').set(JSON.parse(JSON.stringify(SEMILLA.tiposSuceso))).catch(e => console.warn('Tipos de suceso:', e));
   Calculo.usarReglas(CAT.reglas);
   armarMaquinas();
   catalogosVacios = !Object.keys(CAT.conceptos).length;
@@ -1875,6 +2023,7 @@ function verPagina(id){
   PAGINAS.forEach(p => { const s = $('pg-' + p.id); if(s) s.classList.toggle('hide', p.id !== id); });
   $('barra').classList.toggle('hide', !(id === 'captura' && REP && REP.editable));
   if(id !== 'pendientes') soltarPendientes();
+  if(id !== 'captura') soltarMisTurnos();
   if(id === 'captura') prepararCaptura();
   if(id === 'pendientes') prepararPendientes();
   if(id === 'reportes') prepararReportes();
@@ -1964,7 +2113,8 @@ function prepararCaptura(){
     proponerJornada();
   }
   $('cap-maq').onchange = proponerJornada; $('cap-fecha').onchange = proponerJornada;
-  if(REP) pintarReporte();
+  prepararMisTurnos();
+  pintarReporte();
 }
 function pintarMaquinasCaptura(sinProponer){
   $('cap-maq').innerHTML = maquinasDe($('cap-area').value).map(([k, m]) => `<option value="${k}">${esc(k)} · ${esc(m.nombre || '')}</option>`).join('');
@@ -2099,7 +2249,7 @@ async function pasarATurno(fecha, turno, jornada, yaElegido){
   Object.assign(data, {fecha, turno, limite});
   if(acond) data.jornada = jornada; else delete data.jornada;
   const nuevo = Object.assign({}, antes, {id, mes, data, existe: false, estadoServidor: null, guardado: null, sucio: true,
-    ntPrevio: !!(nt && nt.exists()), plegados: new Set(antes.plegados), ultimoError: null,
+    ntPrevio: !!(nt && nt.exists()), ultimoError: null,
     moverDe: antes.existe ? {id: antes.id, mes: antes.mes, previo: antes.guardado ? JSON.parse(antes.guardado) : null} : null});
   nuevo.editable = puedeEditar(data);
   REP = nuevo;
@@ -2131,10 +2281,15 @@ async function abrirReporte(fecha, maq, turno, op){
   const m = CAT.maquinas[maq];
   if(!m){ toast('La máquina ' + maq + ' no está en el catálogo.', true); return; }
   if(paginaActual !== 'captura') verPagina('captura');
+  // Lo que se avisa en lugar del reporte, con la vuelta a Mis turnos (SPEC-021)
+  const sinAbrir = html => { REP = null; mostrarCapturaLista(false); $('barra').classList.add('hide');
+    $('cap-reporte').innerHTML = '<button class="btn-link" onclick="volverATurnos()">‹ Volver a mis turnos</button>' + html; };
+  REP = null; mostrarCapturaLista(false); $('barra').classList.add('hide');
   $('cap-reporte').innerHTML = '<div class="vacio">Abriendo…</div>';
+  window.scrollTo(0, 0);
   let snap;
   try{ snap = await R(`reportes/${mes}/${id}`).once('value'); }
-  catch(e){ $('cap-reporte').innerHTML = `<div class="aviso aviso-red">No se pudo leer el reporte: ${esc(e.message)}</div>`; return; }
+  catch(e){ sinAbrir(`<div class="aviso aviso-red">No se pudo leer el reporte: ${esc(e.message)}</div>`); return; }
   const nt = await R(`noTrabajados/${mes}/${id}`).once('value').catch(() => null);
   let data = snap.val(), existe = !!data;
   // SPEC-012: un anulado de la versión anterior que seguía en su lugar
@@ -2142,28 +2297,32 @@ async function abrirReporte(fecha, maq, turno, op){
     if(sesion.rol === 'ADMIN'){
       const mv = await moverAnuladosViejos(mes, [id]);
       // Si no se pudo mover, no se abre en blanco: el nuevo lo pisaría
-      if(mv.error){ $('cap-reporte').innerHTML = `<div class="aviso aviso-red">Este turno tiene un reporte anulado que no se pudo quitar. ${esc(textoError(mv.error))}</div>`; return; }
+      if(mv.error){ sinAbrir(`<div class="aviso aviso-red">Este turno tiene un reporte anulado que no se pudo quitar. ${esc(textoError(mv.error))}</div>`); return; }
       data = null; existe = false;
     }
-    else { $('cap-reporte').innerHTML = '<div class="aviso">Este turno tiene un reporte anulado con la versión anterior de la app. Cuando el administrador abra Reportes de ese mes desaparece y se podrá capturar.</div>'; return; }
+    else { sinAbrir('<div class="aviso">Este turno tiene un reporte anulado con la versión anterior de la app. Cuando el administrador abra Reportes de ese mes desaparece y se podrá capturar.</div>'); return; }
   }
   if(!existe){
     if(nt && nt.exists()){
       const ok = await confirmar('Este turno está marcado como no trabajado',
         `Causa: <b>${esc((CAT.noTrabajado[nt.val().causa] || {}).nombre || nt.val().causa)}</b>. Si capturas el reporte, se quita la marca de no trabajado.`, 'Capturar el reporte');
-      if(!ok){ $('cap-reporte').innerHTML = ''; return; }
+      if(!ok){ REP = null; pintarReporte(); return; }
     }
     data = { area: m.area, maquina: maq, fecha, turno, supervisorNomina: sesion.nomina, supervisorNombre: sesion.nombre,
              estado:'borrador', origen:'app', creado: Date.now(), limite: limiteDe(fecha), tramos: {} };
     // SPEC-020: jornada de 8 o 12 horas y la unidad de la merma con que se captura
     if(esAcond(m.area)){ data.jornada = op.jornada === 12 && turno !== 3 ? 12 : 8; data.mermaUnidad = unidadMermaEn(m.area, fecha); }
-    data.tramos[nuevoId()] = tramoVacio();
+    // SPEC-021: la primera OP trae el horario del turno
+    const t0 = tramoVacio(), h = horarioTurno(data);
+    t0.inicio = hhmm(h.ini); t0.fin = hhmm(h.fin);
+    data.tramos[nuevoId()] = t0;
   }
   REP = { id, mes, data, existe, estadoServidor: existe ? data.estado : null,
           guardado: existe ? JSON.stringify(data) : null, sucio: false, ntPrevio: nt && nt.exists(),
-          // SPEC-007: un reporte que ya existe abre con sus OP plegadas
-          plegados: new Set(existe ? Object.keys(data.tramos || {}).filter(k => tramoConDatos(data.tramos[k])) : []) };
+          paso: null, opSel: null, tab: 'paros', anterior: null };
   REP.editable = puedeEditar(data);
+  // Un turno cerrado que corrige el administrador ya tiene todas sus OP guardadas
+  if(REP.editable && data.estado === 'cerrado') Object.values(data.tramos || {}).forEach(t => { t.guardada = true; });
   // Lo no enviado en este teléfono (SPEC-006: borrador local)
   try{
     const loc = JSON.parse(localStorage.getItem('prod:rep:' + id) || 'null');
@@ -2180,7 +2339,9 @@ async function abrirReporte(fecha, maq, turno, op){
   // SPEC-006: en un borrador, el tipo de etiqueta se vuelve a tomar de la galería
   if(REP.editable && REP.data.estado !== 'cerrado')
     Object.entries(REP.data.tramos || {}).forEach(([tid, t]) => { if(t.etiqueta && !(t.tipoAuto && /^[EMA]$/.test(t.tipoEtiqueta || ''))) buscarEtiqueta(tid); });
-  if(op.scroll !== false) $('cap-reporte').scrollIntoView({behavior:'smooth', block:'start'});
+  // SPEC-021: «Sigue la OP del turno anterior»
+  if(REP.editable && REP.data.estado !== 'cerrado'){ const l = tramosOrdenados(REP.data); if(l.length === 1 && !l[0][1].op) buscarAnterior(REP); }
+  if(op.scroll !== false) window.scrollTo(0, 0);
 }
 
 async function cargarOP(op, maq){
@@ -2207,7 +2368,9 @@ function tsTramo(data, t){
   if(+data.turno === 3 && m < 360) m += 1440;
   return base.getTime() + m * 60000;
 }
-const tramosOrdenados = data => Object.entries(data.tramos || {}).sort((a, b) => tsTramo(data, a[1]) - tsTramo(data, b[1]));
+// SPEC-021: una OP recién agregada, sin hora de inicio, va al final
+const tsOrden = (data, t) => t.inicio ? tsTramo(data, t) : Infinity;
+const tramosOrdenados = data => Object.entries(data.tramos || {}).sort((a, b) => (tsOrden(data, a[1]) - tsOrden(data, b[1])) || ((a[1].creado || 0) - (b[1].creado || 0)));
 
 /* ── Acondicionado (SPEC-020) ──
    Lo que el cálculo ve de un tramo de refilado, pegado, revisado o corte:
@@ -2329,94 +2492,245 @@ function calcularReporte(data, repId){
   return { porTramo, turno, fuera, obj, ind };
 }
 
+/* ═══════════════ CAPTURA EN TRES PASOS (SPEC-021) ═══════════════
+   Producción → Paros y merma (por OP) → Análisis y cierre. Lo que se guarda
+   es el mismo reporte de SPEC-006; cambia cómo se captura. */
+const dos = n => String(n).padStart(2, '0');
+/** «Miércoles 16/12/2026»: la fecha escrita, nunca «hoy» ni «ayer» (SPEC-021). */
+function fechaLarga(f){ const d = Calculo.deFecha(f); return d ? `${DIAS[d.getDay()]} ${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}` : f; }
+const hhmm = m => { m = ((m % 1440) + 1440) % 1440; return dos(Math.floor(m / 60)) + ':' + dos(m % 60); };
+/** Horario del turno del reporte: la jornada de 12 h solo en acondicionado y nunca en el turno 3. */
+function horarioTurno(d){ return Calculo.horarioDe(d.turno, esAcond(d.area) && +d.turno !== 3 && +d.jornada === 12 ? 12 : 8); }
+const textoTurno = d => `Turno ${d.turno} · ${fechaLarga(d.fecha)}, ${horarioTurno(d).txt}`;
+/** Una OP con algo capturado. */
+const tramoConDatos = t => !!(t && (t.op || t.etiqueta || t.cantidad != null));
+const sumaTipo = (t, tipo) => Object.values((t && t[tipo]) || {}).reduce((s, v) => s + (Number(tipo === 'paros' ? v.min : v.cant) || 0), 0);
+const unidadProd = d => { const a = CAT.areas[d.area] || {}; return a.unidad === 'metros' || esAcond(d.area) ? 'm' : (a.unidad || 'm'); };
+const unidadMerma = d => mermaEnKg(d) ? 'kg' : unidadProd(d);
+const minTxt = t => { const m = Calculo.minutos(t.inicio, t.fin); return m == null ? '' : m + ' min'; };
+/** «OP 2» si el turno tuvo varias; «la OP» si tuvo una. */
+function etiquetaOP(tid, mayus){
+  const l = tramosOrdenados(REP.data);
+  if(l.length > 1) return 'OP ' + (l.findIndex(([k]) => k === tid) + 1);
+  return mayus ? 'La OP' : 'la OP';
+}
+const listaY = (l, y) => l.length < 2 ? (l[0] || '') : l.slice(0, -1).join(', ') + ` ${y || 'y'} ` + l[l.length - 1];
+const textoDetalle = v => Object.entries((v && v.det) || {}).map(([k, x]) => {
+  const D = DETALLES[k] || {};
+  return D.tipo === 'sino' ? `${String(D.et || k).replace(/[¿?]/g, '')}: ${x === 'si' ? 'sí' : 'no'}` : String(x);
+}).join(' · ');
+function mostrarCapturaLista(si){ ['cap-turnos', 'cap-elegir'].forEach(id => { const el = $(id); if(el) el.classList.toggle('hide', !si); }); }
+
 /* ── Pintar el reporte ── */
 function pintarReporte(){
   const c = $('cap-reporte');
-  if(!REP){ c.innerHTML = ''; $('barra').classList.add('hide'); return; }
-  const d = REP.data, area = CAT.areas[d.area] || {};
+  mostrarCapturaLista(!REP);
+  if(!REP){ c.innerHTML = ''; $('barra').classList.add('hide'); if(paginaActual === 'captura') prepararMisTurnos(); return; }
+  const d = REP.data;
   if(!REP.editable){
     $('barra').classList.add('hide');
     const razon = d.anulado ? 'Está anulado.' : d.origen === 'excel' ? 'Se importó del Excel; solo un administrador lo corrige.'
       : d.supervisorNomina !== sesion.nomina ? `Lo capturó ${esc(d.supervisorNombre || d.supervisorNomina)}.`
       : d.estado === 'cerrado' ? 'El turno está cerrado y ya no se puede modificar. Si hay un error, pide al administrador que lo corrija: cada corrección lleva motivo y queda en el historial.'
       : 'Ya pasó el plazo para capturarlo (fin del día siguiente al turno). Un administrador puede corregirlo.';
-    c.innerHTML = `<div class="aviso" id="cap-solo-lectura">Este reporte es de solo lectura. ${razon}</div>` + htmlDetalleReporte(d, calcularReporte(d, REP.id));
+    c.innerHTML = `<button class="btn-link" onclick="volverATurnos()">‹ Volver a mis turnos</button>
+      <div class="aviso" id="cap-solo-lectura">Este reporte es de solo lectura. ${razon}</div>` + htmlDetalleReporte(d, calcularReporte(d, REP.id));
     return;
   }
-  const estado = d.anulado ? '<span class="pill p-red">anulado</span>'
-    : d.estado === 'cerrado' ? '<span class="pill p-green">cerrado</span>' : '<span class="pill p-amber">borrador</span>';
-  const tramos = tramosOrdenados(d);
-  if(REP.plegados.size) REP.calc = calcularReporte(d, REP.id);      // para avisar en la pestaña si falta algo
-  c.innerHTML = `
-    <div class="rep-cab"><b>${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</b> ${estado}
-      <span>${esc(area.nombre || d.area)}</span><span>· capturó ${esc(d.supervisorNombre || d.supervisorNomina)}</span>
-      ${esAcond(d.area) && +d.turno !== 3 ? `<span class="pill p-gris" id="cap-jornada">jornada de ${+d.jornada === 12 ? 12 : 8} h · ${esc(Calculo.horarioDe(d.turno, d.jornada).txt)}</span>
-        <button class="btn btn-sm btn-2" data-c="jornada" title="Cambia el horario contra el que se revisan las horas">Cambiar a ${+d.jornada === 12 ? 8 : 12} h</button>` : ''}
-      ${REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado' ? '<button class="btn btn-sm btn-2" data-c="cambiarTurno" title="Pasa este borrador, con todo lo capturado, a otra fecha o turno">Cambiar turno</button>' : ''}</div>
+  REP.calc = calcularReporte(d, REP.id);
+  if(!REP.paso) REP.paso = pasoInicial();
+  c.innerHTML = `${htmlCabReporte()}
     <div id="cap-otro-turno"></div>
     ${REP.estadoServidor === 'cerrado' ? '<div class="aviso">El turno ya está cerrado: para el supervisor queda bloqueado. Como administrador puedes corregirlo; cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).</div>' : ''}
     <datalist id="dl-componentes">${(COMPONENTES[d.maquina] || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    <div id="cap-tramos">${tramos.map(([tid, t], i) => htmlTramo(tid, t, i, area)).join('')}</div>
-    <button class="btn btn-2" onclick="agregarTramo()">+ Agregar otra OP en este turno</button>
-    ${d.noCumplimiento ? htmlExplicacion(d.noCumplimiento) : ''}`;
+    <div id="cap-paso">${htmlPaso()}</div>`;
   $('barra').classList.toggle('hide', paginaActual !== 'captura');
+  despuesDePintarPaso();
   recalcular();
 }
-
-/** Una OP con algo capturado; solo esas se pliegan. */
-function tramoConDatos(t){ return !!(t && (t.op || t.etiqueta || t.cantidad != null)); }
-/**
- * SPEC-007: una OP guardada se pliega en una pestaña con máquina, OP y
- * etiqueta, para que no haya tanta información abierta a la vez. Un clic la
- * despliega. Si le falta algo para cerrar el turno, la pestaña lo dice.
- */
-function htmlTramoPlegado(tid, t, i){
-  const v = REP.calc ? validarReporte(REP.data, REP.calc, true) : null;
-  const faltan = v && v.errores[tid] ? v.errores[tid].length : 0;
-  return `<div class="tramo plegado" id="tr-${tid}" data-c="desplegar" data-t="${tid}" role="button" tabindex="0" title="Desplegar">
-    <span class="tramo-num">OP ${i + 1}</span>
-    <span class="plegado-txt"><b>${esc(REP.data.maquina)}</b> · OP <b>${esc(t.op || '—')}</b> · Etiqueta <b>${esc(t.etiqueta || '—')}</b></span>
-    ${faltan ? `<span class="pill p-amber">falta${faltan === 1 ? '' : 'n'} ${faltan} dato${faltan === 1 ? '' : 's'}</span>` : ''}
-    <span class="plegado-abrir"><span class="txt">Desplegar </span>▾</span></div>`;
+/** Vuelve a pintar solo el paso abierto (el encabezado y la barra se actualizan en recalcular). */
+function pintarPaso(){
+  const el = $('cap-paso');
+  if(!REP || !REP.editable || !el) return pintarReporte();
+  REP.calc = calcularReporte(REP.data, REP.id);
+  el.innerHTML = htmlPaso();
+  despuesDePintarPaso();
+  recalcular();
 }
-function htmlTramo(tid, t, i, area){
-  if(REP.plegados && REP.plegados.has(tid)) return htmlTramoPlegado(tid, t, i);
-  const T = `data-t="${tid}"`;
+function despuesDePintarPaso(){
+  if(REP.paso !== 'analisis' || !$('an-acc-campos')) return;
+  montarAcciones($('an-acc-campos'));
+  $('an-acc').onchange = () => { $('an-acc-campos').classList.toggle('hide', !$('an-acc').checked); if($('an-acc').checked) $('an-acc-campos').querySelector('.ac-que').focus(); };
+}
+function htmlPaso(){ return REP.paso === 'paros' ? htmlPasoParos() : REP.paso === 'analisis' ? htmlPasoAnalisis() : htmlPasoProd(); }
+function irArriba(){ const el = $('cap-reporte'); if(el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 70)); }
+
+function htmlCabReporte(){
+  const d = REP.data, m = CAT.maquinas[d.maquina] || {}, abierto = REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado';
+  const acond = esAcond(d.area) && +d.turno !== 3;
+  const estado = d.estado === 'cerrado' ? '<span class="pill p-green">cerrado</span>' : '<span class="pill p-amber">borrador</span>';
+  return `<div class="rp-cab">
+    <div class="rp-tit"><button class="rp-volver" data-c="volver" aria-label="Volver a mis turnos" title="Volver a mis turnos">‹</button>
+      <div style="min-width:0"><b>${esc(d.maquina)}${m.nombre ? ' · ' + esc(m.nombre) : ''}</b> ${estado}
+        <span class="mini" id="cap-turno-txt">${esc(textoTurno(d))}${d.supervisorNomina !== sesion.nomina ? ' · capturó ' + esc(d.supervisorNombre || d.supervisorNomina) : ''}</span></div></div>
+    <div class="pasos" id="cap-pasos">${htmlPasos()}</div>
+    ${acond || abierto ? `<div class="rp-extra">
+      ${acond ? `<span class="pill p-gris" id="cap-jornada">jornada de ${+d.jornada === 12 ? 12 : 8} h · ${esc(horarioTurno(d).txt)}</span>
+        <button class="btn btn-sm btn-2" data-c="jornada" title="Cambia el horario contra el que se revisan las horas">Cambiar a ${+d.jornada === 12 ? 8 : 12} h</button>` : ''}
+      ${abierto ? '<button class="btn btn-sm btn-2" data-c="cambiarTurno" title="Pasa este borrador, con todo lo capturado, a otra fecha o turno">Cambiar turno</button>' : ''}</div>` : ''}
+  </div>`;
+}
+
+/* ── Qué paso se puede abrir ── */
+function estadoPasos(){
+  const d = REP.data, calc = REP.calc || (REP.calc = calcularReporte(d, REP.id)), v = validarReporte(d, calc, true);
+  const lista = tramosOrdenados(d), sinGuardar = lista.filter(([, t]) => !t.guardada).map(([k]) => k);
+  return {d, calc, v, lista, prodOk: !v.nProd, sinGuardar, todas: !sinGuardar.length};
+}
+function htmlPasos(e){
+  e = e || estadoPasos();
+  return [['prod', 'Producción', 'Producción'], ['paros', 'Paros', 'Paros y merma'], ['analisis', 'Análisis', 'Análisis y cierre']].map(([p, corto, largo], i) => {
+    const actual = REP.paso === p;
+    const hecho = !actual && (p === 'prod' ? e.prodOk : p === 'paros' ? e.prodOk && e.todas : false);
+    const cerrado = !actual && ((p === 'paros' && !e.prodOk) || (p === 'analisis' && !(e.prodOk && e.todas)));
+    const ayuda = cerrado ? (p === 'paros' ? 'Primero completa la producción' : 'Primero guarda todas las OP') : '';
+    return `<button class="paso ${actual ? 'actual' : hecho ? 'hecho' : cerrado ? 'cerrado' : ''}" data-c="paso" data-p="${p}"${ayuda ? ` title="${ayuda}"` : ''}${actual ? ' aria-current="step"' : ''}>${hecho ? '✓' : `<span>${i + 1}</span>`} <span class="corto">${corto}</span><span class="largo">${largo}</span></button>`;
+  }).join('');
+}
+function pasoInicial(){
+  const e = estadoPasos();
+  if(!e.prodOk) return 'prod';
+  return e.todas ? 'analisis' : 'paros';
+}
+function irPaso(p, intento){
+  const e = estadoPasos();
+  if(p !== 'prod' && !e.prodOk){
+    if(intento){ REP.validarParaCerrar = true; toast('Falta completar la producción: ' + primerError(e.v, true), true); }
+    else toast('Primero completa la producción.', true);
+    if(REP.paso !== 'prod'){ REP.paso = 'prod'; pintarPaso(); irArriba(); } else recalcular();
+    const pri = Object.keys(e.v.erroresProd)[0], el = pri && $('tr-' + pri); if(el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+    return;
+  }
+  if(p === 'analisis' && !e.todas){
+    toast(`Primero guarda ${listaY(e.sinGuardar.map(k => etiquetaOP(k)))}.`, true);
+    if(REP.paso !== 'paros'){ REP.paso = 'paros'; REP.opSel = e.sinGuardar[0]; pintarPaso(); irArriba(); }
+    return;
+  }
+  if(REP.paso === p) return;
+  REP.paso = p; pintarPaso(); irArriba();
+}
+function pasoAnterior(){ if(REP) irPaso(REP.paso === 'analisis' ? 'paros' : 'prod'); }
+function accionPaso(){
+  if(!REP || !REP.editable) return;
+  if(REP.paso === 'prod') return irPaso('paros', true);
+  if(REP.paso === 'paros'){
+    const t = REP.data.tramos[REP.opSel];
+    if(t && !t.guardada) return guardarOP();
+    const e = estadoPasos();
+    if(e.sinGuardar.length){ REP.opSel = e.sinGuardar[0]; REP.tab = 'paros'; pintarPaso(); irArriba(); return; }
+    return irPaso('analisis', true);
+  }
+  return cerrarTurno();
+}
+/** El primer error que hay que corregir, para decirlo abajo. */
+function primerError(v, soloProd){
+  const o = soloProd ? v.erroresProd : v.errores, tid = Object.keys(o)[0]; if(!tid) return '';
+  const l = tid === '_' ? [] : tramosOrdenados(REP.data), pre = l.length > 1 ? `OP ${l.findIndex(([k]) => k === tid) + 1}: ` : '';
+  const n = Object.values(o).reduce((s, x) => s + x.length, 0);
+  return pre + o[tid][0] + (n > 1 ? ` (y ${n - 1} más)` : '');
+}
+
+/* ── La barra de abajo: qué falta y el botón del paso ── */
+function pintarBarra(e){
+  if(!REP || !REP.editable || !$('b-paso')) return;
+  e = e || estadoPasos();
+  const d = REP.data, correccion = REP.estadoServidor === 'cerrado';
+  let txt, falta = '', aviso = '', listo = true;
+  if(REP.paso === 'prod'){
+    txt = 'Siguiente: paros y merma';
+    if(!e.prodOk){ listo = false; falta = primerError(e.v, true); }
+  } else if(REP.paso === 'paros'){
+    const tid = REP.opSel, t = d.tramos[tid] || {};
+    const pend = 'Falta guardar: ' + e.sinGuardar.map(k => etiquetaOP(k)).join(', ');
+    if(!t.guardada){
+      const ultima = e.sinGuardar.length === 1 && e.sinGuardar[0] === tid;
+      txt = `Guardar ${etiquetaOP(tid)}${ultima ? ' y pasar al análisis' : ''}`;
+      const errs = e.v.errores[tid] || [];
+      if(!e.prodOk){ listo = false; falta = 'Completa la producción en el paso 1.'; }
+      else if(errs.length){ listo = false; falta = errs[0] + (errs.length > 1 ? ` (y ${errs.length - 1} más)` : ''); }
+      else if(e.sinGuardar.length > 1) aviso = pend;
+    } else if(e.sinGuardar.length){ txt = `Ir a ${etiquetaOP(e.sinGuardar[0])}`; aviso = pend; }
+    else txt = 'Siguiente: análisis';
+  } else {
+    txt = correccion ? 'Guardar corrección' : 'Cerrar turno';
+    const f = faltanParaCerrar(e);
+    if(f.length){ listo = false; falta = (correccion ? 'Para guardar falta: ' : 'Para cerrar falta: ') + f.join(', '); }
+    else if(correccion && !REP.sucio){ listo = false; falta = 'Sin cambios que guardar.'; }
+  }
+  $('b-paso').textContent = txt;
+  $('b-paso').classList.toggle('apagado', !listo);
+  $('b-anterior').classList.toggle('hide', REP.paso === 'prod');
+  $('barra-falta').textContent = falta || aviso;
+}
+function faltanParaCerrar(e){
+  const f = [];
+  if(!e.prodOk) f.push('completar la producción');
+  else if(e.v.n) f.push('corregir ' + listaY([...new Set(Object.keys(e.v.errores).map(k => etiquetaOP(k)))]));
+  if(e.sinGuardar.length) f.push('guardar ' + listaY(e.sinGuardar.map(k => etiquetaOP(k))));
+  if(prodAltas(e.calc).length) f.push('confirmar la productividad');
+  f.push(...revisarAnalisis(e.calc).faltan);
+  return f;
+}
+
+/* ── Paso 1: Producción ── */
+function htmlPasoProd(){
+  const d = REP.data, area = CAT.areas[d.area] || {}, lista = tramosOrdenados(d);
+  const sinDatos = !REP.existe && !REP.sucio && !lista.some(([, t]) => tramoConDatos(t));
+  return `<p class="rp-intro">Pasa lo que trae el reporte del operador. Los minutos y el tipo de etiqueta se calculan solos.</p>
+    <div id="cap-tramos">${lista.map(([tid, t], i) => htmlTramo(tid, t, i, area, lista.length)).join('')}</div>
+    <div class="fila-botones">
+      <button class="btn btn-2" data-c="agregarOP">+ Corrió otra OP en este turno</button>
+      ${sinDatos ? '<button class="btn-link" data-c="noTrabajado">Este turno no se trabajó</button>' : ''}
+    </div>`;
+}
+function htmlTramo(tid, t, i, area, n){
+  const T = `data-t="${tid}"`, ant = REP.anterior;
+  const copiar = i === 0 && ant && !t.op && !t.etiqueta;
+  const usaMerma = !!((area.indicadores || {}).merma);
   const extra = (area.camposExtra || []).map(f => `<div><label>${esc(f.nombre)}</label>
      <input inputmode="decimal" data-c="extra" ${T} data-f="${esc(f.id)}" value="${esc((t.extra || {})[f.id] ?? '')}"></div>`).join('');
   return `<div class="tramo ${t.prueba ? 'prueba' : ''}" id="tr-${tid}">
     <div class="tramo-cab"><span class="tramo-num">OP ${i + 1}${t.op ? ' · ' + esc(t.op) : ''}</span>
-      ${tramoConDatos(t) ? `<button class="btn-plegar" data-c="plegar" ${T} title="Plegar">Plegar ▴</button>` : ''}
-      ${Object.keys(REP.data.tramos).length > 1 ? `<button class="btn-quitar" data-c="deltramo" ${T}>Quitar</button>` : ''}</div>
-    <div class="row c4">
-      <div><label>Nómina del operador</label><input inputmode="numeric" data-c="tramo" ${T} data-f="operadorNomina" value="${esc(t.operadorNomina || '')}">
+      <span class="pill p-green pill-guardada ${t.guardada ? '' : 'hide'}" id="g-${tid}">✓ guardada</span>
+      ${n > 1 ? `<button class="btn-quitar" data-c="deltramo" ${T}>Quitar esta OP</button>` : ''}</div>
+    ${copiar ? `<button class="copiar-ant" data-c="copiarAnt" ${T}><b>Sigue la OP del turno anterior</b><br>
+      <span class="mini">OP ${esc(ant.op)}${ant.etiqueta ? ' · etiqueta ' + esc(ant.etiqueta) : ''}${ant.operadorNomina ? ' · operador ' + esc(ant.operadorNomina) : ''}</span></button>` : ''}
+    <div class="op-campos">
+      <div class="ancho"><label for="in-nom-${tid}">Nómina del operador</label><input id="in-nom-${tid}" inputmode="numeric" data-c="tramo" ${T} data-f="operadorNomina" value="${esc(t.operadorNomina || '')}">
         <div class="persona-nom" id="pn-${tid}">${esc(t.operadorNombre || '')}</div></div>
-      <div><label>Hora de inicio</label><input type="time" data-c="tramo" ${T} data-f="inicio" value="${esc(t.inicio || '')}"></div>
-      <div><label>Hora de fin</label><input type="time" data-c="tramo" ${T} data-f="fin" value="${esc(t.fin || '')}"></div>
-      <div><label>Minutos</label><input readonly tabindex="-1" id="min-${tid}" value="${Calculo.minutos(t.inicio, t.fin) ?? ''}"></div>
-    </div>
-    <div class="row c4">
-      <div><label>Orden de producción</label><input data-c="tramo" ${T} data-f="op" value="${esc(t.op || '')}"></div>
-      <div><label>Etiqueta</label><input data-c="tramo" ${T} data-f="etiqueta" value="${esc(t.etiqueta || '')}"></div>
-      <div><label>${esc(area.campoProduccion || 'Cantidad')}</label><input inputmode="decimal" data-c="tramo" ${T} data-f="cantidad" value="${t.cantidad ?? ''}">
+      <div><label for="in-op-${tid}">Orden de producción</label><input id="in-op-${tid}" data-c="tramo" ${T} data-f="op" value="${esc(t.op || '')}"></div>
+      <div><label for="in-etq-${tid}">Etiqueta</label><input id="in-etq-${tid}" data-c="tramo" ${T} data-f="etiqueta" value="${esc(t.etiqueta || '')}"></div>
+      <div class="ancho"><label for="in-cant-${tid}">${esc(area.campoProduccion || 'Cantidad')}</label><input id="in-cant-${tid}" inputmode="decimal" data-c="tramo" ${T} data-f="cantidad" value="${t.cantidad ?? ''}">
         ${area.aMetros ? `<div class="persona-nom" id="am-${tid}"></div>` : ''}</div>
-      <div><label>Tipo de etiqueta <span class="mini tipo-nota">${t.tipoAuto ? '(de la galería)' : ''}</span></label><select data-c="tramo" ${T} data-f="tipoEtiqueta" ${t.tipoAuto ? 'disabled title="Sale de la galería de etiquetas de Control de Procesos"' : ''}>
-        ${['','E','M','A'].map(v => `<option value="${v}" ${String(t.tipoEtiqueta || '') === v ? 'selected' : ''}>${{'':'—',E:'E · Envolvente',M:'M · Manga',A:'A · Autoadherible'}[v]}</option>`).join('')}</select></div>
+      <div class="ancho c-hor"><label for="in-ini-${tid}">Horario</label><div class="horas">
+        <input id="in-ini-${tid}" type="time" aria-label="Hora de inicio" data-c="tramo" ${T} data-f="inicio" value="${esc(t.inicio || '')}"><span>a</span>
+        <input type="time" aria-label="Hora de fin" data-c="tramo" ${T} data-f="fin" value="${esc(t.fin || '')}">
+        <span class="min" id="min-${tid}">${minTxt(t)}</span></div></div>
     </div>
     <div id="etq-${tid}">${htmlEtiqueta(t, tid)}</div>
+    <div class="row c4 ${usaMerma && t.etiqueta && !t.tipoAuto ? '' : 'hide'}" id="tipo-${tid}"><div style="max-width:320px"><label>Tipo de etiqueta</label>
+      <select data-c="tramo" ${T} data-f="tipoEtiqueta">${['', 'E', 'M', 'A'].map(v => `<option value="${v}" ${String(t.tipoEtiqueta || '') === v ? 'selected' : ''}>${{'': '—', E: 'E · Envolvente', M: 'M · Manga', A: 'A · Autoadherible'}[v]}</option>`).join('')}</select></div></div>
     ${area.aMetros === 'desarrollo' ? `<div id="des-${tid}">${htmlDesarrollo(t, tid)}</div>` : ''}
-    ${!extra ? '' : (area.camposExtra || []).length > 2
-      ? `<details class="extra" ${Object.keys(t.extra || {}).length ? 'open' : ''}><summary>${esc((area.camposExtra || []).length + ' campos de sustrato y material')}</summary><div class="row c4">${extra}</div></details>`
-      : `<div class="row c4">${extra}</div>`}
-    ${htmlBloque(tid, t, 'paros', area)}
-    ${htmlBloque(tid, t, 'merma', area)}
-    <div class="row" style="margin-top:4px">
-      <div style="flex:3 1 260px"><label>Comentarios</label><input data-c="tramo" ${T} data-f="comentarios" value="${esc(t.comentarios || '')}"></div>
-      <div style="flex:1 1 150px"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px;color:var(--text)">
-        <input type="checkbox" style="width:auto" data-c="tramo" ${T} data-f="prueba" ${t.prueba ? 'checked' : ''}
-          title="Corrida de prueba para el cliente o de un material nuevo (en el Excel, PRUEBA = X). Sus metros y paros se ven en el turno, pero no cuentan en los indicadores.">
-        Corrida de prueba <span class="mini">(no cuenta en los indicadores)</span></label></div>
-    </div>
+    <details class="extra" ${Object.keys(t.extra || {}).length || t.comentarios || t.prueba ? 'open' : ''}><summary>${extra ? 'Material, comentarios y corrida de prueba' : 'Comentarios y corrida de prueba'} (opcional)</summary>
+      ${extra ? `<div class="row c4">${extra}</div>` : ''}
+      <div class="row" style="margin-top:4px">
+        <div style="flex:3 1 260px"><label>Comentarios</label><input data-c="tramo" ${T} data-f="comentarios" value="${esc(t.comentarios || '')}"></div>
+        <div style="flex:1 1 150px"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px;color:var(--text)">
+          <input type="checkbox" style="width:auto" data-c="tramo" ${T} data-f="prueba" ${t.prueba ? 'checked' : ''}
+            title="Corrida de prueba para el cliente o de un material nuevo (en el Excel, PRUEBA = X). Sus metros y paros se ven en el turno, pero no cuentan en los indicadores.">
+          Corrida de prueba <span class="mini">(no cuenta en los indicadores)</span></label></div>
+      </div>
+    </details>
     <div class="errores" id="err-${tid}"></div>
   </div>`;
 }
@@ -2436,89 +2750,372 @@ function htmlEtiqueta(t, tid){
   if(t.etiquetaSinConsulta) return '<div class="etq-info no">No se pudo consultar la galería de etiquetas de Control de Procesos. Elige el tipo a mano; el reporte se guarda igual.</div>';
   return '';
 }
-function htmlBloque(tid, t, tipo, area){
-  if(tipo === 'merma' && esAcond(REP.data.area)) return htmlBloqueMermaAcond(tid, t, area);
-  const tipoCat = tipo === 'paros' ? 'paro' : 'merma';
-  const lista = conceptosDe(REP.data.area, tipoCat);
-  const usados = t[tipo] || {};
-  const libres = lista.filter(([id]) => !usados[id]);
-  // SPEC-007: los ocho más usados como botones; «Otro» siempre en «Más conceptos»
-  const botones = libres.filter(([, c]) => c.categoria !== 'otra').slice(0, 8);
-  const resto = libres.filter(x => !botones.includes(x));
-  const unidad = tipo === 'paros' ? 'min' : (area.unidad === 'metros' ? 'm' : area.unidad || '');
-  const total = Object.values(usados).reduce((s, v) => s + (Number(tipo === 'paros' ? v.min : v.cant) || 0), 0);
-  // Apilados en el orden en que se escogieron (`n`); los que no lo tienen
-  // (importados o de antes de la 1.2.1) van primero, en el orden del catálogo.
-  const pos = id => { const i = lista.findIndex(x => x[0] === id); return i < 0 ? 1e6 : i; };
-  const filas = Object.keys(usados).sort((a, b) => (Number(usados[a].n) || 0) - (Number(usados[b].n) || 0) || pos(a) - pos(b))
-    .map(id => htmlConcepto(tid, tipo, id, CAT.conceptos[id] || {nombre:id, pide:[]}, usados[id], unidad));
-  return `<div class="bloque">
-    <div class="bloque-t">${tipo === 'paros' ? 'Paros (minutos)' : 'Merma (' + esc(area.unidad || 'metros') + ')'}<span class="tot" id="tot-${tipo}-${tid}">${total ? n0(total) + ' ' + unidad : ''}</span></div>
-    <div>${filas.join('')}</div>
-    <div class="chips">${botones.map(([id, c]) => `<button class="chip" data-c="add" data-t="${tid}" data-tipo="${tipo}" data-id="${id}">+ ${esc(c.nombre)}</button>`).join('')}
-      ${resto.length ? `<select data-c="addsel" data-t="${tid}" data-tipo="${tipo}"><option value="">Más conceptos…</option>
-        ${resto.map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select>` : ''}</div>
-  </div>`;
-}
-function htmlBloqueMermaAcond(tid, t, area){
-  const aid = REP.data.area, lista = conceptosDe(aid, 'merma'), usados = t.merma || {};
-  const u = mermaEnKg(REP.data) ? 'kg' : 'm';
-  const pos = id => { const i = lista.findIndex(x => x[0] === id); return i < 0 ? 1e6 : i; };
-  const filas = ids => ids.sort((a, b) => (Number(usados[a].n) || 0) - (Number(usados[b].n) || 0) || pos(a) - pos(b))
-    .map(id => htmlConcepto(tid, 'merma', id, CAT.conceptos[id] || {nombre: id, pide: []}, usados[id], u)).join('');
-  const chips = (libres, max) => {
-    const botones = libres.filter(([, c]) => c.categoria !== 'otra').slice(0, max), resto = libres.filter(x => !botones.includes(x));
-    return `<div class="chips">${botones.map(([id, c]) => `<button class="chip" data-c="add" data-t="${tid}" data-tipo="merma" data-id="${id}">+ ${esc(c.nombre)}</button>`).join('')}
-      ${resto.length ? `<select data-c="addsel" data-t="${tid}" data-tipo="merma"><option value="">Más conceptos…</option>
-        ${resto.map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select>` : ''}</div>`;
+
+/* ── Paso 2: Paros y merma, por OP ── */
+function htmlPasoParos(){
+  const d = REP.data, area = CAT.areas[d.area] || {}, lista = tramosOrdenados(d), varias = lista.length > 1;
+  if(!REP.opSel || !d.tramos[REP.opSel]) REP.opSel = (lista.find(([, t]) => !t.guardada) || lista[0] || [])[0];
+  const tid = REP.opSel, t = d.tramos[tid]; if(!t) return '';
+  const i = lista.findIndex(([k]) => k === tid), deOP = varias ? ` de la OP ${i + 1}` : '';
+  const tab = REP.tab === 'merma' ? 'merma' : 'paros', uM = unidadMerma(d), fM = v => uM === 'kg' ? n1(v) : n0(v);
+  const M = Calculo.minutos(t.inicio, t.fin) || 0, P = sumaTipo(t, 'paros'), Mer = sumaTipo(t, 'merma');
+  const sel = !varias ? '' : `<div class="op-sel-t">¿De qué OP vas a registrar?</div><div class="op-sel">${lista.map(([k, x], j) => {
+    const mx = Calculo.minutos(x.inicio, x.fin) || 0, px = sumaTipo(x, 'paros');
+    return `<button data-c="opSel" data-t="${k}" class="${k === tid ? 'sel' : ''} ${x.guardada ? 'lista' : ''} ${mx && px > mx ? 'mal' : ''}" aria-pressed="${k === tid}">
+      <b>OP ${j + 1}${x.op ? ' · ' + esc(x.op) : ''}</b><span class="h">${esc(x.inicio || '…')} a ${esc(x.fin || '…')}</span>
+      <span class="r">Paros ${n0(px)} min · merma ${fM(sumaTipo(x, 'merma'))} ${esc(uM)}</span><span class="e">${x.guardada ? '✓ Guardada' : 'Sin guardar'}</span></button>`;
+  }).join('')}</div>`;
+  const guardada = t.guardada ? `<div class="aviso aviso-green">✓ <b>${etiquetaOP(tid, true)} guardada.</b> Si cambias algo, tendrás que volver a guardarla.</div>` : '';
+  const tabs = `<div class="tabs2" role="tablist">
+    <button role="tab" data-c="tab" data-tab="paros" class="${tab === 'paros' ? 'on' : ''}" aria-selected="${tab === 'paros'}">Paros · ${n0(P)} min</button>
+    <button role="tab" data-c="tab" data-tab="merma" class="${tab === 'merma' ? 'on' : ''}" aria-selected="${tab === 'merma'}">Merma · ${fM(Mer)} ${esc(uM)}</button></div>`;
+  const resumen = tab === 'paros'
+    ? `<div class="tiempo"><div class="tt"><span>${varias ? `Tiempo de la OP ${i + 1} · ${esc(t.inicio || '…')} a ${esc(t.fin || '…')}` : 'Tiempo del turno'}</span><b style="color:var(--text)">${n0(M)} min</b></div>
+        <div class="tbar"><i class="t" style="width:${M ? Math.max(0, Math.round(100 * (M - P) / M)) : 100}%"></i><i class="p" style="width:${M ? Math.min(100, Math.round(100 * P / M)) : 0}%"></i></div>
+        <div class="tleyenda"><span>Trabajando ${n0(Math.max(0, M - P))} min</span><span class="p">Parada ${n0(P)} min</span></div>
+        ${M && P > M ? `<div class="errores" style="font-weight:600">Los paros${deOP} suman más que su tiempo (${n0(M)} min). Revisa los minutos.</div>` : ''}</div>`
+    : `<div class="tiempo" style="font-size:14px">Merma${deOP}: <b>${fM(Mer)} ${esc(uM)}</b> sobre <b>${n0(metrosDe(t, d.area))} ${esc(unidadProd(d))}</b> producidos.
+        ${uM === 'kg' ? '<div class="nota" style="margin:4px 0 0">Se pesa en kilos: la app la estima en metros, pero no cuenta en los indicadores hasta que el área la capture en metros.</div>' : ''}
+        ${esAcond(d.area) ? `<div class="acond-resumen mini" id="ar-${tid}" style="margin-top:4px">${htmlResumenAcond(t, d)}</div>` : ''}</div>`;
+  const reg = t[tab] || {}, catalogo = conceptosDe(d.area, tab === 'paros' ? 'paro' : 'merma');
+  const pos = id => { const k = catalogo.findIndex(x => x[0] === id); return k < 0 ? 1e6 : k; };
+  const filas = Object.keys(reg).sort((a, b) => (Number(reg[a].n) || 0) - (Number(reg[b].n) || 0) || pos(a) - pos(b)).map(id => {
+    const c = CAT.conceptos[id] || {nombre: id}, v = reg[id], det = textoDetalle(v), org = tab === 'merma' && origenEn(id, d.area);
+    const sub = [org ? 'de ' + (ORIGEN_NOM[org] || org) : '', det].filter(Boolean).join(' · ');
+    return `<button class="reg" data-c="editConc" data-t="${tid}" data-tipo="${tab}" data-id="${id}"><span class="n"><b>${esc(c.nombre)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      <span class="v">${tab === 'paros' ? n0(v.min) + ' min' : fM(v.cant) + ' ' + esc(uM)}</span></button>`;
+  });
+  const libres = catalogo.filter(([id]) => !reg[id]);
+  const grupo = (l, max, titulo, g) => {
+    const botones = l.filter(([, c]) => c.categoria !== 'otra').slice(0, max), resto = l.filter(x => !botones.includes(x));
+    if(!botones.length && !resto.length) return '';
+    return `${titulo ? `<div class="mini" style="font-weight:600;margin:2px 0 6px">${esc(titulo)}</div>` : ''}<div class="tiles">
+      ${botones.map(([id, c]) => `<button class="tile" data-c="add" data-t="${tid}" data-tipo="${tab}" data-id="${id}">+ ${esc(c.nombre)}${g === 'previo' ? ' · ' + esc(ORIGEN_NOM[origenEn(id, d.area)] || '') : ''}</button>`).join('')}
+      ${resto.length ? `<button class="tile otro" data-c="masConc" data-t="${tid}" data-tipo="${tab}" data-grupo="${g || ''}">Otro concepto…</button>` : ''}</div>`;
   };
-  const propios = lista.filter(([id]) => !origenEn(id, aid)), previos = lista.filter(([id]) => origenEn(id, aid));
-  const total = Object.values(usados).reduce((s, v) => s + (Number(v.cant) || 0), 0);
-  return `<div class="bloque">
-    <div class="bloque-t">Merma (${u === 'kg' ? 'kg pesados' : 'metros'})<span class="tot" id="tot-merma-${tid}">${total ? (u === 'kg' ? n1(total) : n0(total)) + ' ' + u : ''}</span></div>
-    ${u === 'kg' ? '<div class="nota" style="margin:0 0 4px">Se pesa en kilos: la app la estima en metros, pero no cuenta en los indicadores hasta que el área la capture en metros.</div>' : ''}
-    <div class="sub-merma">De ${esc(area.nombre.toLowerCase())}</div>
-    <div>${filas(Object.keys(usados).filter(id => !origenEn(id, aid)))}</div>
-    ${chips(propios.filter(([id]) => !usados[id]), 6)}
-    ${previos.length ? `<div class="sub-merma">Que viene de otro proceso <span class="mini">(se ve aquí, se le carga a quien la generó)</span></div>
-    <div>${filas(Object.keys(usados).filter(id => origenEn(id, aid)))}</div>
-    ${chips(previos.filter(([id]) => !usados[id]).map(([id, c]) => [id, Object.assign({}, c, {nombre: c.nombre + ' · ' + ORIGEN_NOM[origenEn(id, aid)]})]), 4)}` : ''}
-    <div class="acond-resumen" id="ar-${tid}"></div>
-  </div>`;
+  const tiles = tab === 'merma' && esAcond(d.area)
+    ? grupo(libres.filter(([id]) => !origenEn(id, d.area)), 6, 'De ' + (area.nombre || '').toLowerCase(), 'propio')
+      + grupo(libres.filter(([id]) => origenEn(id, d.area)), 4, 'Que viene de otro proceso (se ve aquí, se le carga a quien la generó)', 'previo')
+    : grupo(libres, 8);
+  return `${sel}${guardada}${tabs}<div class="p2"><div>${resumen}
+      <div class="sub2">${tab === 'paros' ? 'Paros' : 'Merma'}${varias ? deOP : ' que registraste'}</div>
+      ${filas.length ? filas.join('') : `<p class="mini" style="margin:4px 0 12px">${tab === 'paros' ? `Todavía no hay paros${deOP}. Si la máquina no paró, guarda la OP.` : `Todavía no hay merma${deOP}.`}</p>`}
+      <div class="errores" id="err-${tid}"></div></div>
+    <div><div class="sub2">${tab === 'paros' ? `¿Qué paró la máquina${varias ? ' en la OP ' + (i + 1) : ''}?` : `¿Dónde hubo merma${varias ? ' en la OP ' + (i + 1) : ''}?`}</div>${tiles}</div></div>`;
 }
-function htmlConcepto(tid, tipo, id, c, v, unidad){
-  const campo = tipo === 'paros' ? 'min' : 'cant';
-  const A = `data-t="${tid}" data-tipo="${tipo}" data-id="${id}"`;
-  const det = (c.pide || []).map(f => htmlDetalleCampo(A, f, (v.det || {})[f])).join('');
-  return `<div class="concepto" id="cc-${tid}-${tipo}-${id}">
-    <div class="concepto-fila">
-      <div class="concepto-nom">${esc(c.nombre)}${c.minimoDetalle ? `<small>Pide detalle desde ${c.minimoDetalle} ${unidad}</small>` : ''}</div>
-      <div class="concepto-val"><input inputmode="decimal" placeholder="${unidad}" data-c="val" ${A} value="${v[campo] ?? ''}"></div>
-      <button class="btn-quitar" data-c="del" ${A} aria-label="Quitar">✕</button>
-    </div>
-    ${det ? `<div class="detalle">${det}</div>` : ''}
-  </div>`;
+
+/* ── Ventana de un concepto: cantidad y el detalle que exige, en el momento ── */
+let MC = null;
+const RAPIDOS = {paros: [5, 10, 15, 20, 30, 45, 60, 90], m: [20, 50, 100, 200, 300, 500], kg: [0.5, 1, 2, 5, 10, 20]};
+const detVisible = (c, v) => !(c.minimoDetalle > 0) || (Number(v) || 0) >= c.minimoDetalle;
+function faltaMC(){
+  const c = CAT.conceptos[MC.id] || {pide: []}, f = [];
+  if(!(Number(MC.val) > 0)) f.push(MC.tipo === 'paros' ? 'los minutos' : 'la cantidad');
+  if(detVisible(c, MC.val)) (c.pide || []).forEach(k => {
+    const D = DETALLES[k]; if(!D || !D.obligatorio) return;
+    const x = MC.det[k], et = D.et.replace(/[¿?]/g, '').toLowerCase();
+    if(x == null || String(x).trim() === '') f.push(et);
+    else if(D.min && String(x).trim().length < D.min) f.push(`${et} (al menos ${D.min} caracteres)`);
+  });
+  return f;
 }
-function htmlDetalleCampo(A, f, val){
-  const D = DETALLES[f]; if(!D) return '';
-  const et = esc(D.et) + (D.obligatorio ? '' : ' <span style="font-weight:400;color:var(--text3)">(opcional)</span>');
-  const B = `${A} data-d="${f}"`;
-  if(D.tipo === 'sino') return `<div><label>${et}</label><div class="sino">
-      <button type="button" data-c="sino" ${B} data-v="si" class="${val === 'si' ? 'on' : ''}">Sí</button>
-      <button type="button" data-c="sino" ${B} data-v="no" class="${val === 'no' ? 'on' : ''}">No</button></div></div>`;
-  if(D.tipo === 'opcion') return `<div><label>${et}</label><select data-c="det" ${B}><option value=""></option>
-      ${D.opciones.map(o => `<option ${val === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
-  const tipoIn = D.tipo === 'numero' || D.tipo === 'nomina' ? 'inputmode="numeric"' : '';
-  const lista = D.sugerencias === 'componentes' ? 'list="dl-componentes"' : '';
-  return `<div><label>${et}</label><input ${tipoIn} ${lista} placeholder="${esc(D.ph || '')}" data-c="det" ${B} value="${esc(val ?? '')}"></div>`;
+function htmlDetalleMC(c){
+  if(!detVisible(c, MC.val)) return '';
+  return (c.pide || []).map(f => {
+    const D = DETALLES[f]; if(!D) return '';
+    const val = MC.det[f], et = `<label>${esc(D.et)}${D.obligatorio ? '' : ' <span style="font-weight:400;color:var(--text3)">(opcional)</span>'}</label>`;
+    const boton = (v, x, llena) => `<button type="button" data-mcf="${f}" data-mco="${esc(v)}" ${llena ? 'data-llena="1"' : ''} class="${val === v ? 'on' : ''}" aria-pressed="${val === v}">${esc(x)}</button>`;
+    if(D.tipo === 'sino') return et + `<div class="mc-ops">${boton('si', 'Sí')}${boton('no', 'No')}</div>`;
+    if(D.tipo === 'opcion') return et + `<div class="mc-ops">${D.opciones.map(o => boton(o, o)).join('')}</div>`;
+    const sug = D.sugerencias === 'componentes' ? (COMPONENTES[REP.data.maquina] || []).slice(0, 6) : [];
+    return et + (sug.length ? `<div class="mc-ops" style="margin-bottom:6px">${sug.map(o => boton(o, o, true)).join('')}</div>` : '')
+      + `<input ${D.tipo === 'numero' || D.tipo === 'nomina' ? 'inputmode="numeric"' : ''} ${D.sugerencias === 'componentes' ? 'list="dl-componentes"' : ''}
+          placeholder="${esc(D.ph || '')}" data-mcd="${f}" aria-label="${esc(D.et)}" value="${esc(val ?? '')}">`;
+  }).join('');
+}
+function modalConcepto(tid, tipo, id){
+  const d = REP.data, t = d.tramos[tid]; if(!t || !tipo || !id) return;
+  const c = CAT.conceptos[id] || {nombre: id, pide: []}, reg = (t[tipo] || {})[id];
+  const campo = tipo === 'paros' ? 'min' : 'cant', u = tipo === 'paros' ? 'min' : unidadMerma(d);
+  const uTxt = tipo === 'paros' ? 'minutos' : u === 'kg' ? 'kg' : u === 'm' ? 'metros' : u;
+  MC = {tid, tipo, id, existe: !!reg, val: reg ? num(reg[campo]) : null, det: Object.assign({}, (reg && reg.det) || {})};
+  const varias = tramosOrdenados(d).length > 1, org = tipo === 'merma' && origenEn(id, d.area);
+  const rap = tipo === 'paros' ? RAPIDOS.paros : u === 'kg' ? RAPIDOS.kg : RAPIDOS.m;
+  abrirModal(`<div class="modal-t" id="mc-tit">${esc(c.nombre)}${varias ? ' · ' + etiquetaOP(tid) : ''}</div>
+    ${org ? `<div class="mini">La generó ${esc(ORIGEN_NOM[org] || org)}: se ve aquí, pero se le carga a ese proceso.</div>` : ''}
+    <label for="mc-val">${tipo === 'paros' ? '¿Cuántos minutos?' : `¿Cuánta merma? (${esc(uTxt)})`}</label>
+    <div class="mc-val"><input id="mc-val" inputmode="decimal" value="${MC.val ?? ''}" autofocus><span class="mini">${esc(uTxt)}</span></div>
+    <div class="mc-rapidos">${rap.map(r => `<button type="button" data-v="${r}">${r}</button>`).join('')}</div>
+    <div id="mc-det"></div>
+    <div class="errores" id="mc-err"></div>
+    <div class="modal-pie">${MC.existe ? '<button class="btn btn-2" id="mc-quitar" style="margin-right:auto;color:var(--red)">Quitar de la lista</button>' : ''}
+      <button class="btn btn-2" id="mc-no">Cancelar</button><button class="btn" id="mc-ok">Agregar</button></div>`, {hoja: true});
+  const inp = $('mc-val'), caja = $('mc-det');
+  let visible = detVisible(c, MC.val);
+  const pintarDet = () => { caja.innerHTML = htmlDetalleMC(c); };
+  const actualizar = () => {
+    const f = faltaMC(), b = $('mc-ok');
+    b.classList.toggle('apagado', f.length > 0);
+    b.style.background = f.length ? '#C9D3E1' : ''; b.style.color = f.length ? '#3D4B60' : '';
+    b.textContent = f.length ? 'Falta: ' + f.join(', ') : MC.existe ? 'Guardar cambio'
+      : `Agregar ${tipo === 'paros' ? n0(MC.val) + ' min' : (u === 'kg' ? n1(MC.val) : n0(MC.val)) + ' ' + u}`;
+  };
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); $('mc-ok').click(); } });
+  inp.addEventListener('input', () => { MC.val = num(inp.value); const v = detVisible(c, MC.val); if(v !== visible){ visible = v; pintarDet(); } actualizar(); });
+  $('modal-box').querySelector('.mc-rapidos').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if(!b) return; inp.value = b.dataset.v; inp.dispatchEvent(new Event('input'));
+  });
+  caja.addEventListener('input', e => {
+    const x = e.target.closest('[data-mcd]'); if(!x) return;
+    const v = x.value.trim(); if(v) MC.det[x.dataset.mcd] = v; else delete MC.det[x.dataset.mcd];
+    caja.querySelectorAll(`[data-mcf="${x.dataset.mcd}"]`).forEach(b => { b.classList.toggle('on', b.dataset.mco === v); b.setAttribute('aria-pressed', b.dataset.mco === v); });
+    actualizar();
+  });
+  caja.addEventListener('click', e => {
+    const b = e.target.closest('[data-mco]'); if(!b) return;
+    const f = b.dataset.mcf, v = b.dataset.mco;
+    if(MC.det[f] === v) delete MC.det[f]; else MC.det[f] = v;
+    caja.querySelectorAll(`[data-mcf="${f}"]`).forEach(x => { x.classList.toggle('on', x.dataset.mco === MC.det[f]); x.setAttribute('aria-pressed', x.dataset.mco === MC.det[f]); });
+    if(b.dataset.llena){ const tx = caja.querySelector(`[data-mcd="${f}"]`); if(tx) tx.value = MC.det[f] || ''; }
+    actualizar();
+  });
+  $('mc-no').onclick = () => cerrarModal();
+  if($('mc-quitar')) $('mc-quitar').onclick = () => {
+    delete t[tipo][id]; quitarMarcaGuardada(tid); marcarCambio(); cerrarModal(); pintarPaso();
+  };
+  $('mc-ok').onclick = () => {
+    const f = faltaMC();
+    if(f.length){ $('mc-err').innerHTML = f.map(m => `<div>Falta ${esc(m)}.</div>`).join(''); return; }
+    t[tipo] = t[tipo] || {};
+    const n = MC.existe ? t[tipo][id].n : Object.values(t[tipo]).reduce((m, v) => Math.max(m, Number(v.n) || 0), 0) + 1;
+    const det = {};
+    if(detVisible(c, MC.val)) (c.pide || []).forEach(k => { const x = MC.det[k]; if(x != null && String(x).trim() !== '') det[k] = String(x).trim(); });
+    const nuevo = {[campo]: MC.val};
+    if(n) nuevo.n = n;
+    if(Object.keys(det).length) nuevo.det = det;
+    t[tipo][id] = nuevo;
+    quitarMarcaGuardada(tid); marcarCambio(); cerrarModal(); pintarPaso();
+  };
+  pintarDet(); actualizar();
+}
+/** «Otro concepto…»: los que no salen como botón. */
+function modalMasConceptos(tid, tipo, grupo){
+  const d = REP.data, t = d.tramos[tid]; if(!t) return;
+  const reg = t[tipo] || {}, acond = tipo === 'merma' && esAcond(d.area);
+  let lista = conceptosDe(d.area, tipo === 'paros' ? 'paro' : 'merma').filter(([id]) => !reg[id]);
+  if(acond) lista = lista.filter(([id]) => grupo === 'previo' ? origenEn(id, d.area) : !origenEn(id, d.area));
+  const max = acond ? (grupo === 'previo' ? 4 : 6) : 8;
+  const botones = lista.filter(([, c]) => c.categoria !== 'otra').slice(0, max), resto = lista.filter(x => !botones.includes(x));
+  abrirModal(`<div class="modal-t">Otro concepto de ${tipo === 'paros' ? 'paro' : 'merma'}</div>
+    <div class="mc-lista">${resto.map(([id, c]) => `<button data-mid="${id}">${esc(c.nombre)}</button>`).join('')}</div>
+    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button></div>`, {hoja: true});
+  $('modal-box').querySelector('.mc-lista').onclick = e => { const b = e.target.closest('[data-mid]'); if(b) modalConcepto(tid, tipo, b.dataset.mid); };
+}
+
+/* ── Guardar una OP (SPEC-021): no le falta nada y sus paros caben en su tiempo ── */
+function quitarMarcaGuardada(tid){
+  const t = REP && REP.data.tramos[tid];
+  if(t && t.guardada){ delete t.guardada; const g = $('g-' + tid); if(g) g.classList.add('hide'); }
+}
+async function guardarOP(){
+  const e = estadoPasos(), tid = REP.opSel, t = REP.data.tramos[tid]; if(!t) return;
+  if(!e.prodOk){ REP.validarParaCerrar = true; return irPaso('prod', true); }
+  const errs = e.v.errores[tid] || [];
+  if(errs.length){
+    REP.validarParaCerrar = true; mostrarValidacion(validarReporte(REP.data, e.calc, true));
+    toast(`A ${etiquetaOP(tid)} le falta: ${errs[0]}`, true); return;
+  }
+  t.guardada = true; marcarCambio();
+  const resto = e.sinGuardar.filter(k => k !== tid);
+  if(resto.length){
+    const orden = e.lista.map(([k]) => k), pos = orden.indexOf(tid);
+    REP.opSel = resto.find(k => orden.indexOf(k) > pos) || resto[0]; REP.tab = 'paros';
+  } else REP.paso = 'analisis';
+  toast(`${etiquetaOP(tid, true).replace(/^La /, '')} guardada.`);
+  pintarPaso(); irArriba();
+  guardar('borrador', {silencioso: true});
+}
+
+/* ── Paso 3: Análisis y cierre ── */
+const MIN_SUCESO = 35;
+const ABREV_IND = {productividad: 'Prod.', velocidad: 'Vel.', disponibilidad: 'Disp.', merma: 'Merma', cambio: 'Cambio'};
+function tiposSucesoActivos(){ return Object.entries(CAT.tiposSuceso || {}).filter(([, c]) => c.activa).sort(porOrden); }
+const nombreSuceso = id => ((CAT.tiposSuceso || {})[id] || {}).nombre || id || '—';
+/** El borrador del análisis vive en el reporte mientras está en borrador; uno cerrado lo toma de su explicación. */
+function analisisDe(d){
+  const vacio = () => ({tipo: '', comentario: '', indicadores: []});
+  if(!d.analisis){
+    const nc = d.noCumplimiento, suc = nc ? Calculo.comoLista(nc.sucesos) : [];
+    d.analisis = {causa: nc ? nc.causaPrincipal || null : null,
+      sucesos: suc.length ? suc.map(s => ({tipo: s.tipo || '', comentario: s.comentario || '', indicadores: Calculo.comoLista(s.indicadores)}))
+        : [Object.assign(vacio(), nc && nc.explicacion ? {comentario: nc.explicacion} : {})]};
+  }
+  const A = d.analisis;
+  A.sucesos = Calculo.comoLista(A.sucesos).map(s => Object.assign(vacio(), s, {indicadores: Calculo.comoLista(s.indicadores)}));
+  if(!A.sucesos.length) A.sucesos.push(vacio());
+  if(!A.causa) A.causa = null;
+  return A;
+}
+function revisarAnalisis(calc){
+  const fuera = (calc && calc.fuera) || [], ids = fuera.map(f => f.id), A = analisisDe(REP.data);
+  const cat = Calculo.porCategoria(Object.values(REP.data.tramos || {}), CAT.conceptos);
+  const sugerida = Calculo.causaSugerida(cat, fuera) || null, causa = A.causa || sugerida;
+  const est = A.sucesos.map(s => {
+    const ind = (s.indicadores || []).filter(x => ids.includes(x)), largo = String(s.comentario || '').trim().length, f = [];
+    if(!s.tipo) f.push('elige el tipo de suceso');
+    if(largo < MIN_SUCESO) f.push(`escribe al menos ${MIN_SUCESO} caracteres (${largo} de ${MIN_SUCESO})`);
+    if(ids.length && !ind.length) f.push('marca a qué indicador le pegó');
+    return {ok: !f.length, ind, nota: f.length ? f.join(', ').replace(/^./, x => x.toUpperCase()) : '✓ Listo'};
+  });
+  const cub = new Set([].concat(...est.map(x => x.ind))), noCub = fuera.filter(f => !cub.has(f.id)), faltan = [];
+  if(fuera.length){
+    const buenos = est.filter(x => x.ok).length, malos = est.map((x, i) => x.ok ? null : i + 1).filter(Boolean);
+    if(!causa) faltan.push('elegir la causa principal');
+    if(!buenos) faltan.push('registrar al menos un suceso');
+    else if(malos.length) faltan.push('completar el suceso ' + listaY(malos.map(String)));
+    if(buenos && noCub.length) faltan.push('explicar ' + listaY(noCub.map(f => f.nombre.toLowerCase())) + ' con algún suceso');
+  }
+  return {sugerida, causa, est, noCub, marcoAlguno: cub.size > 0, faltan, cat};
+}
+const textoNoCubiertos = rv => rv.noCub.length && rv.marcoAlguno
+  ? `Ningún suceso explica ${listaY(rv.noCub.map(f => f.nombre.toLowerCase()), 'ni')}. Márcalo en un suceso o agrega otro.` : '';
+/** SPEC-006: productividad de 150% a 250% sin confirmar. */
+function prodAltas(calc){
+  const lista = tramosOrdenados(REP.data);
+  return lista.map(([tid, t]) => ({tid, t, c: calc.porTramo[tid], nom: etiquetaOP(tid)}))
+    .filter(x => x.c && x.c.prod != null && x.c.prod >= LIMITE.prodPregunta - 1e-9 && x.c.prod <= LIMITE.prodMax + 1e-9 && !prodConfirmada(x.t, x.c.prod));
+}
+function indicadoresAnalisis(calc){
+  const r = calc.turno, ind = calc.ind || {}, u = unidadProd(REP.data), out = [];
+  const est = (id, v) => v == null || !r.tramos ? null : calc.fuera.some(f => f.id === id) ? 'mal' : 'bien';
+  if(ind.productividad) out.push({id: 'productividad', nombre: 'Productividad', valor: pct(r.prod), obj: pct(Calculo.OBJ_PROD, 0) + ' o más', est: est('productividad', r.prod)});
+  if(ind.velocidad && r.objVel) out.push({id: 'velocidad', nombre: 'Velocidad', valor: r.vel == null ? '—' : n1(r.vel) + ' ' + u + '/min', obj: n0(r.objVel) + ' ' + u + '/min o más', est: est('velocidad', r.vel)});
+  if(ind.disponibilidad && r.objDisp) out.push({id: 'disponibilidad', nombre: 'Disponibilidad', valor: pct(r.disp), obj: pct(r.objDisp) + ' o más', est: est('disponibilidad', r.disp)});
+  if(ind.merma && r.objMerma != null) out.push({id: 'merma', nombre: 'Merma', valor: pct(r.mermaPct, 2), obj: pct(r.objMerma) + ' o menos', est: est('merma', r.mermaPct)});
+  if(ind.cambio && r.objCambio && r.cambios.length) out.push({id: 'cambio', nombre: 'Tiempo de cambio', valor: n0(Math.max(...r.cambios)) + ' min', obj: r.objCambio + ' min o menos', est: est('cambio', 1)});
+  return out;
+}
+function htmlPerdidas(){
+  const d = REP.data, lista = tramosOrdenados(d), varias = lista.length > 1, cats = {}, mermas = {}, uM = unidadMerma(d);
+  lista.forEach(([, t], j) => {
+    if(t.prueba) return;
+    Object.entries(t.paros || {}).forEach(([k, v]) => {
+      const cat = (CAT.conceptos[k] || {}).categoria || 'otra', m = Number(v.min) || 0; if(!m) return;
+      const x = cats[cat] = cats[cat] || {min: 0, partes: []}, det = textoDetalle(v);
+      x.min += m; x.partes.push(`${nombreConcepto(k)}${det ? ' (' + det + ')' : ''} ${n0(m)} min${varias ? ' en OP ' + (j + 1) : ''}`);
+    });
+    Object.entries(t.merma || {}).forEach(([k, v]) => { const q = Number(v.cant) || 0; if(q) mermas[k] = (mermas[k] || 0) + q; });
+  });
+  const ids = Object.keys(cats).sort((a, b) => (a === 'operacion') - (b === 'operacion') || cats[b].min - cats[a].min);
+  const max = Math.max(1, ...ids.map(k => cats[k].min));
+  const fM = v => uM === 'kg' ? n1(v) : n0(v), mIds = Object.keys(mermas).sort((a, b) => mermas[b] - mermas[a]), mMax = Math.max(1, ...mIds.map(k => mermas[k]));
+  const malMerma = (REP.calc.fuera || []).some(f => f.id === 'merma');
+  return `<section class="card"><div class="card-t">¿Dónde se perdió el tiempo?</div>
+    ${ids.length ? ids.map(k => `<div class="perd ${k === 'operacion' ? 'gris' : ''}">
+      <div class="t"><span>${esc(nombreCausa(k))}</span><span>${n0(cats[k].min)} min</span></div>
+      <div class="b"><i style="width:${Math.round(100 * cats[k].min / max)}%"></i></div><small>${esc(cats[k].partes.join(', '))}</small></div>`).join('')
+      : '<p class="mini">No hubo paros en este turno.</p>'}
+    ${malMerma && mIds.length ? `<div class="card-t" style="margin-top:16px">¿Dónde se fue la merma?</div>${mIds.map(k => `<div class="perd">
+      <div class="t"><span>${esc(nombreConcepto(k))}</span><span>${fM(mermas[k])} ${esc(uM)}</span></div>
+      <div class="b"><i style="width:${Math.round(100 * mermas[k] / mMax)}%"></i></div></div>`).join('')}` : ''}</section>`;
+}
+function htmlCausas(rv){
+  const cat = rv.cat, conDatos = Object.keys(cat).filter(k => k !== 'operacion' && ((cat[k].min || 0) > 0 || (cat[k].cant || 0) > 0))
+    .sort((a, b) => (cat[b].min - cat[a].min) || (cat[b].cant - cat[a].cant));
+  const chips = [...new Set([rv.sugerida, ...conDatos, rv.causa].filter(Boolean))];
+  const resto = causasActivas().filter(([id]) => !chips.includes(id));
+  return chips.map(k => `<button type="button" class="causa ${k === rv.causa ? 'on' : ''}" data-c="causa" data-causa="${esc(k)}" aria-pressed="${k === rv.causa}">${esc(nombreCausa(k))}${k === rv.sugerida ? ' · sugerida' : ''}</button>`).join('')
+    + (resto.length ? `<select data-a="causaOtra" aria-label="Otra causa"><option value="">Otra causa…</option>${resto.map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select>` : '');
+}
+function htmlSucesos(calc, rv){
+  const A = analisisDe(REP.data), tipos = tiposSucesoActivos();
+  return A.sucesos.map((s, i) => {
+    const e = rv.est[i];
+    return `<div class="suceso ${e.ok ? 'listo' : ''}" id="suc-${i}">
+      <div class="suceso-t"><span>Suceso ${i + 1}</span>${A.sucesos.length > 1 ? `<button class="btn-quitar" data-c="sucQuitar" data-i="${i}">Quitar</button>` : ''}</div>
+      <div class="suc-fila">
+        <div class="st"><label for="suc-tipo-${i}">Tipo de suceso</label><select id="suc-tipo-${i}" data-a="tipo" data-i="${i}"><option value="">Elige el tipo…</option>
+          ${tipos.map(([id, c]) => `<option value="${id}" ${s.tipo === id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
+          ${s.tipo && !tipos.some(([id]) => id === s.tipo) ? `<option value="${esc(s.tipo)}" selected>${esc(nombreSuceso(s.tipo))}</option>` : ''}</select></div>
+        <div class="sc"><label for="suc-com-${i}">Comentario</label><textarea id="suc-com-${i}" rows="2" data-a="com" data-i="${i}"
+          placeholder="Ej. El rodillo 3 llegó golpeado; se cambió a las 9:40 y se corrió más lento">${esc(s.comentario || '')}</textarea></div>
+      </div>
+      <div class="suc-ind-t">¿A qué indicador le pegó? <span style="font-weight:400;color:var(--text2)">(uno o más)</span></div>
+      <div class="suc-ind">${calc.fuera.map(f => { const on = (s.indicadores || []).includes(f.id);
+        return `<label class="${on ? 'on' : ''}" title="${esc(f.nombre)}"><input type="checkbox" data-a="ind" data-i="${i}" data-ind="${f.id}" ${on ? 'checked' : ''}> ${esc(ABREV_IND[f.id] || f.nombre)}</label>`; }).join('')}</div>
+      <div class="suc-nota ${e.ok ? 'ok' : ''}" id="suc-nota-${i}">${esc(e.nota)}</div></div>`;
+  }).join('');
+}
+function htmlPasoAnalisis(){
+  const d = REP.data, calc = REP.calc, r = calc.turno, u = unidadProd(d), fuera = calc.fuera;
+  const altas = prodAltas(calc).map(x => `<div class="aviso aviso-amber" id="pa-${x.tid}"><b>La productividad de ${esc(x.nom)} salió en ${pct(x.c.prod)}. ¿Es real?</b>
+      <div style="margin:4px 0 8px">Es muy alta para lo que esta máquina hace normalmente: produjo ${n0(x.t.cantidad)} ${esc(u)} y lo esperado para ese tiempo era ${n0(x.c.objProd)} ${esc(u)}. Revisa la cantidad, las horas y los paros.</div>
+      <div class="fila-botones"><button class="btn btn-sm" data-c="prodSi" data-t="${x.tid}">Sí, es real</button><button class="btn btn-sm btn-2" data-c="paso" data-p="prod">Revisar la producción</button></div></div>`).join('');
+  const filas = indicadoresAnalisis(calc);
+  const banner = !r.tramos ? '<div class="an-banner" style="background:var(--bg);color:var(--text2)">Solo hubo corrida de prueba: no se evalúa.</div>'
+    : fuera.length ? `<div class="an-banner mal">⚠ ${fuera.length === 1 ? '1 indicador debajo del objetivo' : fuera.length + ' indicadores debajo del objetivo'}</div>`
+    : '<div class="an-banner bien">✓ Turno en objetivo</div>';
+  const pr = r.prueba, est = mermaEnKg(d) && r.tramos ? estimadaTurno(d) : null;
+  const res = `<section class="card an-res">${banner}${filas.map(f => `<div class="ind-fila"><span class="n"><b>${esc(f.nombre)}</b><span>Objetivo ${esc(f.obj)}</span></span>
+      <span class="v">${esc(f.valor)}</span><span class="ind-est ${f.est || ''}">${f.est === 'mal' ? '✗ Debajo' : f.est === 'bien' ? '✓ Cumple' : 'Sin dato'}</span></div>`).join('')}
+    <div class="an-tot">Producido ${n0((r.L || 0) + (pr ? pr.L : 0))} ${esc(u)} · paros ${n0((r.P || 0) + (pr ? pr.P : 0))} min${r.X > 0 ? ` · no se le cuentan a la máquina: ${n0(r.X)} min` : ''}${pr && r.tramos ? ` · incluye prueba: ${n0(pr.L)} ${esc(u)} y ${n0(pr.P)} min, fuera de los indicadores` : ''}${est ? ` · merma estimada ${est.L > 0 ? '≈ ' + pct(est.est / est.L, 2) : '—'}${est.kgSin ? ' (sin ' + n1(est.kgSin) + ' kg que no se pudieron convertir)' : ''} · sin evaluar` : ''}</div></section>`;
+  let der;
+  if(fuera.length){
+    const rv = revisarAnalisis(calc);
+    der = `<section class="card an-why"><h2>¿Por qué no se cumplió?</h2>
+      <div style="font-size:13px;font-weight:600;color:#3D4B60;margin-bottom:8px">Causa principal</div>
+      <div class="causas" id="an-causas">${htmlCausas(rv)}</div>
+      ${rv.sugerida ? `<div class="mini" style="margin-top:8px">La app sugiere <b>${esc(nombreCausa(rv.sugerida))}</b> porque es donde se perdió más tiempo. Cámbiala si no fue así.</div>` : ''}
+      <div style="margin-top:14px"><div style="font-size:14px;font-weight:700">¿Qué pasó?</div>
+        <div class="mini">Registra cada suceso por separado: elige el tipo, escribe qué pasó y marca a qué indicador le pegó.</div></div>
+      <div id="an-sucesos">${htmlSucesos(calc, rv)}</div>
+      <div class="sin-cubrir" id="an-nocub">${esc(textoNoCubiertos(rv))}</div>
+      <button class="btn btn-2 btn-sm" data-c="sucAdd" style="margin-top:10px">+ Agregar otro suceso</button>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:16px;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto" id="an-acc"> Proponer acciones para que no se repita <span class="mini">(opcional)</span></label>
+      <div id="an-acc-campos" class="hide"></div>
+      <div class="errores" id="an-err"></div></section>`;
+  } else der = `<section class="card an-ok"><h2>${r.tramos ? 'Todo en objetivo' : 'Sin evaluar'}</h2>
+    <p class="mini" style="margin:0">${r.tramos ? 'No hace falta explicar nada.' : 'El turno solo tuvo corrida de prueba.'} Revisa que los datos estén bien y cierra el turno.</p></section>`;
+  return `${altas}<div class="an"><div class="an-izq">${res}${htmlPerdidas()}</div><div class="an-der">${der}</div></div>`;
+}
+function refrescarAnalisis(causas){
+  const rv = revisarAnalisis(REP.calc);
+  if(causas && $('an-causas')) $('an-causas').innerHTML = htmlCausas(rv);
+  rv.est.forEach((x, i) => {
+    const n = $('suc-nota-' + i); if(n){ n.textContent = x.nota; n.classList.toggle('ok', x.ok); }
+    const b = $('suc-' + i); if(b) b.classList.toggle('listo', x.ok);
+  });
+  const nc = $('an-nocub'); if(nc) nc.textContent = textoNoCubiertos(rv);
+  pintarBarra();
+}
+function repintarSucesos(){
+  const caja = $('an-sucesos'); if(!caja) return pintarPaso();
+  caja.innerHTML = htmlSucesos(REP.calc, revisarAnalisis(REP.calc));
+  refrescarAnalisis(false);
+}
+function cambiarAnalisis(el, e){
+  const A = analisisDe(REP.data), a = el.dataset.a;
+  if(a === 'causaOtra'){ if(e.type !== 'change' || !el.value) return; A.causa = el.value; marcarCambio(); refrescarAnalisis(true); return; }
+  const s = A.sucesos[+el.dataset.i]; if(!s) return;
+  if(a === 'tipo'){ if(e.type !== 'change') return; s.tipo = el.value; }
+  else if(a === 'com') s.comentario = el.value;
+  else if(a === 'ind'){
+    if(e.type !== 'change') return;
+    const set = new Set(s.indicadores || []);
+    if(el.checked) set.add(el.dataset.ind); else set.delete(el.dataset.ind);
+    s.indicadores = [...set]; el.closest('label').classList.toggle('on', el.checked);
+  } else return;
+  marcarCambio(); refrescarAnalisis(false);
 }
 
 /* ── Eventos de la captura (delegados) ── */
 function tramoDe(el){ return REP && REP.data.tramos[el.dataset.t]; }
 function alCambiar(e){
-  const el = e.target; if(!REP || !REP.editable || !el.dataset || !el.dataset.c) return;
+  const el = e.target; if(!REP || !REP.editable || !el.dataset) return;
+  if(el.dataset.a){ cambiarAnalisis(el, e); return; }
+  if(!el.dataset.c) return;
   const t = tramoDe(el); if(!t) return;
-  const c = el.dataset.c;
+  const c = el.dataset.c, tid = el.dataset.t;
   if(c === 'tramo'){
     const f = el.dataset.f;
     if(f === 'prueba'){ t.prueba = el.checked || null; el.closest('.tramo').classList.toggle('prueba', el.checked); }
@@ -2526,79 +3123,131 @@ function alCambiar(e){
     else if(f === 'cantidad') t.cantidad = num(el.value);
     else if(f === 'desarrolloManual'){ const v = num(el.value); if(v > 0) t.desarrolloManual = v; else delete t.desarrolloManual; }
     else t[f] = el.value.trim() === '' ? '' : (f === 'inicio' || f === 'fin' || f === 'comentarios' ? el.value : el.value.trim());
-    if(f === 'inicio' || f === 'fin') $('min-' + el.dataset.t).value = Calculo.minutos(t.inicio, t.fin) ?? '';
-    if(f === 'operadorNomina' && e.type === 'change') buscarOperador(el.dataset.t);
-    if(f === 'etiqueta' && e.type === 'change') buscarEtiqueta(el.dataset.t);
+    if(f === 'inicio' || f === 'fin'){ const m = $('min-' + tid); if(m) m.textContent = minTxt(t); }
+    if(f === 'inicio' && e.type === 'change') ajustarOPAnterior(tid);
+    if(f === 'operadorNomina' && e.type === 'change') buscarOperador(tid);
+    if(f === 'etiqueta' && e.type === 'change') buscarEtiqueta(tid);
     if(f === 'op' && e.type === 'change'){ cargarOP(t.op, REP.data.maquina).then(recalcular);
       const cab = el.closest('.tramo').querySelector('.tramo-num'); if(cab) cab.textContent = cab.textContent.split(' · ')[0] + (t.op ? ' · ' + t.op : ''); }
   } else if(c === 'extra'){
     t.extra = t.extra || {}; const v = num(el.value);
     if(v == null) delete t.extra[el.dataset.f]; else t.extra[el.dataset.f] = v;
-  } else if(c === 'val'){
-    const reg = t[el.dataset.tipo][el.dataset.id]; if(!reg) return;
-    reg[el.dataset.tipo === 'paros' ? 'min' : 'cant'] = num(el.value);
-  } else if(c === 'det'){
-    const reg = t[el.dataset.tipo][el.dataset.id]; if(!reg) return;
-    reg.det = reg.det || {};
-    if(el.value.trim() === '') delete reg.det[el.dataset.d]; else reg.det[el.dataset.d] = el.value.trim();
-  } else if(c === 'addsel' && e.type === 'change' && el.value){
-    agregarConcepto(el.dataset.t, el.dataset.tipo, el.value); return;
   } else return;
+  quitarMarcaGuardada(tid);
   marcarCambio(); recalcular();
+}
+/** Al escribir a qué hora empezó una OP, la anterior termina a esa hora (SPEC-021). */
+function ajustarOPAnterior(tid){
+  const d = REP.data, t = d.tramos[tid]; if(!t || !t.inicio) return;
+  const lista = tramosOrdenados(d), i = lista.findIndex(([k]) => k === tid); if(i < 1) return;
+  const [pid, p] = lista[i - 1], finTurno = hhmm(horarioTurno(d).fin);
+  const mi = Calculo.minutos(p.inicio, t.inicio), mf = Calculo.minutos(p.inicio, p.fin);
+  if(p.fin && p.fin !== finTurno && !(mi != null && mf != null && mi < mf)) return;
+  if(p.fin === t.inicio) return;
+  p.fin = t.inicio;
+  const inp = document.querySelector(`#tr-${pid} [data-f="fin"]`); if(inp) inp.value = p.fin;
+  const m = $('min-' + pid); if(m) m.textContent = minTxt(p);
+  quitarMarcaGuardada(pid);
 }
 function alClic(e){
   const el = e.target.closest('[data-c]'); if(!el || !REP || !REP.editable) return;
   const c = el.dataset.c, tid = el.dataset.t;
-  if(c === 'jornada'){ REP.data.jornada = +REP.data.jornada === 12 ? 8 : 12; marcarCambio(); pintarReporte(); return; }
-  if(c === 'cambiarTurno'){ modalCambiarTurno(); return; }
-  if(c === 'pasarTurno'){ pasarATurno(el.dataset.fecha, +el.dataset.turno, +el.dataset.jornada || 8); return; }
-  if(c === 'add') agregarConcepto(tid, el.dataset.tipo, el.dataset.id);
-  else if(c === 'del') quitarConcepto(tid, el.dataset.tipo, el.dataset.id);
-  else if(c === 'deltramo') quitarTramo(tid);
-  else if(c === 'desplegar'){ REP.plegados.delete(tid); pintarReporte(); const x = $('tr-' + tid); if(x) x.scrollIntoView({behavior:'smooth', block:'start'}); }
-  else if(c === 'plegar'){ REP.plegados.add(tid); pintarReporte(); }
-  else if(c === 'sino'){
-    const reg = REP.data.tramos[tid][el.dataset.tipo][el.dataset.id]; reg.det = reg.det || {};
-    reg.det[el.dataset.d] = reg.det[el.dataset.d] === el.dataset.v ? undefined : el.dataset.v;
-    if(reg.det[el.dataset.d] === undefined) delete reg.det[el.dataset.d];
-    el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === reg.det[el.dataset.d]));
-    marcarCambio(); recalcular();
+  if(c === 'volver') return volverATurnos();
+  if(c === 'paso') return irPaso(el.dataset.p, true);
+  if(c === 'jornada') return cambiarJornada();
+  if(c === 'cambiarTurno') return modalCambiarTurno();
+  if(c === 'pasarTurno') return pasarATurno(el.dataset.fecha, +el.dataset.turno, +el.dataset.jornada || 8);
+  if(c === 'agregarOP') return agregarTramo();
+  if(c === 'deltramo') return quitarTramo(tid);
+  if(c === 'copiarAnt') return copiarAnterior(tid);
+  if(c === 'noTrabajado') return marcarNoTrabajado();
+  if(c === 'opSel'){ REP.opSel = tid; return pintarPaso(); }
+  if(c === 'tab'){ REP.tab = el.dataset.tab === 'merma' ? 'merma' : 'paros'; return pintarPaso(); }
+  if(c === 'add' || c === 'editConc') return modalConcepto(tid, el.dataset.tipo, el.dataset.id);
+  if(c === 'masConc') return modalMasConceptos(tid, el.dataset.tipo, el.dataset.grupo);
+  if(c === 'causa'){ analisisDe(REP.data).causa = el.dataset.causa; marcarCambio(); return refrescarAnalisis(true); }
+  if(c === 'sucAdd'){ analisisDe(REP.data).sucesos.push({tipo: '', comentario: '', indicadores: []}); marcarCambio(); return repintarSucesos(); }
+  if(c === 'sucQuitar'){ analisisDe(REP.data).sucesos.splice(+el.dataset.i, 1); marcarCambio(); return repintarSucesos(); }
+  if(c === 'prodSi'){
+    const x = prodAltas(REP.calc).find(y => y.tid === tid); if(!x) return;
+    x.t.prodConfirmada = {valor: redondeaProd(x.c.prod), porNomina: sesion.nomina, porNombre: sesion.nombre, en: Date.now()};
+    marcarCambio(); return pintarPaso();
   }
 }
-function agregarConcepto(tid, tipo, id){
-  const t = REP.data.tramos[tid]; t[tipo] = t[tipo] || {};
-  // `n`: orden en que se escogió; así se apilan en pantalla (SPEC-007)
-  const n = Object.values(t[tipo]).reduce((m, v) => Math.max(m, Number(v.n) || 0), 0) + 1;
-  if(!t[tipo][id]) t[tipo][id] = tipo === 'paros' ? {min:null, n} : {cant:null, n};
-  marcarCambio(); repintarTramo(tid);
-  const inp = document.querySelector(`#cc-${tid}-${tipo}-${id} [data-c="val"]`); if(inp) inp.focus();
-}
-function quitarConcepto(tid, tipo, id){
-  delete REP.data.tramos[tid][tipo][id]; marcarCambio(); repintarTramo(tid);
-}
-function repintarTramo(tid){
-  const lista = tramosOrdenados(REP.data), i = lista.findIndex(([k]) => k === tid);
-  const el = $('tr-' + tid); if(!el) return pintarReporte();
-  const tmp = document.createElement('div');
-  tmp.innerHTML = htmlTramo(tid, REP.data.tramos[tid], i, CAT.areas[REP.data.area] || {});
-  el.replaceWith(tmp.firstElementChild);
-  recalcular();
+/** Cambia la jornada (acondicionado); en una OP en blanco, el horario propuesto sigue al turno. */
+function cambiarJornada(){
+  const d = REP.data, h0 = horarioTurno(d);
+  d.jornada = +d.jornada === 12 ? 8 : 12;
+  const h1 = horarioTurno(d);
+  Object.entries(d.tramos || {}).forEach(([tid, t]) => {
+    if(tramoConDatos(t)) return;          // lo que ya se capturó no se mueve
+    let cambio = false;
+    if(t.inicio === hhmm(h0.ini)){ t.inicio = hhmm(h1.ini); cambio = true; }
+    if(t.fin === hhmm(h0.fin)){ t.fin = hhmm(h1.fin); cambio = true; }
+    if(cambio) delete t.guardada;
+  });
+  marcarCambio(); pintarReporte();
 }
 function agregarTramo(){
-  const lista = tramosOrdenados(REP.data), ult = lista.length ? lista[lista.length - 1][1] : null;
+  const d = REP.data, lista = tramosOrdenados(d), ult = lista.length ? lista[lista.length - 1][1] : null, finTurno = hhmm(horarioTurno(d).fin);
   const t = tramoVacio();
-  // SPEC-007: el operador sigue siendo el mismo; la nueva OP empieza donde terminó la anterior.
-  if(ult){ t.operadorNomina = ult.operadorNomina; t.operadorNombre = ult.operadorNombre; t.inicio = ult.fin || ''; }
-  lista.forEach(([k, x]) => { if(tramoConDatos(x)) REP.plegados.add(k); });      // SPEC-007: solo la nueva abierta
-  REP.data.tramos[nuevoId()] = t;
-  marcarCambio(); pintarReporte();
+  // SPEC-021: termina cuando termina el turno; empieza donde terminó la anterior si ya se escribió
+  t.fin = finTurno; t.inicio = ult && ult.fin && ult.fin !== finTurno ? ult.fin : '';
+  if(ult){ t.operadorNomina = ult.operadorNomina; t.operadorNombre = ult.operadorNombre; }
+  const tid = nuevoId(); d.tramos[tid] = t;
+  REP.paso = 'prod'; marcarCambio(); pintarPaso();
+  const inp = document.querySelector(`#tr-${tid} [data-f="${t.inicio ? 'op' : 'inicio'}"]`);
+  if(inp){ inp.scrollIntoView({behavior: 'smooth', block: 'center'}); inp.focus(); }
 }
 async function quitarTramo(tid){
   const t = REP.data.tramos[tid];
   const lleno = t.op || t.cantidad || Object.keys(t.paros || {}).length || Object.keys(t.merma || {}).length;
-  if(lleno && !(await confirmar('Quitar esta OP del reporte', 'Se borra lo capturado en ella.', 'Quitar', true))) return;
-  delete REP.data.tramos[tid]; marcarCambio(); pintarReporte();
+  if(lleno && !(await confirmar('Quitar esta OP del reporte', 'Se borra lo capturado en ella, con sus paros y su merma.', 'Quitar', true))) return;
+  delete REP.data.tramos[tid];
+  if(REP.opSel === tid) REP.opSel = null;
+  marcarCambio(); pintarPaso();
 }
+/** Llena la primera OP con la última del turno anterior de la máquina. */
+function copiarAnterior(tid){
+  const a = REP.anterior, t = REP.data.tramos[tid]; if(!a || !t) return;
+  t.op = a.op; t.etiqueta = a.etiqueta || '';
+  if(a.operadorNomina){ t.operadorNomina = a.operadorNomina; t.operadorNombre = a.operadorNombre || ''; }
+  quitarMarcaGuardada(tid); marcarCambio(); pintarPaso();
+  if(t.operadorNomina) buscarOperador(tid);
+  if(t.etiqueta) buscarEtiqueta(tid);
+  cargarOP(t.op, REP.data.maquina).then(recalcular);
+  const c = $('in-cant-' + tid); if(c) c.focus();
+}
+function turnoAnterior(d){
+  const f = d.fecha, t = +d.turno;
+  if(esAcond(d.area) && +d.jornada === 12 && t !== 3) return t === 1 ? [Calculo.sumarDias(f, -1), 2] : [f, 1];
+  return t === 1 ? [Calculo.sumarDias(f, -1), 3] : [f, t - 1];
+}
+async function buscarAnterior(rep){
+  const d = rep.data, [f, t] = turnoAnterior(d);
+  try{
+    const a = (await R(`reportes/${mesDe(f)}/${idReporte(f, d.maquina, t)}`).once('value')).val();
+    if(!a || a.anulado) return;
+    const l = tramosOrdenados(a).filter(([, x]) => x.op), u = l.length ? l[l.length - 1][1] : null; if(!u) return;
+    rep.anterior = {op: u.op, etiqueta: u.etiqueta || '', operadorNomina: u.operadorNomina || '', operadorNombre: u.operadorNombre || ''};
+    if(REP === rep && rep.paso === 'prod') pintarPaso();
+  }catch(e){}
+}
+/** «Este turno no se trabajó»: se marca con su causa (SPEC-010) y el reporte vacío se descarta. */
+function marcarNoTrabajado(){
+  const d = REP.data, rep = REP;
+  modalNoTrabajado(d.fecha, d.maquina, +d.turno, null, () => {
+    if(REP !== rep) return;
+    clearTimeout(temporizadorGuardado);
+    try{ localStorage.removeItem('prod:rep:' + rep.id); }catch(e){}
+    REP = null; pintarReporte();
+  });
+}
+async function volverATurnos(){
+  if(REP && REP.sucio && REP.editable && REP.data.estado === 'borrador') await guardar('borrador', {silencioso: true});
+  REP = null; cerrarModal(); pintarReporte(); window.scrollTo(0, 0);
+}
+
 async function buscarOperador(tid){
   const t = REP.data.tramos[tid], el = $('pn-' + tid);
   if(!t.operadorNomina){ t.operadorNombre = ''; el.textContent = ''; return; }
@@ -2643,11 +3292,10 @@ async function buscarEtiqueta(tid, opciones){
   if(!(opciones && opciones.sinCalcular)) recalcular();
 }
 function pintarTipo(tid){
-  const t = REP.data.tramos[tid], sel = document.querySelector(`#tr-${tid} [data-f="tipoEtiqueta"]`); if(!sel) return;
+  const t = REP.data.tramos[tid], fila = $('tipo-' + tid), sel = fila && fila.querySelector('select'); if(!sel) return;
   sel.value = t.tipoEtiqueta || '';
-  sel.disabled = !REP.editable || !!t.tipoAuto;
-  sel.title = t.tipoAuto ? 'Sale de la galería de etiquetas de Control de Procesos' : '';
-  const nota = document.querySelector(`#tr-${tid} .tipo-nota`); if(nota) nota.textContent = t.tipoAuto ? '(de la galería)' : '';
+  const usaMerma = !!(((CAT.areas[REP.data.area] || {}).indicadores || {}).merma);
+  fila.classList.toggle('hide', !(usaMerma && t.etiqueta && !t.tipoAuto));
 }
 
 /* ── Indicadores en pantalla ── */
@@ -2682,39 +3330,25 @@ function htmlIndicadores(r, ind, unidad, deTramoPrueba){
 }
 function recalcular(){
   if(!REP || !REP.editable) return;
-  const d = REP.data, area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' || esAcond(d.area) ? 'm' : area.unidad;
-  const uMerma = mermaEnKg(d) ? 'kg' : unidad;
-  const calc = calcularReporte(d, REP.id);
-  REP.calc = calc;
-  Object.keys(d.tramos).forEach(tid => {
-    ['paros','merma'].forEach(tipo => {
-      const tot = Object.values(d.tramos[tid][tipo] || {}).reduce((s, v) => s + (Number(tipo === 'paros' ? v.min : v.cant) || 0), 0);
-      const e2 = $(`tot-${tipo}-${tid}`); if(e2) e2.textContent = tot ? (uMerma === 'kg' && tipo === 'merma' ? n1(tot) : n0(tot)) + ' ' + (tipo === 'paros' ? 'min' : uMerma) : '';
-    });
-    if(esAcond(d.area)){
-      const t = d.tramos[tid], ar = $('ar-' + tid), am = $('am-' + tid);
-      if(ar) ar.innerHTML = htmlResumenAcond(t, d);
-      if(am){ const mts = metrosDe(t, d.area), des = desarrolloDe(t);
-        am.textContent = t.cantidad == null || t.cantidad === '' ? '' : mts != null
-          ? `= ${n0(mts)} m (desarrollo ${des.toLocaleString('es-MX', {maximumFractionDigits: 2})} cm${t.desarrollo ? '' : ', escrito a mano'})` : 'falta el desarrollo de la etiqueta'; }
-    }
+  const d = REP.data;
+  REP.calc = calcularReporte(d, REP.id);
+  if(esAcond(d.area)) Object.keys(d.tramos).forEach(tid => {
+    const t = d.tramos[tid], ar = $('ar-' + tid), am = $('am-' + tid);
+    if(ar) ar.innerHTML = htmlResumenAcond(t, d);
+    if(am){ const mts = metrosDe(t, d.area), des = desarrolloDe(t);
+      am.textContent = t.cantidad == null || t.cantidad === '' ? '' : mts != null
+        ? `= ${n0(mts)} m (desarrollo ${des.toLocaleString('es-MX', {maximumFractionDigits: 2})} cm${t.desarrollo ? '' : ', escrito a mano'})` : 'falta el desarrollo de la etiqueta'; }
   });
-  // SPEC-006: lo imposible se avisa mientras se captura, no hasta cerrar
-  mostrarValidacion(validarReporte(d, calc, !!REP.validarParaCerrar));
+  const e = estadoPasos();
+  // SPEC-006: lo imposible se avisa mientras se captura; lo que falta, al querer avanzar
+  mostrarValidacion(REP.validarParaCerrar ? e.v : validarReporte(d, REP.calc, false));
   pintarOtroTurno();
-  const r = calc.turno;
-  $('barra-ind').innerHTML = `<b style="font-size:12px;color:var(--navy-dark)">Turno</b> ` + htmlIndicadores(
-      Object.assign({}, r, {cambio: r.cambios.length ? Math.max(...r.cambios) : null}), calc.ind, unidad)
-    + (mermaEnKg(d) && r.tramos ? (e => ` <span class="pill p-gris" title="Merma pesada en kg, convertida a metros con el sustrato y el eje de cada etiqueta. No cuenta en los indicadores (SPEC-020).">merma estimada ${e.L > 0 ? '≈ ' + pct(e.est / e.L, 2) : '—'}${e.kgSin ? ' (sin ' + n1(e.kgSin) + ' kg que no se pudieron convertir)' : ''} · sin evaluar</span>`)(estimadaTurno(d)) : '')
-    + (calc.fuera.length ? ` <span class="pill p-red">debajo: ${calc.fuera.map(f => f.nombre.toLowerCase()).join(', ')}</span>` : r.tramos ? ' <span class="pill p-green">cumple</span>' : '');
-  const cerrado = REP.estadoServidor === 'cerrado';
-  $('b-guardar').classList.toggle('hide', cerrado);
-  $('b-cerrar').textContent = cerrado ? 'Guardar corrección' : 'Cerrar turno';
-  $('b-cerrar').disabled = cerrado && !REP.sucio;
+  const pasos = $('cap-pasos'); if(pasos) pasos.innerHTML = htmlPasos(e);
+  pintarBarra(e);
   pintarEstadoGuardado();
 }
 function pintarEstadoGuardado(txt){
-  if(!REP) return;
+  if(!REP || !$('barra-estado')) return;
   $('barra-estado').textContent = txt || (REP.sucio ? (REP.estadoServidor === 'cerrado' ? 'Hay cambios sin guardar.' : 'Cambios guardados en este equipo; se envían solos.')
     : REP.existe ? 'Todo enviado.' : '');
 }
@@ -2726,30 +3360,37 @@ function pintarEstadoGuardado(txt){
 const LIMITE = {velocidad: 2, prodMax: 2.5, prodPregunta: 1.5};
 const redondeaProd = x => Math.round(x * 1000) / 1000;
 function prodConfirmada(t, prod){ return !!(t.prodConfirmada && t.prodConfirmada.valor === redondeaProd(prod)); }
+/**
+ * Errores por OP. SPEC-021: `erroresProd` son los del paso 1 (datos de la OP,
+ * horas, resultados imposibles sin paros); el resto se corrige en Paros y merma.
+ */
 function validarReporte(d, calc, paraCerrar){
-  const errores = {}, avisos = {}; let n = 0;
-  const add = (tid, m, aviso) => { const o = aviso ? avisos : errores; (o[tid] = o[tid] || []).push(m); if(!aviso) n++; };
+  const errores = {}, erroresProd = {}, avisos = {}; let n = 0, nProd = 0;
+  const add = (tid, m, tipo) => {
+    if(tipo === 'aviso'){ (avisos[tid] = avisos[tid] || []).push(m); return; }
+    (errores[tid] = errores[tid] || []).push(m); n++;
+    if(tipo === 'prod'){ (erroresProd[tid] = erroresProd[tid] || []).push(m); nProd++; }
+  };
   const lista = tramosOrdenados(d);
-  if(!lista.length) return {n: 1, errores: {_: ['El reporte no tiene ninguna OP.']}, avisos};
+  if(!lista.length){ const e = {_: ['El reporte no tiene ninguna OP.']}; return {n: 1, nProd: 1, errores: e, erroresProd: e, avisos}; }
   const rangos = [];
   lista.forEach(([tid, t]) => {
-    const M = Calculo.minutos(t.inicio, t.fin);
+    const M = Calculo.minutos(t.inicio, t.fin), P = Calculo.sumaParos(t);
     if(paraCerrar){
-      if(!t.operadorNomina) add(tid, 'Falta la nómina del operador.');
-      else if(!/^\d{1,8}$/.test(String(t.operadorNomina).trim())) add(tid, 'La nómina del operador lleva solo números.');
-      else if(NO_EXISTE[String(t.operadorNomina).trim()]) add(tid, `La nómina ${t.operadorNomina} no está en el padrón; revísala.`);
-      if(!t.inicio || !t.fin) add(tid, 'Faltan la hora de inicio o de fin.');
-      else if(!M && !Calculo.fueraDeTurno(d.turno, t.inicio, t.fin, d.jornada)) add(tid, 'El tramo dura 0 minutos.');
-      if(!t.op) add(tid, 'Falta la orden de producción.');
-      if(!t.etiqueta) add(tid, 'Falta la etiqueta.');
-      if(t.cantidad == null) add(tid, 'Falta la cantidad producida (puede ser 0).');
-      if(t.etiqueta && !t.tipoEtiqueta && (CAT.areas[d.area] || {}).indicadores && CAT.areas[d.area].indicadores.merma) add(tid, 'Elige el tipo de etiqueta para el objetivo de merma.');
+      if(!t.operadorNomina) add(tid, 'Falta la nómina del operador.', 'prod');
+      else if(!/^\d{1,8}$/.test(String(t.operadorNomina).trim())) add(tid, 'La nómina del operador lleva solo números.', 'prod');
+      else if(NO_EXISTE[String(t.operadorNomina).trim()]) add(tid, `La nómina ${t.operadorNomina} no está en el padrón; revísala.`, 'prod');
+      if(!t.op) add(tid, 'Falta la orden de producción.', 'prod');
+      if(!t.etiqueta) add(tid, 'Falta la etiqueta.', 'prod');
+      if(t.cantidad == null) add(tid, 'Falta la cantidad producida (puede ser 0).', 'prod');
+      if(!t.inicio || !t.fin) add(tid, 'Faltan la hora de inicio o de fin.', 'prod');
+      else if(!M && !Calculo.fueraDeTurno(d.turno, t.inicio, t.fin, d.jornada)) add(tid, 'La OP dura 0 minutos.', 'prod');
+      if(t.etiqueta && !t.tipoEtiqueta && (CAT.areas[d.area] || {}).indicadores && CAT.areas[d.area].indicadores.merma) add(tid, 'Elige el tipo de etiqueta para el objetivo de merma.', 'prod');
     }
     // SPEC-006: las horas no salen del turno en que se captura
     const fuera = t.inicio && t.fin ? Calculo.fueraDeTurno(d.turno, t.inicio, t.fin, d.jornada) : null;
-    if(fuera) add(tid, fuera);
-    const P = Calculo.sumaParos(t);
-    if(M && P > M) add(tid, `Los paros suman ${n0(P)} min y el tramo dura ${M}.`);
+    if(fuera) add(tid, fuera, 'prod');
+    if(M && P > M) add(tid, `Los paros suman ${n0(P)} min y la OP dura ${M}.`);
     ['paros','merma'].forEach(tipo => Object.entries(t[tipo] || {}).forEach(([cid, v]) => {
       const c = CAT.conceptos[cid] || {}, val = Number(tipo === 'paros' ? v.min : v.cant) || 0;
       if(!val){ if(paraCerrar) add(tid, `${c.nombre || cid}: falta la cantidad o quítalo.`); return; }
@@ -2763,32 +3404,33 @@ function validarReporte(d, calc, paraCerrar){
     }));
     if(t.inicio && t.fin && M){ const a = tsTramo(d, t); rangos.push([tid, a, a + M * 60000]); }
     const c = calc && calc.porTramo[tid];
-    // SPEC-006: resultados imposibles no se capturan; los muy altos se preguntan al cerrar
+    // SPEC-006: resultados imposibles no se capturan. Sin paros es la cantidad o las
+    // horas (paso 1); con paros puede ser que sobren minutos (paso 2).
+    const deProd = P ? null : 'prod';
     if(!fuera && c && c.vel && c.objVel && c.vel >= LIMITE.velocidad * c.objVel)
-      add(tid, `Velocidad de ${n1(c.vel)} por minuto: el doble o más del objetivo (${n0(c.objVel)}). Es imposible; revisa la cantidad, las horas y los paros.`);
+      add(tid, `Velocidad de ${n1(c.vel)} por minuto: el doble o más del objetivo (${n0(c.objVel)}). Es imposible; revisa la cantidad, las horas y los paros.`, deProd);
     if(!fuera && c && c.prod != null && c.prod > LIMITE.prodMax + 1e-9)
-      add(tid, `Productividad de ${pct(c.prod)}: más de ${pct(LIMITE.prodMax, 0)}. Es imposible; revisa la cantidad, las horas y los paros.`);
+      add(tid, `Productividad de ${pct(c.prod)}: más de ${pct(LIMITE.prodMax, 0)}. Es imposible; revisa la cantidad, las horas y los paros.`, deProd);
     else if(!fuera && c && c.prod != null && c.prod >= LIMITE.prodPregunta - 1e-9 && !prodConfirmada(t, c.prod))
-      add(tid, `Productividad de ${pct(c.prod)}: al cerrar el turno se te preguntará si es real.`, true);
-    if(t.cantidad === 0 && !P) add(tid, 'Producción en cero sin paros que lo expliquen.', true);
-    if(t.etiquetaNoEncontrada) add(tid, 'La etiqueta no está en la galería de Calidad.', true);
+      add(tid, `Productividad de ${pct(c.prod)}: en el análisis se te preguntará si es real.`, 'aviso');
+    if(t.cantidad === 0 && !P) add(tid, 'Producción en cero sin paros que lo expliquen.', 'aviso');
+    if(t.etiquetaNoEncontrada) add(tid, 'La etiqueta no está en la galería de Calidad.', 'aviso');
   });
   rangos.sort((a, b) => a[1] - b[1]);
-  for(let i = 1; i < rangos.length; i++) if(rangos[i][1] < rangos[i - 1][2]) add(rangos[i][0], 'Este tramo se encima con el anterior en la misma máquina.');
-  return {n, errores, avisos};
+  for(let i = 1; i < rangos.length; i++) if(rangos[i][1] < rangos[i - 1][2]) add(rangos[i][0], 'Esta OP se encima con la anterior en la misma máquina.', 'prod');
+  return {n, nProd, errores, erroresProd, avisos};
 }
 function mostrarValidacion(v){
+  const enProd = REP.paso === 'prod';
   Object.entries(REP.data.tramos).forEach(([tid, t]) => {
     const fuera = t.inicio && t.fin && Calculo.fueraDeTurno(REP.data.turno, t.inicio, t.fin, REP.data.jornada);
     document.querySelectorAll(`#tr-${tid} [data-f="inicio"], #tr-${tid} [data-f="fin"]`).forEach(x => x.classList.toggle('inp-mal', !!fuera));
-  });
-  Object.keys(REP.data.tramos).forEach(tid => {
     const el = $('err-' + tid); if(!el) return;
-    el.innerHTML = (v.errores[tid] || []).map(m => `<div>${esc(m)}</div>`).join('')
+    el.innerHTML = ((enProd ? v.erroresProd : v.errores)[tid] || []).map(m => `<div>${esc(m)}</div>`).join('')
       + (v.avisos[tid] || []).map(m => `<div style="color:var(--amber)">${esc(m)}</div>`).join('');
   });
-  document.querySelectorAll('.concepto').forEach(x => x.classList.remove('falta'));
 }
+
 
 /* ── Guardar (SPEC-006, SPEC-012, SPEC-018) ── */
 function marcarCambio(){
@@ -2801,19 +3443,6 @@ function marcarCambio(){
   }
   pintarEstadoGuardado();
 }
-async function guardarBorradorAhora(){
-  clearTimeout(temporizadorGuardado);
-  const rep = REP; if(!rep) return;
-  const nada = !rep.sucio && rep.existe;
-  await guardar('borrador', {manual: true});
-  if(nada) toast('Máquina guardada.');
-  // SPEC-007: guardada la máquina, sus OP se pliegan en pestañas (aunque no
-  // haya red: quedó guardada en el equipo y se envía sola)
-  if(REP !== rep) return;
-  Object.entries(rep.data.tramos || {}).forEach(([k, t]) => { if(tramoConDatos(t)) rep.plegados.add(k); });
-  pintarReporte();
-}
-
 function limpiarParaGuardar(d){
   const x = JSON.parse(JSON.stringify(d));
   Object.values(x.tramos || {}).forEach(t => {
@@ -2924,7 +3553,7 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','analisis'].includes(k) && !p.includes('.det')) return;
       if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
@@ -2964,6 +3593,7 @@ async function guardar(estado, op){
   if(estado === 'borrador' && REP.estadoServidor === 'cerrado') return false;
   const rep = REP;
   const previo = rep.guardado ? JSON.parse(rep.guardado) : null;
+  const foto = JSON.stringify(rep.data);          // para saber si se siguió capturando mientras se enviaba
   const d = limpiarParaGuardar(rep.data);
   d.estado = estado; d.actualizado = Date.now();
   if(estado === 'cerrado' && !d.cerradoEn) d.cerradoEn = Date.now();
@@ -2997,8 +3627,10 @@ async function guardar(estado, op){
     rep.guardado = JSON.stringify(d); rep.existe = true; rep.estadoServidor = d.estado; rep.ntPrevio = false; rep.moverDe = null;
     if(de) try{ localStorage.removeItem('prod:rep:' + de.id); }catch(e){}
     if(d.estado === 'cerrado') rep.editable = puedeEditar(d);      // el supervisor ya no lo modifica
-    if(REP === rep){ rep.data = d; rep.sucio = false; }
-    try{ localStorage.removeItem('prod:rep:' + rep.id); }catch(e){}
+    const siguio = REP === rep && estado === 'borrador' && JSON.stringify(rep.data) !== foto;
+    if(REP === rep && !siguio){ rep.data = d; rep.sucio = false; }
+    if(siguio){ clearTimeout(temporizadorGuardado); temporizadorGuardado = setTimeout(() => guardar('borrador', {silencioso:true}), 4000); }
+    else try{ localStorage.removeItem('prod:rep:' + rep.id); }catch(e){}
     Object.entries(d.tramos).forEach(([tid, t]) => { if(t.op){ const k = claveOP(t.op, d.maquina);
       OPS[k] = OPS[k] || {}; OPS[k][`${rep.id}_${tid}`] = up[`ops/${k}/t/${rep.id}_${tid}`]; } });
     COMPONENTES[d.maquina] = (COMPONENTES[d.maquina] || []).concat(Object.keys(up).filter(k => k.startsWith('componentes/')).map(k => up[k].nombre));
@@ -3014,135 +3646,95 @@ async function guardar(estado, op){
   }finally{ guardando = null; }
 }
 
-/* ── Cerrar el turno y explicar el no cumplimiento (SPEC-009) ── */
+/* ── Cerrar el turno (SPEC-021: el análisis está en el paso 3, no en una ventana) ── */
 async function cerrarTurno(){
-  if(!REP || !REP.editable) return;
+  if(!REP || !REP.editable || REP.cerrando) return;
   const correccion = REP.estadoServidor === 'cerrado';
-  const calc = calcularReporte(REP.data, REP.id);
-  const v = validarReporte(REP.data, calc, true);
-  const conError = Object.keys(v.errores).filter(tid => REP.plegados.has(tid));
-  if(conError.length){ conError.forEach(tid => REP.plegados.delete(tid)); pintarReporte(); }
-  REP.validarParaCerrar = true;                 // de aquí en adelante se ve todo lo que falta
-  mostrarValidacion(v);
-  if(v.n){
-    const primero = Object.keys(v.errores)[0];
-    toast(v.n === 1 ? 'Falta 1 dato para cerrar el turno.' : `Faltan ${v.n} datos para cerrar el turno.`, true);
-    const el = primero && $('tr-' + primero); if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
-    return;
+  if(correccion && !REP.sucio){ toast('No hay cambios que guardar.'); return; }
+  const e = estadoPasos();
+  REP.validarParaCerrar = true;
+  if(!e.prodOk) return irPaso('prod', true);
+  if(e.v.n){
+    const tid = Object.keys(e.v.errores)[0];
+    toast('Falta corregir ' + primerError(e.v), true);
+    REP.paso = 'paros'; if(REP.data.tramos[tid]) REP.opSel = tid; pintarPaso(); irArriba(); return;
   }
-  // SPEC-006: productividad de 150% a 250%: ¿es real?
-  const altas = tramosOrdenados(REP.data).map(([tid, t], i) => ({tid, t, i, c: calc.porTramo[tid]}))
-    .filter(x => x.c && x.c.prod != null && x.c.prod >= LIMITE.prodPregunta - 1e-9 && x.c.prod <= LIMITE.prodMax + 1e-9 && !prodConfirmada(x.t, x.c.prod));
+  if(e.sinGuardar.length) return irPaso('analisis', true);
+  if(REP.paso !== 'analisis'){ REP.paso = 'analisis'; pintarPaso(); }
+  const calc = e.calc, altas = prodAltas(calc);
   if(altas.length){
-    const unidad = (CAT.areas[REP.data.area] || {}).unidad === 'metros' ? 'm' : (CAT.areas[REP.data.area] || {}).unidad;
-    const si = await confirmar('¿La productividad es real?',
-      `Es muy alta para lo que esta máquina hace normalmente. Revisa la cantidad, las horas y los paros antes de cerrar.<ul style="margin:10px 0 0 18px">${altas.map(x =>
-        `<li><b>OP ${x.i + 1}${x.t.op ? ' · ' + esc(x.t.op) : ''}</b>: ${pct(x.c.prod)} — produjo ${n0(x.t.cantidad)} ${esc(unidad)} y el objetivo para ese tiempo era ${n0(x.c.objProd)} ${esc(unidad)}</li>`).join('')}</ul>`,
-      'Sí, es real');
-    if(!si){ const el = $('tr-' + altas[0].tid); if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); return; }
-    altas.forEach(x => { x.t.prodConfirmada = {valor: redondeaProd(x.c.prod), porNomina: sesion.nomina, porNombre: sesion.nombre, en: Date.now()}; });
-    marcarCambio();
+    toast(`Confirma si la productividad de ${listaY(altas.map(x => x.nom))} es real.`, true);
+    const x = $('pa-' + altas[0].tid); if(x) x.scrollIntoView({behavior: 'smooth', block: 'center'}); return;
   }
+  const rv = revisarAnalisis(calc);
+  if(rv.faltan.length){
+    toast('Para cerrar falta: ' + rv.faltan.join(', ') + '.', true);
+    const i = rv.est.findIndex(x => !x.ok), el = !rv.causa ? $('an-causas') : $('suc-' + (i < 0 ? rv.est.length - 1 : i));
+    if(el) el.scrollIntoView({behavior: 'smooth', block: 'center'}); return;
+  }
+  const conAcc = calc.fuera.length && $('an-acc') && $('an-acc').checked;
+  const acc = conAcc ? await leerAcciones($('an-acc-campos')) : {acciones: [], errores: []};
+  if(acc.errores.length){ $('an-err').innerHTML = acc.errores.map(m => `<div>${esc(m)}</div>`).join(''); toast(acc.errores[0], true); return; }
   let motivo = null;
   if(correccion){
     motivo = await pedirTexto('Motivo de la corrección', 'El turno ya estaba cerrado. El cambio queda en el historial del reporte con tu nombre.', 'Motivo', 5);
     if(motivo == null) return;
   }
-  if(calc.fuera.length && (!REP.data.noCumplimiento || correccion)){
-    modalNoCumplimiento(calc, motivo, correccion);
-    return;
-  }
-  if(!calc.fuera.length && REP.data.noCumplimiento && !correccion) delete REP.data.noCumplimiento;
-  const ok = await guardar('cerrado', {motivo, correccion, repintar:true});
-  if(ok && !correccion) despuesDeCerrar();
+  const rep = REP, d = rep.data, previa = d.noCumplimiento || {};
+  rep.cerrando = true;
+  try{
+    if(calc.fuera.length){
+      const ids = calc.fuera.map(f => f.id);
+      const sucesos = analisisDe(d).sucesos.map(s => ({tipo: s.tipo, tipoNombre: nombreSuceso(s.tipo),
+        comentario: String(s.comentario || '').trim(), indicadores: (s.indicadores || []).filter(x => ids.includes(x))}));
+      const nc = {indicadores: calc.fuera.map(f => ({id: f.id, nombre: f.nombre, valor: f.valor, objetivo: f.objetivo})),
+        causaSugerida: rv.sugerida || null, causaPrincipal: rv.causa, sucesos,
+        explicacion: sucesos.map(s => `${s.tipoNombre}: ${s.comentario}`).join(' · '),
+        en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, acciones: previa.acciones || null};
+      for(const a of acc.acciones){
+        const aid = R('acciones').push().key;
+        try{
+          await R('acciones/' + aid).set(Object.assign({}, a, {causa: rv.causa, area: d.area, maquina: d.maquina,
+            estado: 'abierta', creadaPorNomina: sesion.nomina, creadaPorNombre: sesion.nombre, creadaEn: Date.now(),
+            reportes: {[rep.id]: rep.mes}}));
+          nc.acciones = Object.assign({}, nc.acciones || {}, {[aid]: true});
+        }catch(x){ toast('No se pudo crear la acción: ' + x.message, true); }
+      }
+      if(!nc.acciones) delete nc.acciones;
+      d.noCumplimiento = nc;
+    } else delete d.noCumplimiento;
+    const borrador = d.analisis; delete d.analisis;
+    const ok = await guardar('cerrado', {motivo, correccion, silencioso: !correccion});
+    if(!ok){ if(REP === rep && borrador && !d.analisis) d.analisis = borrador; return; }
+    if(REP !== rep) return;
+    if(correccion){ pintarReporte(); return; }
+    despuesDeCerrar();
+  } finally { rep.cerrando = false; }
 }
 function despuesDeCerrar(){
-  const d = REP.data;
-  $('cap-reporte').insertAdjacentHTML('afterbegin', `<div class="aviso">Turno cerrado: ${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}.
-    <button class="btn-link" onclick="verPagina('pendientes')">Ver lo que falta por registrar</button></div>`);
+  const d = REP.data, nc = d.noCumplimiento, sig = siguientePendiente(REP.id);
+  const m = CAT.maquinas[d.maquina] || {};
+  $('barra').classList.add('hide');
+  $('cap-reporte').innerHTML = `<div class="card cerrado-ok" id="cap-cerrado" style="max-width:560px;margin:24px auto;text-align:center;padding:28px 20px">
+    <div style="width:64px;height:64px;border-radius:50%;background:#E3F2EB;color:#0F7A55;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:32px;font-weight:700">✓</div>
+    <div class="ok-t">Turno cerrado</div>
+    <p style="margin:6px 0 0;font-size:14.5px;color:#3D4B60">${esc(d.maquina)}${m.nombre ? ' · ' + esc(m.nombre) : ''} · ${esc(textoTurno(d))}${nc ? '' : ' · en objetivo'}</p>
+    ${nc ? `<p class="mini" style="margin:4px 0 0">Causa: <b>${esc(nombreCausa(nc.causaPrincipal))}</b></p>` : ''}
+    ${sig ? `<button class="btn" style="width:100%;margin-top:16px" onclick="abrirDeMisTurnos('${sig.fecha}','${esc(sig.k)}',${sig.turno})">Siguiente: ${esc(sig.k)} · ${esc(sig.m.nombre || '')}</button>`
+      : '<p style="margin:14px 0 0;font-weight:600;color:#0B5E41">Listo: no te falta ninguna máquina.</p>'}
+    <button class="btn-link" style="margin-top:10px" onclick="volverATurnos()">Ver mis turnos</button></div>`;
+  window.scrollTo(0, 0);
+  toast('Turno cerrado.');
 }
 function htmlExplicacion(nc){
+  const suc = Calculo.comoLista(nc.sucesos);
   return `<div class="card"><div class="card-t">Por qué no se cumplió</div>
-    <div class="mini">Debajo: ${esc((nc.indicadores || []).map(f => f.nombre).join(', '))}</div>
-    <div style="margin-top:6px"><b>${esc(nombreCausa(nc.causaPrincipal))}</b>${(nc.secundarias || []).length ? ' · además: ' + esc(nc.secundarias.map(nombreCausa).join(', ')) : ''}</div>
-    <div style="margin-top:4px">${esc(nc.explicacion)}</div>
+    <div class="mini">Debajo: ${esc(Calculo.comoLista(nc.indicadores).map(f => f.nombre).join(', '))}</div>
+    <div style="margin-top:6px">Causa principal: <b>${esc(nombreCausa(nc.causaPrincipal))}</b>${Calculo.comoLista(nc.secundarias).length ? ' · además: ' + esc(Calculo.comoLista(nc.secundarias).map(nombreCausa).join(', ')) : ''}</div>
+    ${suc.length ? `<ul class="sucesos-l">${suc.map(s => `<li><b>${esc(s.tipoNombre || nombreSuceso(s.tipo))}</b>${Calculo.comoLista(s.indicadores).length ? ` <span class="mini">(${esc(Calculo.comoLista(s.indicadores).map(x => ABREV_IND[x] || x).join(' '))})</span>` : ''}: ${esc(s.comentario)}</li>`).join('')}</ul>`
+      : `<div style="margin-top:4px">${esc(nc.explicacion)}</div>`}
     ${nc.causaSugerida && nc.causaSugerida !== nc.causaPrincipal ? `<div class="nota">Los paros sugerían: ${esc(nombreCausa(nc.causaSugerida))}.</div>` : ''}
     <div class="nota">${esc(nc.porNombre || '')}</div></div>`;
-}
-function modalNoCumplimiento(calc, motivo, correccion){
-  const d = REP.data, area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' ? 'm' : area.unidad;
-  const tramos = Object.values(d.tramos);
-  const cat = Calculo.porCategoria(tramos, CAT.conceptos);
-  const sugerida = Calculo.causaSugerida(cat, calc.fuera);
-  const previa = d.noCumplimiento || {};
-  const principal = previa.causaPrincipal || sugerida || '';
-  const maxMin = Math.max(1, ...Object.values(cat).map(x => x.min));
-  const fmtFuera = f => f.id === 'velocidad' ? `${n1(f.valor)} / ${n0(f.objetivo)} ${unidad}/min`
-    : f.id === 'cambio' ? `${n0(f.valor)} / ${n0(f.objetivo)} min` : `${pct(f.valor)} / ${pct(f.objetivo)}`;
-  // Primero la sugerida y las categorías con tiempo o merma en el turno; las demás, abajo.
-  const peso = id => id === sugerida ? 1e12 : cat[id] ? (cat[id].min || 0) * 1000 + (cat[id].cant || 0) / 1000 + 1 : 0;
-  const ordenCausas = causasActivas().sort((a, b) => peso(b[0]) - peso(a[0]) || porOrden(a, b));
-  const conDatos = ordenCausas.filter(([id]) => peso(id) > 0 || id === principal);
-  const sinDatos = ordenCausas.filter(x => !conDatos.includes(x));
-  const opcion = ([id, c]) => {
-    const x = cat[id];
-    const det = x ? [x.min ? n0(x.min) + ' min' : '', x.cant ? n0(x.cant) + ' ' + unidad + ' de merma' : ''].filter(Boolean).join(' · ') : '';
-    const conceptos = x ? Object.entries(x.conceptos).sort((a, b) => b[1] - a[1]).map(([k]) => nombreConcepto(k)).slice(0, 3).join(', ') : '';
-    return `<label class="opcion ${id === principal ? 'sel' : ''}" data-causa="${id}">
-      <input type="radio" name="nc-principal" value="${id}" ${id === principal ? 'checked' : ''}>
-      <span style="flex:1">${esc(c.nombre)}${id === sugerida ? ' <span class="pill p-navy">sugerida</span>' : ''}
-      ${det ? `<small>${det}${conceptos ? ' — ' + esc(conceptos) : ''}</small><div class="barra-cat"><i style="width:${Math.round(100 * (x.min || 0) / maxMin)}%"></i></div>` : ''}</span></label>`;
-  };
-  const opciones = conDatos.map(opcion).join('') + (sinDatos.length ? `<div class="mini" style="margin-top:6px">Otras causas</div>
-    <div class="opciones" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${sinDatos.map(opcion).join('')}</div>` : '');
-  const secs = causasActivas().map(([id, c]) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:4px 10px 4px 0;font-size:12.5px;color:var(--text);font-weight:500">
-      <input type="checkbox" style="width:auto" class="nc-sec" value="${id}" ${(previa.secundarias || []).includes(id) ? 'checked' : ''}> ${esc(c.nombre)}</label>`).join('');
-  abrirModal(`<div class="modal-t">¿Por qué no se cumplió?</div>
-    <div class="mini">${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</div>
-    <div class="aviso aviso-red" style="margin-top:10px">${calc.fuera.map(f => `<div><b>${esc(f.nombre)}</b>: ${fmtFuera(f)}</div>`).join('')}</div>
-    <label>Causa principal</label><div class="opciones" id="nc-ops">${opciones}</div>
-    <label>Otras causas que también influyeron</label><div>${secs}</div>
-    <label for="nc-exp">Qué pasó (al menos 20 caracteres)</label>
-    <textarea id="nc-exp" placeholder="Ejemplo: la RT7 paró 95 min por el rodillo de impresión; se levantó la OT 000412 y se corrió más lento el resto del turno.">${esc(previa.explicacion || '')}</textarea>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto" id="nc-acc"> Proponer acciones</label>
-    <div id="nc-acc-campos" class="hide"></div>
-    <div class="errores" id="nc-err"></div>
-    <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Volver al reporte</button>
-      <button class="btn" id="nc-ok">${correccion ? 'Guardar corrección' : 'Cerrar turno'}</button></div>`, {ancho:true, fijo:true});
-  $('nc-ops').addEventListener('change', () => document.querySelectorAll('#nc-ops .opcion').forEach(o => o.classList.toggle('sel', o.querySelector('input').checked)));
-  montarAcciones($('nc-acc-campos'));
-  $('nc-acc').onchange = () => { $('nc-acc-campos').classList.toggle('hide', !$('nc-acc').checked); if($('nc-acc').checked) $('nc-acc-campos').querySelector('.ac-que').focus(); };
-  $('nc-ok').onclick = async () => {
-    const p = (document.querySelector('input[name="nc-principal"]:checked') || {}).value;
-    const exp = $('nc-exp').value.trim();
-    const err = [];
-    if(!p) err.push('Elige la causa principal.');
-    if(exp.length < 20) err.push('Explica qué pasó con al menos 20 caracteres.');
-    const conAcc = $('nc-acc').checked;
-    const acc = conAcc ? await leerAcciones($('nc-acc-campos')) : {acciones: [], errores: []};
-    err.push(...acc.errores);
-    if(err.length){ $('nc-err').innerHTML = err.map(m => `<div>${esc(m)}</div>`).join(''); return; }
-    $('nc-ok').disabled = true;
-    const nc = { indicadores: calc.fuera.map(f => ({id: f.id, nombre: f.nombre, valor: f.valor, objetivo: f.objetivo})),
-                 causaSugerida: sugerida || null, causaPrincipal: p,
-                 secundarias: [...document.querySelectorAll('.nc-sec:checked')].map(x => x.value).filter(x => x !== p),
-                 explicacion: exp, en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre,
-                 acciones: previa.acciones || null };
-    for(const a of acc.acciones){
-      const aid = R('acciones').push().key;
-      try{
-        await R('acciones/' + aid).set(Object.assign({}, a, { causa: p, area: d.area, maquina: d.maquina,
-          estado:'abierta', creadaPorNomina: sesion.nomina, creadaPorNombre: sesion.nombre, creadaEn: Date.now(),
-          reportes: {[REP.id]: REP.mes} }));
-        nc.acciones = Object.assign({}, nc.acciones || {}, {[aid]: true});
-      }catch(e){ toast('No se pudo crear la acción: ' + e.message, true); }
-    }
-    if(!nc.acciones) delete nc.acciones;
-    REP.data.noCumplimiento = nc;
-    cerrarModal();
-    const ok = await guardar('cerrado', {motivo, correccion, repintar:true});
-    if(ok && !correccion) despuesDeCerrar();
-  };
 }
 
 /* ── Detalle de solo lectura (Reportes y reportes ajenos) ── */
@@ -3183,11 +3775,110 @@ document.addEventListener('DOMContentLoaded', () => {
   c.addEventListener('input', alCambiar);
   c.addEventListener('change', alCambiar);
   c.addEventListener('click', alClic);
-  c.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('plegado')){ e.preventDefault(); alClic(e); } });
 });
 window.addEventListener('beforeunload', () => {
   if(REP && REP.sucio){ try{ localStorage.setItem('prod:rep:' + REP.id, JSON.stringify({en: Date.now(), data: REP.data})); }catch(e){} }
 });
+
+/* ═══════════════ MIS TURNOS (SPEC-021) ═══════════════
+   Lo primero que ve el supervisor: los turnos que ya empezaron y siguen en
+   plazo, con las máquinas de su departamento y en qué va cada una. */
+let MT = {resumen: {}, nt: {}, dias: null};
+let escuchasMT = [];
+function soltarMisTurnos(){ escuchasMT.forEach(r => { try{ r.off(); }catch(e){} }); escuchasMT = []; MT.dias = null; }
+function prepararMisTurnos(){
+  const hoy = Calculo.turnoDeHora().fecha;
+  if(MT.dias && MT.dias[0] === hoy && escuchasMT.length){ pintarMisTurnos(); return; }
+  soltarMisTurnos();
+  // Un día más atrás: el sábado de acondicionado depende de la jornada del viernes (SPEC-020)
+  const dias = [hoy, Calculo.sumarDias(hoy, -1), Calculo.sumarDias(hoy, -2)];
+  MT = {resumen: {}, nt: {}, dias, error: null};
+  [...new Set(dias.map(mesDe))].forEach(mes => {
+    const ds = dias.filter(x => mesDe(x) === mes).sort();
+    [['resumen', 'resumen'], ['nt', 'noTrabajados']].forEach(([clave, ruta]) => {
+      const q = R(`${ruta}/${mes}`).orderByKey().startAt(ds[0]).endAt(ds[ds.length - 1] + '~');
+      q.on('value', s => { Object.keys(MT[clave]).filter(k => mesDe(k) === mes).forEach(k => delete MT[clave][k]);
+        Object.assign(MT[clave], s.val() || {}); MT.error = null; pintarMisTurnos(); },
+        e => { MT.error = e.message || e.code; pintarMisTurnos(); });
+      escuchasMT.push(q);
+    });
+  });
+  pintarMisTurnos();
+}
+/** «vence el 17/12 a las 23:59»: el plazo del supervisor (fin del día siguiente al turno). */
+function textoVence(fecha){ const d = new Date(limiteDe(fecha) - 60000); return `vence el ${dos(d.getDate())}/${dos(d.getMonth() + 1)} a las 23:59`; }
+function estadoMaquinaMT(fecha, k, turno, esperado){
+  const id = idReporte(fecha, k, turno), n = MT.nt[id], ahora = Date.now();
+  let r = MT.resumen[id]; if(r && r.anulado) r = null;
+  if(r && r.estado === 'cerrado'){
+    const f = Calculo.fueraVigente(r);
+    const txt = f.length ? 'Cerrado · debajo del objetivo' + (r.causa ? ', explicado' : '') : 'Cerrado · en objetivo';
+    return {est: 'ok', txt, listo: true};
+  }
+  if(r) return {est: 'borr', txt: 'Borrador' + (r.supervisorNomina && r.supervisorNomina !== sesion.nomina ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '') + ' · ' + textoVence(fecha), cta: 'Seguir'};
+  if(n) return {est: 'nt', txt: 'No se trabajó · ' + String((CAT.noTrabajado[n.causa] || {}).nombre || n.causa).toLowerCase(), listo: true, nt: n};
+  if(!esperado) return null;
+  return ahora > venceEn(fecha, turno) ? {est: 'atrasado', txt: 'Atrasado · ' + textoVence(fecha), cta: 'Capturar'}
+    : {est: 'pend', txt: 'Por capturar · ' + textoVence(fecha), cta: 'Capturar'};
+}
+function gruposMisTurnos(){
+  const ahora = Date.now(), admin = sesion.rol === 'ADMIN', dias = (MT.dias || []).slice(0, 2), grupos = [];
+  const maqs = [].concat(...areasActivas().map(([aid]) => maquinasDe(aid)));
+  dias.forEach(fecha => [3, 2, 1].forEach(turno => {
+    if(ahora < empiezaEn(fecha, turno) || (!admin && ahora >= limiteDe(fecha))) return;
+    const ms = maqs.map(([k, m]) => {
+      const e = estadoMaquinaMT(fecha, k, turno, esperadosDe(k, fecha, MT.resumen).includes(turno));
+      return e ? Object.assign({fecha, turno, k, m}, e) : null;
+    }).filter(Boolean);
+    if(ms.length) grupos.push({fecha, turno, ms, listos: ms.filter(x => x.listo).length});
+  }));
+  return grupos;
+}
+function pintarMisTurnos(){
+  const el = $('cap-turnos'); if(!el) return;
+  if(MT.error){ el.innerHTML = `<div class="aviso aviso-red">No se pudieron leer tus turnos: ${esc(MT.error)}</div>`; return; }
+  const grupos = gruposMisTurnos();
+  // Los turnos listos que el supervisor abrió siguen abiertos al repintar
+  const abiertos = new Set([...el.querySelectorAll('details.mt-listo[open]')].map(x => x.dataset.g));
+  const fila = x => `<button class="mt-maq ${x.est}" onclick="abrirDeMisTurnos('${x.fecha}','${esc(x.k)}',${x.turno})">
+      <span class="mt-clave">${esc(x.k)}</span><span class="mt-txt"><b>${esc(x.m.nombre || x.k)}</b><span>${esc(x.txt)}</span></span>
+      ${x.cta ? `<span class="mt-cta">${x.cta}</span><span class="mt-flecha" aria-hidden="true">›</span>` : ''}</button>`;
+  const grupo = g => {
+    const h = Calculo.horarioDe(g.turno, 8).txt, todo = g.listos === g.ms.length;
+    const cab = `<div class="mt-gt"><b>Turno ${g.turno} · ${esc(fechaLarga(g.fecha))}, ${esc(h)}</b><span>${g.listos} de ${g.ms.length} listos</span></div>`;
+    const lista = `<div class="mt-lista">${g.ms.map(fila).join('')}</div>`;
+    return todo ? `<details class="mt-grupo mt-listo" data-g="${g.fecha}_${g.turno}" ${abiertos.has(g.fecha + '_' + g.turno) ? 'open' : ''}><summary>✓ Turno ${g.turno} · ${esc(fechaLarga(g.fecha))}: ${g.ms.length === 1 ? 'la máquina está lista' : `las ${g.ms.length} máquinas están listas`}</summary>${cab}${lista}</details>`
+      : `<div class="mt-grupo">${cab}${lista}</div>`;
+  };
+  el.innerHTML = `<div class="mt-cab"><h1>Turnos por capturar</h1><p>Toca la máquina que vas a capturar.</p></div>
+    ${grupos.length ? grupos.map(grupo).join('') : '<div class="vacio">No tienes turnos por capturar. Para otro día o turno, usa «¿Otro día o turno?».</div>'}`;
+}
+/** Jornada que tuvo una máquina de acondicionado el último día hábil antes de la fecha. */
+async function jornadaSugerida(maq, fecha, turno){
+  if(+turno === 3 || !CAT.maquinas[maq] || !esAcond(CAT.maquinas[maq].area)) return 8;
+  if(Calculo.deFecha(fecha).getDay() === 6) return 8;                // el sábado es de 8 horas
+  let f = Calculo.sumarDias(fecha, -1);
+  while([0, 6].includes(Calculo.deFecha(f).getDay())) f = Calculo.sumarDias(f, -1);
+  try{
+    const rs = await Promise.all([1, 2].map(n => R(`resumen/${mesDe(f)}/${idReporte(f, maq, n)}/jornada`).once('value')));
+    return rs.some(x => +x.val() === 12) ? 12 : 8;
+  }catch(e){ return 8; }
+}
+async function abrirDeMisTurnos(fecha, maq, turno){
+  const id = idReporte(fecha, maq, turno), n = MT.nt[id], r = MT.resumen[id];
+  if(n && !(r && !r.anulado)){ modalNoTrabajado(fecha, maq, turno, n); return; }
+  const jornada = r ? 8 : await jornadaSugerida(maq, fecha, turno);
+  abrirReporte(fecha, maq, turno, {jornada});
+}
+/** El siguiente turno que le falta al supervisor (para «Siguiente: …» al cerrar). */
+function siguientePendiente(excepto){
+  const gs = gruposMisTurnos(), [f, , t] = String(excepto || '').split('_');
+  // Primero las del mismo turno que se acaba de cerrar
+  gs.sort((a, b) => (b.fecha === f && String(b.turno) === t) - (a.fecha === f && String(a.turno) === t));
+  for(const g of gs) for(const x of g.ms)
+    if(!x.listo && idReporte(x.fecha, x.k, x.turno) !== excepto && !(x.est === 'borr' && /Borrador de /.test(x.txt))) return x;
+  return null;
+}
 
 /* ═══════════════ PENDIENTES Y TURNOS NO TRABAJADOS (SPEC-010) ═══════════════ */
 let PEND = {resumen:{}, nt:{}};
@@ -3227,11 +3918,11 @@ function empiezaEn(fecha, turno){
   return turno === 1 ? d + 6 * h : turno === 2 ? d + 14 * h : d + 21.5 * h;
 }
 /** Turnos esperados. SPEC-020: en acondicionado, si el viernes fue de 12 horas el sábado solo espera el turno 1. */
-function esperadosDe(k, fecha){
+function esperadosDe(k, fecha, res){
   const esp = esquemaDe(k, fecha), m = CAT.maquinas[k];
   if(!m || !esAcond(m.area) || Calculo.deFecha(fecha).getDay() !== 6) return esp;
   const vie = Calculo.sumarDias(fecha, -1);
-  const doce = [1, 2].some(t => { const r = PEND.resumen[idReporte(vie, k, t)]; return r && !r.anulado && +r.jornada === 12; });
+  const doce = [1, 2].some(t => { const r = (res || PEND.resumen)[idReporte(vie, k, t)]; return r && !r.anulado && +r.jornada === 12; });
   return doce ? esp.filter(t => t !== 2) : esp;
 }
 function dibujarPendientes(dias){
@@ -3284,7 +3975,7 @@ async function clicCelda(fecha, maq, turno){
       <button class="btn btn-2" onclick="cerrarModal(); modalNoTrabajado('${fecha}','${maq}',${turno})">No se trabajó</button>
       <button class="btn" onclick="cerrarModal(); abrirReporte('${fecha}','${maq}',${turno})">Capturar el reporte</button></div>`);
 }
-function modalNoTrabajado(fecha, maq, turno, existente){
+function modalNoTrabajado(fecha, maq, turno, existente, alGuardar){
   const escribe = sesion.rol === 'ADMIN' || (sesion.rol === 'SUPERVISOR' && (!existente || (existente.porNomina === sesion.nomina && Date.now() < existente.limite)));
   const causas = Object.entries(CAT.noTrabajado).filter(([, c]) => c.activa).sort(porOrden);
   const e = existente || {};
@@ -3317,7 +4008,7 @@ function modalNoTrabajado(fecha, maq, turno, existente){
       comentario: $('nt-com').value.trim() || null, cuentaEnContra: !!c.cuentaEnContra,
       porNomina: e.porNomina || sesion.nomina, porNombre: e.porNombre || sesion.nombre,
       en: e.en || Date.now(), limite: e.limite || limiteDe(fecha), actualizado: Date.now() };
-    try{ await R(`noTrabajados/${mes}/${id}`).set(reg); cerrarModal(); toast('Turno marcado como no trabajado.'); }
+    try{ await R(`noTrabajados/${mes}/${id}`).set(reg); cerrarModal(); toast('Turno marcado como no trabajado.'); if(alGuardar) alGuardar(); }
     catch(err){ $('nt-err').textContent = 'No se pudo guardar: ' + err.message; }
   };
   if($('nt-quitar')) $('nt-quitar').onclick = async () => {
@@ -4610,6 +5301,7 @@ async function cargarSemilla(){
   try{
     await R('catalogos').set(JSON.parse(JSON.stringify({areas: SEMILLA.areas, maquinas: SEMILLA.maquinas, conceptos: SEMILLA.conceptos,
       causas: SEMILLA.causas, noTrabajado: SEMILLA.noTrabajado, familias: SEMILLA.familias, alias: SEMILLA.alias, materiales: SEMILLA.materiales,
+      tiposSuceso: SEMILLA.tiposSuceso,
       reglas: Object.assign({}, SEMILLA.reglas, {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre}),
       acondicionado: {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre},
       cargados: {en: Date.now(), porNomina: sesion.nomina}})));
@@ -4788,12 +5480,13 @@ function catCausas(){
     ${Object.entries(CAT[tipo]).sort(porOrden).map(([id, c]) => `<tr class="clic" onclick="editarCausa('${tipo}','${id}')"><td class="num">${c.orden ?? ''}</td><td>${esc(c.nombre)}</td>
       ${extra ? `<td>${c.cuentaEnContra ? 'sí' : 'no'}</td><td>${(c.pide || []).map(f => esc((DETALLES[f] || {}).et || f)).join(' · ')}</td>` : ''}
       <td>${c.activa ? '<span class="pill p-green">activa</span>' : '<span class="pill p-gris">inactiva</span>'}</td></tr>`).join('')}</table></div></div>`;
-  $('cat-cuerpo').innerHTML = tabla('causas', 'Causas de no cumplimiento (y categorías de los conceptos)') + tabla('noTrabajado', 'Causas de turno no trabajado', true);
+  $('cat-cuerpo').innerHTML = tabla('causas', 'Causas de no cumplimiento (y categorías de los conceptos)')
+    + tabla('tiposSuceso', 'Tipos de suceso (análisis del turno)') + tabla('noTrabajado', 'Causas de turno no trabajado', true);
 }
 function editarCausa(tipo, id){
   const c = id ? CAT[tipo][id] : {activa:true, orden: Object.keys(CAT[tipo]).length + 1, pide:[]};
   const nt = tipo === 'noTrabajado';
-  abrirModal(`<div class="modal-t">${id ? esc(c.nombre) : 'Nueva causa'}</div>
+  abrirModal(`<div class="modal-t">${id ? esc(c.nombre) : tipo === 'tiposSuceso' ? 'Nuevo tipo de suceso' : 'Nueva causa'}</div>
     <label>Nombre</label><input id="eca-nom" value="${esc(c.nombre || '')}">
     <div class="row"><div><label>Orden</label><input id="eca-orden" inputmode="numeric" value="${c.orden ?? ''}"></div>
       <div><label>Estado</label><select id="eca-act"><option value="1" ${c.activa ? 'selected' : ''}>Activa</option><option value="0" ${c.activa ? '' : 'selected'}>Inactiva</option></select></div>
@@ -4805,10 +5498,10 @@ function editarCausa(tipo, id){
   $('eca-ok').onclick = async () => {
     const nombre = $('eca-nom').value.trim(); if(nombre.length < 3){ $('eca-err').textContent = 'Escribe el nombre.'; return; }
     const nid = id || limpiaClave(nombre.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')).replace(/-/g, '_').slice(0, 30);
-    if(!id && CAT[tipo][nid]){ $('eca-err').textContent = 'Ya existe una causa con ese nombre.'; return; }
+    if(!id && CAT[tipo][nid]){ $('eca-err').textContent = tipo === 'tiposSuceso' ? 'Ya existe un tipo de suceso con ese nombre.' : 'Ya existe una causa con ese nombre.'; return; }
     const v = Object.assign({}, c, {nombre, orden: num($('eca-orden').value) || 99, activa: $('eca-act').value === '1'});
     if(nt){ v.cuentaEnContra = $('eca-contra').value === '1'; v.pide = [...document.querySelectorAll('.eca-pide:checked')].map(x => x.value); }
-    if(await guardarCat(`${tipo}/${nid}`, JSON.parse(JSON.stringify(v)), 'Causa guardada.')) cerrarModal();
+    if(await guardarCat(`${tipo}/${nid}`, JSON.parse(JSON.stringify(v)), tipo === 'tiposSuceso' ? 'Tipo de suceso guardado.' : 'Causa guardada.')) cerrarModal();
   };
 }
 
@@ -5645,6 +6338,13 @@ function construirLibro(reps, nts, acc){
     (d.noCumplimiento.indicadores || []).map(f => f.nombre).join(', '), nombreCausa(d.noCumplimiento.causaPrincipal),
     (d.noCumplimiento.secundarias || []).map(nombreCausa).join(', '), d.noCumplimiento.causaSugerida ? nombreCausa(d.noCumplimiento.causaSugerida) : '', d.noCumplimiento.explicacion]);
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Debajo del objetivo','Causa principal','Otras causas','Causa que sugerían los paros','Explicación']].concat(nc)), 'NO CUMPLIMIENTO');
+  // SPEC-021: un renglón por suceso, para agrupar los parecidos
+  const suc = [];
+  reps.filter(([, d]) => d.noCumplimiento).forEach(([, d]) => Calculo.comoLista(d.noCumplimiento.sucesos).forEach(x => suc.push([d.fecha, d.turno, d.maquina,
+    d.supervisorNombre || '', nombreCausa(d.noCumplimiento.causaPrincipal), x.tipoNombre || nombreSuceso(x.tipo),
+    Calculo.comoLista(x.indicadores).map(i => ({productividad: 'Productividad', velocidad: 'Velocidad', disponibilidad: 'Disponibilidad', merma: 'Merma', cambio: 'Tiempo de cambio'})[i] || i).join(', '),
+    x.comentario || ''])));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Causa principal','Tipo de suceso','Indicadores a los que pegó','Comentario']].concat(suc)), 'SUCESOS');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Causa','Cuenta en contra','Detalle','Comentario','Registró']]
     .concat(nts.sort((a, b) => a.fecha < b.fecha ? -1 : 1).map(n => [n.fecha, n.turno, n.maquina, (CAT.noTrabajado[n.causa] || {}).nombre || n.causa, n.cuentaEnContra ? 'sí' : 'no',
       Object.entries(n.det || {}).map(([f, x]) => ((DETALLES[f] || {}).et || f) + ': ' + x).join(' | '), n.comentario || '', n.porNombre || n.porNomina]))), 'TURNOS NO TRABAJADOS');

@@ -7,6 +7,112 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.16.0] — 2026-12-16
+
+### Cambiado
+
+- **La captura ahora es en tres pasos** (SPEC-021, en lugar de SPEC-007 y
+  SPEC-009). La meta es que el supervisor capture rápido y dedique su tiempo a
+  las causas.
+  - **Turnos por capturar.** Es lo primero que ve el supervisor. Lista los
+    turnos que ya empezaron y siguen en plazo, del más nuevo al más viejo, con
+    la fecha escrita («Turno 1 · Miércoles 16/12/2026, 06:00 a 14:00»).
+    - Cada máquina de su departamento dice en qué va: por capturar o
+      atrasado, con su vencimiento; borrador (y de quién, si no es suyo);
+      cerrado (en objetivo o explicado); o no trabajado.
+    - Un turno con todo listo se pliega.
+    - El selector de siempre quedó en «¿Otro día o turno?».
+  - **Paso 1, Producción.**
+    - La primera OP trae el horario del turno.
+    - «Sigue la OP del turno anterior» copia OP, etiqueta y operador.
+    - Una OP nueva hereda el operador y termina con el turno. Al escribir su
+      hora de inicio, la anterior termina ahí.
+    - El tipo de etiqueta solo se pide si la galería no lo trae.
+    - Material, comentarios y corrida de prueba van en un desplegable.
+    - «Este turno no se trabajó» lo marca desde ahí.
+  - **Paso 2, Paros y merma, por OP.**
+    - Con varias OP, primero se elige la OP; luego las pestañas Paros y
+      Merma.
+    - Los conceptos más usados son botones; los demás están en «Otro
+      concepto…».
+    - Cada concepto abre una ventana (en el teléfono, una hoja desde abajo)
+      con la cantidad, cantidades rápidas y el detalle que exige. No se
+      agrega si le falta algo.
+    - Cada OP se guarda con «Guardar OP». Si después cambia algo, hay que
+      volver a guardarla.
+    - No se pasa al análisis hasta que todas las OP están guardadas.
+  - **Paso 3, Análisis y cierre.**
+    - Muestra cada indicador contra su objetivo y dónde se perdió el tiempo
+      (con el detalle y la OP de cada paro) y la merma.
+    - La productividad de 150% a 250% se confirma aquí.
+    - La causa principal sale sugerida; se cambia con un toque o con «Otra
+      causa…».
+    - Lo que pasó se registra en **sucesos**: tipo (lista de nueve), un
+      comentario de al menos 35 caracteres y las casillas de los
+      indicadores incumplidos a los que pegó (Prod., Vel., Disp., Merma,
+      Cambio). Puede haber varios sucesos.
+    - No se cierra si algún indicador debajo del objetivo no está marcado
+      en ningún suceso.
+    - Las acciones siguen siendo opcionales.
+    - Al cerrar dice cuál es la siguiente máquina por capturar.
+  - La barra de abajo dice lo que falta y tiene un solo botón por paso.
+    «Anterior» regresa un paso.
+  - Ya no hay OP plegadas ni el botón «Guardar máquina»: el borrador se
+    guarda solo, al guardar cada OP y al volver con ‹.
+  - «Otras causas que también influyeron» ya no se captura; las de antes se
+    conservan.
+
+### Agregado
+
+- **Tipos de suceso** en Catálogos → Causas (`catalogos/tiposSuceso`).
+  - Trae nueve tipos: Falla de materia prima · Fallo no permite correr a
+    velocidad ideal · Sin personal auxiliar · Falla de grabados / rodillos ·
+    Surtimiento de materia prima · Falta de muestra para liberar · Falta o
+    fallo de herramental · Abastecimiento de tintas · Falla de condiciones de
+    tintas.
+  - Quedan en la base la primera vez que entra un administrador. Ahí se
+    agregan o se desactivan.
+- La exportación a Excel trae la hoja **SUCESOS**: un renglón por suceso, con
+  su tipo, sus indicadores y su comentario.
+- El análisis a medias se guarda en el borrador (`analisis`) y sigue al
+  volver a abrirlo. El cerrado guarda los sucesos en
+  `noCumplimiento.sucesos`; `explicacion` se sigue llenando con su texto.
+- Un turno cerrado con la versión anterior, al corregirlo, abre con su
+  explicación como primer suceso.
+
+### Corregido
+
+- Lo que se escribía mientras se enviaba el borrador podía perderse hasta el
+  siguiente cambio. Ahora se conserva y se vuelve a enviar.
+
+### Reglas
+
+- Sin cambios: no hay que publicar reglas.
+
+### Pruebas
+
+- Todas pasan:
+
+  | Prueba | Casos |
+  |---|---|
+  | `captura` (nueva) | 38 |
+  | `app` | 202 |
+  | `acondicionado` | 53 |
+  | `departamentos` | 46 |
+  | `cambiar-turno` | 35 |
+  | `indicadores` | 32 |
+  | `reportes` | 51 |
+  | `tablero` | 125 |
+  | `calidad` | 35 |
+  | `deshacer` | 27 |
+  | `importar-acond` | 22 |
+  | `calculo` | 54 |
+  | `reglas` | 83 |
+
+- `importar` necesita los Excel reales.
+
+---
+
 ## [1.15.0] — 2026-12-14
 
 ### Agregado

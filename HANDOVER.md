@@ -2,8 +2,8 @@
 
 Guía técnica para quien mantenga la aplicación.
 
-**Versión de la aplicación:** 1.0.0
-**Última actualización de este documento:** 8 de diciembre de 2026
+**Versión de la aplicación:** 1.16.0
+**Última actualización de este documento:** 16 de diciembre de 2026
 **Desarrollo original:** Victor Moreno
 
 ---
@@ -13,7 +13,7 @@ Guía técnica para quien mantenga la aplicación.
 1. Lee este documento completo
 2. Lee [`README.md`](./README.md)
 3. Lee en [`SPECS.md`](./SPECS.md) las reglas transversales R1 a R7, SPEC-006,
-   SPEC-008, SPEC-009 y SPEC-017, y los anexos A y B
+   SPEC-008, SPEC-017 y SPEC-021 (la captura en tres pasos), y los anexos A y B
 4. Revisa las últimas entradas de [`CHANGELOG.md`](./CHANGELOG.md)
 
 La aplicación es parte de una suite. **Cualquier cambio que toque inicio de
@@ -184,12 +184,13 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; las reglas de la empresa (tiempo disponible, cambio hasta su objetivo, productividad en el cumplimiento); con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
 | `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (83 casos por papel) | `node pruebas/reglas.test.js` |
-| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura, explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono, nómina del operador (158 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura en tres pasos (Mis turnos, OP guardadas, ventana de conceptos, sucesos), explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono, nómina del operador (202 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/captura.test.js` | Captura en tres pasos (SPEC-021): Mis turnos (grupos, estados, plazo, plegado de lo listo), análisis a medias en el borrador, quitar sucesos, casillas discretas, lo escrito mientras se envía, turno en objetivo, explicación de antes como primer suceso, catálogo de tipos de suceso y hoja SUCESOS (38 casos) | `NODE_PATH=$(npm root -g) node pruebas/captura.test.js` |
 | `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos, reporte del operador en hoja carta y desglose por operador de lo guardado antes sin cobertura ni columna «Debajo», metros producidos de inicio supervisores con «Mi reporte», gráficas de merma y cambio y firma de enterado, tarjetas en un bloque, sin «cumple» ni productividad, paro y acciones (125 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
-| `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (50 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
+| `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (53 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/importar-acond.test.js` | Importación del Excel de acondicionado (SPEC-020): sin catálogo no importa, encabezados en otros renglones, máquinas mal escritas, avisos, jornada de 12 horas, columnas que se suman, BASE DE DATOS, merma de otro proceso, corte en metros, no duplica, Recalcular y Deshacer (22 casos; 27 con `EXCEL_ACOND`, el archivo real) | `NODE_PATH=$(npm root -g) node pruebas/importar-acond.test.js` |
 | `pruebas/reportes.test.js` | La lista de Reportes (SPEC-012, v1.12.0): columna Operador (padrón, dos operadores, sin desglose de antes de la v1.7.0 que se arma y guarda el administrador), filtros de lista de Fecha, Supervisor, Operador y Causa principal que se acotan entre sí, «(vacías)» y «Sin explicar», «Quitar filtros», ordenar de mayor a menor y regresar al orden original, cambio de mes, anulados, «Ver reportes» del tablero, supervisor y teléfono (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/reportes.test.js` |
-| `pruebas/departamentos.test.js` | Lo que ve cada supervisor según su departamento (SPEC-002): Acondicionado, Operaciones (escrito en minúsculas), sin departamento, Consulta y administrador; Captura, Pendientes, Reportes, exportación, Tablero, rechazos de Calidad y Acciones; Catálogos cambia el departamento de un área y de una máquina, y solo guarda lo que se aparta de lo de inicio (44 casos) | `NODE_PATH=$(npm root -g) node pruebas/departamentos.test.js` |
+| `pruebas/departamentos.test.js` | Lo que ve cada supervisor según su departamento (SPEC-002): Acondicionado, Operaciones (escrito en minúsculas), sin departamento, Consulta y administrador; Captura, Pendientes, Reportes, exportación, Tablero, rechazos de Calidad y Acciones; Catálogos cambia el departamento de un área y de una máquina, y solo guarda lo que se aparta de lo de inicio (46 casos) | `NODE_PATH=$(npm root -g) node pruebas/departamentos.test.js` |
 | `pruebas/cambiar-turno.test.js` | Pasar el reporte a otro turno (SPEC-004): aviso de qué turno son las horas, «Pasar al turno», «Cambiar turno» a mano, el turno anterior queda libre (reporte, resumen y acumulado de la OP) con las reglas reales, destino ocupado, no trabajado, plazo, turno que no empieza, falla de envío, borrador sin enviar y la fecha del turno 3 (35 casos) | `NODE_PATH=$(npm root -g) node pruebas/cambiar-turno.test.js` |
 | `pruebas/calidad.test.js` | Rechazos de Calidad en el tablero (SPEC-014): máquina que genera, nómina limpia, solo el rechazo, registros viejos de un solo defecto, máquinas que no son de Producción, tarjetas, tendencia, por máquina, filtros, reporte del operador y «Mi reporte», Calidad caída, consulta y cómo se calcula (35 casos) | `NODE_PATH=$(npm root -g) node pruebas/calidad.test.js` |
 | `pruebas/indicadores.test.js` | Reglas de la empresa (SPEC-008): se activan al entrar el administrador a una base de antes, se prenden y apagan en Catálogos → Indicadores y en Conceptos, y el recálculo pone parejo lo guardado sin tocar lo capturado ni la merma ni los anulados (32 casos) | `NODE_PATH=$(npm root -g) node pruebas/indicadores.test.js` |
