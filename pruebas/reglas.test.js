@@ -52,6 +52,9 @@ ok(w(base, {[R]: rep(), [RS]: {estado: 'borrador'}}, SUP), 'supervisor crea su r
 ok(!w(base, {[R]: rep({supervisorNomina: '2432'})}, SUP), 'supervisor no crea a nombre de otro');
 ok(!w(base, {[R]: rep({origen: 'excel'})}, SUP), 'supervisor no crea un reporte con origen excel');
 ok(!w(base, {[R]: rep({limite: AHORA + 10 * 86400000})}, SUP), 'supervisor no se da más plazo');
+// v1.18.0: lo del sábado vence el lunes a las 23:59; el límite llega hasta 4 días adelante
+ok(w(base, {[R]: rep({limite: AHORA + 4 * 86400000}), [RS]: {estado: 'borrador'}}, SUP), 'límite de hasta 4 días (el sábado, hasta el lunes)');
+ok(!w(base, {[R]: rep({limite: AHORA + 4 * 86400000 + 3600000})}, SUP), 'ni una hora más de 4 días');
 ok(!w(base, {[R]: rep()}, CON), 'consulta no captura');
 ok(!w(base, {[R]: rep()}, VIEJA), 'credencial vencida no captura');
 ok(!w(base, {'prod/reportes/2026-12/2026-12-08_FL2_1': rep()}, SUP), 'la clave debe coincidir con fecha, máquina y turno');
@@ -118,6 +121,7 @@ ok(!w(conComp, {'prod/componentes/FL1/rodillo': {nombre: 'Otro', porNomina: '123
 const NT = 'prod/noTrabajados/2026-12/2026-12-08_FL1_1';
 const nt = (extra) => Object.assign({causa: 'falta_personal', fecha: '2026-12-08', maquina: 'FL1', turno: 1, porNomina: '1237', limite: LIM}, extra || {});
 ok(w(base, {[NT]: nt()}, SUP), 'supervisor marca no trabajado');
+ok(w(base, {[NT]: nt({limite: AHORA + 4 * 86400000})}, SUP) && !w(base, {[NT]: nt({limite: AHORA + 5 * 86400000})}, SUP), 'el sábado se marca desde el viernes; más adelante, no');
 ok(!w(base, {[NT]: nt({porNomina: '2432'})}, SUP), 'no a nombre de otro');
 ok(!w(base, {[NT]: nt({causa: null})}, SUP), 'no trabajado sin causa');
 const conNT = Sim.utiles.poner(Sim.utiles.copiar(base), Sim.utiles.partes(NT), nt({porNomina: '2432'}));

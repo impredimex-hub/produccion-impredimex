@@ -2,7 +2,7 @@
 
 Guía técnica para quien mantenga la aplicación.
 
-**Versión de la aplicación:** 1.17.0
+**Versión de la aplicación:** 1.18.0
 **Última actualización de este documento:** 16 de diciembre de 2026
 **Desarrollo original:** Victor Moreno
 
@@ -183,9 +183,9 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | Archivo | Qué prueba | Cómo |
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; las reglas de la empresa (tiempo disponible, cambio hasta su objetivo, productividad en el cumplimiento); con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
-| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (83 casos por papel) | `node pruebas/reglas.test.js` |
+| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (86 casos por papel) | `node pruebas/reglas.test.js` |
 | `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura en tres pasos (Turnos por capturar, OP guardadas, ventana de conceptos, sucesos), explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono, nómina del operador (201 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
-| `pruebas/captura.test.js` | Captura en tres pasos (SPEC-021): Turnos por capturar (un turno a la vez, turno y fecha que se tocan, estados, plazo, «Otra máquina», LAM1 y DEP1 programadas una sola vez), análisis a medias en el borrador, quitar sucesos, casillas discretas, lo escrito mientras se envía, turno en objetivo, explicación de antes como primer suceso, catálogo de tipos de suceso y hoja SUCESOS (48 casos) | `NODE_PATH=$(npm root -g) node pruebas/captura.test.js` |
+| `pruebas/captura.test.js` | Captura en tres pasos (SPEC-021): Turnos por capturar (un turno a la vez, turno y fecha que se tocan, estados, plazo, «Otra máquina», LAM1 y DEP1 programadas una sola vez), análisis a medias en el borrador, quitar sucesos, casillas discretas, lo escrito mientras se envía, turno en objetivo, explicación de antes como primer suceso, catálogo de tipos de suceso y hoja SUCESOS y el plazo que no cuenta el domingo (55 casos) | `NODE_PATH=$(npm root -g) node pruebas/captura.test.js` |
 | `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos, reporte del operador en hoja carta y desglose por operador de lo guardado antes sin cobertura ni columna «Debajo», metros producidos de inicio supervisores con «Mi reporte», gráficas de merma y cambio y firma de enterado, tarjetas en un bloque, sin «cumple» ni productividad, paro y acciones (125 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
 | `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (53 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/importar-acond.test.js` | Importación del Excel de acondicionado (SPEC-020): sin catálogo no importa, encabezados en otros renglones, máquinas mal escritas, avisos, jornada de 12 horas, columnas que se suman, BASE DE DATOS, merma de otro proceso, corte en metros, no duplica, Recalcular y Deshacer (22 casos; 27 con `EXCEL_ACOND`, el archivo real) | `NODE_PATH=$(npm root -g) node pruebas/importar-acond.test.js` |
@@ -253,7 +253,7 @@ Procesos. El reporte se puede cerrar eligiendo el tipo a mano.
 
 **Un supervisor no puede corregir un reporte** — Ya está cerrado (desde la
 v1.5.2 un turno cerrado queda bloqueado para el supervisor), pasó su plazo
-(fin del día siguiente al turno) o lo capturó otro supervisor. Lo corrige un
+(fin del día siguiente al turno; lo del sábado, el lunes) o lo capturó otro supervisor. Lo corrige un
 administrador, con motivo (SPEC-012).
 
 **Un operador no aparece en el filtro del tablero** — No tiene turnos

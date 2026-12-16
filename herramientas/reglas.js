@@ -5,6 +5,10 @@
 //   node herramientas/reglas.js > database.rules.json
 //
 const SEMANA = 7 * 86400000;
+// SPEC-012 (v1.18.0): el límite que pone el supervisor es, a lo más, 4 días
+// adelante: lo del sábado vence el lunes a las 23:59 y un sábado se puede
+// marcar como no trabajado desde el viernes.
+const PLAZO_MAX = 4 * 86400000;
 // Credencial de esta app, emitida hace menos de 7 días (como en Mantenimiento):
 // una baja en RRHH deja sin acceso a más tardar una semana después.
 const V = `auth != null && auth.token.app === 'produccion' && auth.token.emitida * 1000 > now - ${SEMANA}`;
@@ -39,7 +43,7 @@ const reglas = {
       reportes: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && (` +
           `(!data.exists() && newData.child('supervisorNomina').val() === ${YO} && newData.child('origen').val() === 'app'` +
-          ` && newData.child('limite').isNumber() && newData.child('limite').val() <= now + 259200000)` +
+          ` && newData.child('limite').isNumber() && newData.child('limite').val() <= now + ${PLAZO_MAX})` +
           ` || (data.exists() && data.child('supervisorNomina').val() === ${YO} && data.child('origen').val() === 'app'` +
           ` && data.child('estado').val() === 'borrador' && data.child('limite').val() > now && !data.child('anulado').exists()` +
           ` && newData.exists() && newData.child('limite').val() === data.child('limite').val()` +
@@ -78,7 +82,7 @@ const reglas = {
       // SPEC-010: turnos no trabajados
       noTrabajados: { '.read': V, $mes: { $id: {
         '.write': `${ADMIN} || (${SUP} && (` +
-          `(!data.exists() && newData.child('porNomina').val() === ${YO} && newData.child('limite').val() <= now + 259200000)` +
+          `(!data.exists() && newData.child('porNomina').val() === ${YO} && newData.child('limite').val() <= now + ${PLAZO_MAX})` +
           ` || (data.exists() && data.child('porNomina').val() === ${YO} && data.child('limite').val() > now` +
           ` && (!newData.exists() || (newData.child('porNomina').val() === ${YO} && newData.child('limite').val() === data.child('limite').val())))` +
           // capturar el reporte de un turno marcado como no trabajado quita la marca

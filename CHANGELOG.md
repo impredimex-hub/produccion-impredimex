@@ -7,6 +7,33 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.18.0] — 2026-12-16
+
+### Cambiado
+
+- **El plazo del supervisor no cuenta el domingo** (SPEC-012). Lo del sábado
+  vence el lunes a las 23:59; los demás días siguen hasta el final del día
+  siguiente. Vale para capturar, para marcar un turno como no trabajado y
+  para «Cambiar turno».
+- En Turnos por capturar, el lunes el supervisor puede elegir desde el
+  sábado.
+- Los avisos de plazo vencido lo dicen.
+
+### Reglas — hay que publicarlas
+
+- El límite que pone el supervisor puede ser de hasta 4 días adelante (antes
+  3). Sin esto, la base rechaza marcar el sábado como no trabajado desde el
+  viernes (`pruebas/reglas.test.js`, 86 casos).
+- Hasta que se publiquen, eso es lo único que falla. Capturar lo del sábado
+  el lunes ya funciona.
+
+### Pruebas
+
+- `captura`: 55 casos. `reglas`: 86. Todas pasan; `importar` necesita los
+  Excel reales.
+
+---
+
 ## [1.17.0] — 2026-12-16
 
 ### Cambiado

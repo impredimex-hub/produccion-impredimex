@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.17.0';
+  const VERSION = '1.18.0';
 </script>
 
 <style>
@@ -2131,7 +2131,20 @@ function prepararCaptura(){
 const TURNOS_8 = [['1', '1 · 06:00 a 14:00'], ['2', '2 · 14:00 a 21:30'], ['3', '3 · 21:30 a 06:00']];
 const TURNOS_ACOND = [['1', '1 · 06:00 a 14:00'], ['1/12', '1 · 06:00 a 18:00 (12 h)'], ['2', '2 · 14:00 a 21:30'], ['2/12', '2 · 18:00 a 06:00 (12 h)']];
 // R4 + SPEC-012: plazo del supervisor, hasta el final del día siguiente al turno.
-function limiteDe(fecha){ const d = Calculo.deFecha(fecha); d.setDate(d.getDate() + 2); return d.getTime(); }
+// El domingo no cuenta: lo del sábado vence el lunes a las 23:59 (decisión del 16 dic 2026, v1.18.0).
+function limiteDe(fecha){
+  const d = Calculo.deFecha(fecha);
+  d.setDate(d.getDate() + 1);
+  if(d.getDay() === 0) d.setDate(d.getDate() + 1);
+  d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+/** El día más viejo que el supervisor todavía puede capturar. */
+function primerDiaEnPlazo(){
+  let f = Calculo.turnoDeHora().fecha;
+  for(let i = 0; i < 7 && limiteDe(Calculo.sumarDias(f, -1)) > Date.now(); i++) f = Calculo.sumarDias(f, -1);
+  return f;
+}
 // SPEC-012 (v1.5.2): un turno cerrado queda bloqueado; solo el administrador lo corrige.
 function puedeEditar(data){
   if(!data || data.anulado) return false;
@@ -2200,7 +2213,7 @@ async function pasarATurno(fecha, turno, jornada, yaElegido){
   const limite = limiteDe(fecha);
   if(!turnoEmpezo(fecha, turno, jornada)){ toast(`El ${txtTurno} del ${fechaCorta(fecha)} todavía no empieza.`, true); return; }
   if(sesion.rol !== 'ADMIN' && Date.now() >= limite){
-    toast(`Ya pasó el plazo para capturar el ${txtTurno} del ${fechaCorta(fecha)} (hasta el final del día siguiente).`, true); return; }
+    toast(`Ya pasó el plazo para capturar el ${txtTurno} del ${fechaCorta(fecha)} (hasta el final del día siguiente; lo del sábado, hasta el lunes).`, true); return; }
   let r, nt;
   try{ [r, nt] = await Promise.all([R(`reportes/${mes}/${id}`).once('value'), R(`noTrabajados/${mes}/${id}`).once('value').catch(() => null)]); }
   catch(e){ toast('No se pudo revisar ese turno: ' + (e.message || e.code), true); return; }
@@ -2503,7 +2516,7 @@ function pintarReporte(){
     const razon = d.anulado ? 'Está anulado.' : d.origen === 'excel' ? 'Se importó del Excel; solo un administrador lo corrige.'
       : d.supervisorNomina !== sesion.nomina ? `Lo capturó ${esc(d.supervisorNombre || d.supervisorNomina)}.`
       : d.estado === 'cerrado' ? 'El turno está cerrado y ya no se puede modificar. Si hay un error, pide al administrador que lo corrija: cada corrección lleva motivo y queda en el historial.'
-      : 'Ya pasó el plazo para capturarlo (fin del día siguiente al turno). Un administrador puede corregirlo.';
+      : 'Ya pasó el plazo para capturarlo (fin del día siguiente al turno; lo del sábado, el lunes). Un administrador puede corregirlo.';
     c.innerHTML = `<button class="btn-link" onclick="volverATurnos()">‹ Volver a mis turnos</button>
       <div class="aviso" id="cap-solo-lectura">Este reporte es de solo lectura. ${razon}</div>` + htmlDetalleReporte(d, calcularReporte(d, REP.id));
     return;
@@ -3786,7 +3799,7 @@ function elegirTurnoMT(fecha, turno){
   if(turno) s.turno = +turno;
   suscribirMT(); pintarMisTurnos();
 }
-/** «vence el 17/12 a las 23:59»: el plazo del supervisor (fin del día siguiente al turno). */
+/** «vence el 17/12 a las 23:59»: el plazo del supervisor (fin del día siguiente al turno; el sábado, el lunes). */
 function textoVence(fecha){ const d = new Date(limiteDe(fecha) - 60000); return `vence el ${dos(d.getDate())}/${dos(d.getMonth() + 1)} a las 23:59`; }
 function estadoMaquinaMT(fecha, k, turno, esperado){
   const id = idReporte(fecha, k, turno), n = MT.nt[id], ahora = Date.now();
@@ -3833,7 +3846,7 @@ function pintarMisTurnos(){
       <select id="mt-turno" class="mt-pick" aria-label="Turno" onchange="elegirTurnoMT(null, this.value)">${[1, 2, 3].map(t => `<option value="${t}" ${t === +turno ? 'selected' : ''}>Turno ${t}</option>`).join('')}</select>
       <span class="mt-punto">·</span>
       <span class="mt-pick mt-fecha" title="Cambiar la fecha"><span>${esc(fechaLarga(fecha))}</span><span class="mt-ico" aria-hidden="true">▾</span>
-        <input id="mt-fecha" type="date" aria-label="Fecha" value="${fecha}" max="${hoy}" ${admin ? '' : `min="${Calculo.sumarDias(hoy, -1)}"`}
+        <input id="mt-fecha" type="date" aria-label="Fecha" value="${fecha}" max="${hoy}" ${admin ? '' : `min="${primerDiaEnPlazo()}"`}
           onclick="try{ this.showPicker(); }catch(e){}" onchange="if(this.value) elegirTurnoMT(this.value, null)"></span>
       <span class="mt-hor">${esc(h)}</span></span>`;
   let cuerpo;
@@ -3843,7 +3856,7 @@ function pintarMisTurnos(){
     const otra = !vencido ? '<button class="mt-maq mt-otra" id="mt-otra" onclick="modalOtraMaquina()"><span class="mt-mas" aria-hidden="true">+</span><span class="mt-txt"><b>Otra máquina</b><span>Una que no está en la lista y trabajó en este turno</span></span></button>' : '';
     cuerpo = `${ms.length ? '' : `<div class="vacio">${MT.cargando ? 'Cargando…' : 'Ninguna máquina tiene este turno programado.'}</div>`}
       <div class="mt-lista">${ms.map(fila).join('')}${otra}</div>
-      ${vencido ? '<p class="nota">Ya pasó el plazo de este turno (fin del día siguiente). Si falta algo, pídeselo a un administrador.</p>' : ''}`;
+      ${vencido ? '<p class="nota">Ya pasó el plazo de este turno (fin del día siguiente; lo del sábado, el lunes). Si falta algo, pídeselo a un administrador.</p>' : ''}`;
   }
   const cuenta = ms.length ? `${listos} de ${ms.length} listos` : '', clave = fecha + '_' + turno;
   // Al llegar datos nuevos solo se repinta la lista: el turno o la fecha que se está eligiendo no se cierran

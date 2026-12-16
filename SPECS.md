@@ -397,8 +397,8 @@ captura tarde lo abre sin darse cuenta.
   - Solo se mueve un borrador. Un turno cerrado lo corrige el administrador.
   - Si el turno de destino ya tiene reporte, se avisa quién lo capturó y no
     se mueve.
-  - Si ya pasó el plazo del turno de destino (el final del día siguiente), no
-    se mueve.
+  - Si ya pasó el plazo del turno de destino (el final del día siguiente; el
+    del sábado, el lunes), no se mueve.
   - Si el destino estaba marcado como no trabajado, se avisa y se quita la
     marca, como al capturarlo.
 - **Reglas (SPEC-017).** El supervisor ya puede borrar su propio borrador
@@ -813,6 +813,10 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
 ### Reglas de negocio
 - **Plazo del supervisor:** captura y modifica su propio reporte **mientras
   está en borrador**, hasta el final del día siguiente a la fecha del turno.
+  **El domingo no cuenta**: lo del sábado vence el lunes a las 23:59
+  (decisión del 16 de diciembre de 2026, v1.18.0). Lo mismo vale para marcar
+  un turno como no trabajado. Las reglas de la base aceptan un límite de hasta
+  4 días adelante, para que el sábado se pueda marcar desde el viernes.
 - **Un turno cerrado queda bloqueado** (decisión del 10 de diciembre de 2026,
   v1.5.2): el supervisor ya no puede modificar nada, ni dentro del plazo; lo
   ve de solo lectura. **Solo un administrador lo corrige**, con motivo. Las
@@ -1479,7 +1483,8 @@ sencilla para que el supervisor se enfoque en las causas y el análisis.
 - El encabezado dice el turno, la **fecha escrita** («Turno 2 · Miércoles
   16/12/2026, 14:00 a 21:30»), nunca «hoy» ni «ayer», y cuántas máquinas están
   listas. **Para otro turno u otro día se toca el turno o la fecha** (v1.17.0).
-  El supervisor elige desde ayer; el administrador, cualquier día. Un turno que
+  El supervisor elige los días que siguen en plazo (desde ayer; el lunes,
+  desde el sábado); el administrador, cualquier día. Un turno que
   todavía no empieza no se captura.
 - Cada máquina dice su estado: por capturar o atrasado (con su plazo),
   borrador (y de quién, si no es suyo), cerrado (en objetivo o explicado) o no

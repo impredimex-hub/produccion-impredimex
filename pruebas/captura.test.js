@@ -119,6 +119,40 @@ function base(extra){
     await q.close();
   }
 
+  // ── 1b. Plazo: el domingo no cuenta; lo del sábado vence el lunes a las 23:59 (v1.18.0) ──
+  {
+    const LUNES = new Date(2026, 11, 21, 10, 0).getTime();
+    const p = await abrir(b, '1237', {fecha: LUNES, db: base()});
+    await espera(p, 500);
+    const lim = await p.evaluate(() => ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'].map(f => new Date(limiteDe(f)).toString().slice(0, 24)));
+    ok(lim.join('|') === 'Sun Dec 20 2026 00:00:00|Tue Dec 22 2026 00:00:00|Tue Dec 22 2026 00:00:00|Wed Dec 23 2026 00:00:00',
+      'viernes vence el sábado; sábado y domingo, el lunes; lunes, el martes: ' + lim.join(' | '));
+    ok(await p.$eval('#mt-fecha', e => e.min) === '2026-12-19', 'el lunes, el supervisor elige desde el sábado');
+    await p.fill('#mt-fecha', '2026-12-19'); await p.selectOption('#mt-turno', '2'); await espera(p, 500);
+    ok(/atrasado\|.*Atrasado · vence el 21\/12 a las 23:59/.test(await fila(p, '2026-12-19', 'FL1', 2)) && !!(await p.$('#mt-otra')), 'lo del sábado se captura el lunes');
+    await p.click('button.mt-maq[data-k="FL1"]'); await espera(p, 700);
+    const [t] = await tramos(p);
+    await llenarOP(p, t, Object.assign({}, DATOS, {cantidad: 30000}));
+    await p.click('[data-c="volver"]'); await espera(p, 700);
+    const r = repDe(await arbol(p), '2026-12-19_FL1_2');
+    ok(r && r.limite === new Date(2026, 11, 22).getTime() && r.estado === 'borrador', 'el reporte del sábado se guarda con su límite del lunes a las 23:59');
+    await p.fill('#mt-fecha', '2026-12-18'); await espera(p, 500);
+    ok(/vencido\|/.test(await fila(p, '2026-12-18', 'FL1', 2)), 'lo del viernes ya venció el sábado');
+    ok(p.errores.length === 0, 'plazo sin errores ' + p.errores);
+    await p.close();
+    // El viernes se marca el sábado como no trabajado
+    const q = await abrir(b, '1237', {fecha: new Date(2026, 11, 18, 10, 0).getTime(), db: base()});
+    await espera(q, 400);
+    await q.evaluate(() => modalNoTrabajado('2026-12-19', 'FL1', 1)); await espera(q, 200);
+    await q.selectOption('#nt-causa', 'sin_programa').catch(async () => { const c = await q.$$eval('#nt-causa option', x => x.map(e => e.value).filter(Boolean)); await q.selectOption('#nt-causa', c[0]); });
+    await espera(q, 100);
+    for(const d of await q.$$('.nt-det')) await d.fill('Sin programa de producción').catch(() => {});
+    await q.click('#nt-ok'); await espera(q, 500);
+    const n = ((await arbol(q)).prod.noTrabajados['2026-12'] || {})['2026-12-19_FL1_1'];
+    ok(n && n.limite === new Date(2026, 11, 22).getTime(), 'el viernes se marca el sábado como no trabajado, con su límite del lunes');
+    await q.close();
+  }
+
   // ── 2. Análisis: borrador, quitar sucesos, catálogo de tipos ──
   {
     const p = await abrir(b, '1237', {fecha: HOY, db: base()});
