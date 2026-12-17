@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.18.0';
+  const VERSION = '1.19.0';
 </script>
 
 <style>
@@ -421,6 +421,9 @@ select.mt-pick{padding-right:30px}
 .mt-mas{flex:0 0 auto;width:46px;height:46px;border-radius:11px;border:1px dashed var(--navy);color:var(--navy);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600}
 .mt-otra .mt-txt span{color:var(--text2)}
 @media (max-width:640px){ .mt-gt{flex-direction:column;align-items:flex-start;gap:6px} .mt-punto{display:none} }
+.mt-reab{margin:0 0 18px;padding:12px;border:1px solid #F0C36D;background:#FFF8E6;border-radius:14px}
+.mt-reab-t{font-size:14px;font-weight:700;color:#7A4B00;margin:0 0 10px}
+.mt-maq.reab .mt-txt span{color:#8A5300}
 .mo-area{margin-bottom:12px} .mo-area>b{display:block;font-size:13px;color:var(--text2);margin-bottom:6px}
 .mo-maqs{display:flex;flex-wrap:wrap;gap:8px}
 .mo-maqs button{display:flex;flex-direction:column;align-items:flex-start;min-width:120px;min-height:48px;padding:8px 12px;border:1px solid #C9D3E1;border-radius:10px;background:#fff;
@@ -1945,6 +1948,7 @@ async function cargarCatalogos(releerManto = true){
   // SPEC-021: la primera vez que entra un administrador, los tipos de suceso quedan en la base
   if(sesion.rol === 'ADMIN' && v.conceptos && !v.tiposSuceso)
     R('catalogos/tiposSuceso').set(JSON.parse(JSON.stringify(SEMILLA.tiposSuceso))).catch(e => console.warn('Tipos de suceso:', e));
+  if(sesion.rol === 'ADMIN' && v.reabiertos) limpiarReabiertos(v.reabiertos);
   // v1.17.0: Laminadora 1 y Depuradora 1 trabajan como las flexos (decisión del 16 dic 2026).
   // Una sola vez y solo si no tienen ningún turno programado; después se ajustan en Catálogos → Turnos esperados.
   if(sesion.rol === 'ADMIN' && v.conceptos && !(v.migraciones || {}).esquemaLamDep){
@@ -2044,7 +2048,7 @@ function verPagina(id){
   PAGINAS.forEach(p => { const s = $('pg-' + p.id); if(s) s.classList.toggle('hide', p.id !== id); });
   $('barra').classList.toggle('hide', !(id === 'captura' && REP && REP.editable));
   if(id !== 'pendientes') soltarPendientes();
-  if(id !== 'captura') soltarMisTurnos();
+  if(id !== 'captura'){ soltarMisTurnos(); soltarReab(); }
   if(id === 'captura') prepararCaptura();
   if(id === 'pendientes') prepararPendientes();
   if(id === 'reportes') prepararReportes();
@@ -2515,7 +2519,7 @@ function pintarReporte(){
     $('barra').classList.add('hide');
     const razon = d.anulado ? 'Está anulado.' : d.origen === 'excel' ? 'Se importó del Excel; solo un administrador lo corrige.'
       : d.supervisorNomina !== sesion.nomina ? `Lo capturó ${esc(d.supervisorNombre || d.supervisorNomina)}.`
-      : d.estado === 'cerrado' ? 'El turno está cerrado y ya no se puede modificar. Si hay un error, pide al administrador que lo corrija: cada corrección lleva motivo y queda en el historial.'
+      : d.estado === 'cerrado' ? 'El turno está cerrado y ya no se puede modificar. Si hay un error, pide al administrador que lo reabra para corregirlo: queda en el historial con su motivo.'
       : 'Ya pasó el plazo para capturarlo (fin del día siguiente al turno; lo del sábado, el lunes). Un administrador puede corregirlo.';
     c.innerHTML = `<button class="btn-link" onclick="volverATurnos()">‹ Volver a mis turnos</button>
       <div class="aviso" id="cap-solo-lectura">Este reporte es de solo lectura. ${razon}</div>` + htmlDetalleReporte(d, calcularReporte(d, REP.id));
@@ -2525,7 +2529,13 @@ function pintarReporte(){
   if(!REP.paso) REP.paso = pasoInicial();
   c.innerHTML = `${htmlCabReporte()}
     <div id="cap-otro-turno"></div>
-    ${REP.estadoServidor === 'cerrado' ? '<div class="aviso">El turno ya está cerrado: para el supervisor queda bloqueado. Como administrador puedes corregirlo; cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).</div>' : ''}
+    ${REP.estadoServidor === 'cerrado' ? `<div class="aviso" id="cap-aviso-cerrado">El turno ya está cerrado: para el supervisor queda bloqueado. Como administrador puedes corregirlo tú; cada corrección pide un motivo y queda en el historial del reporte (SPEC-012).
+      ${puedeReabrir(d) ? `<div style="margin-top:8px">O reábrelo para que <b>${esc(d.supervisorNombre || d.supervisorNomina)}</b> corrija su captura y lo vuelva a cerrar.
+        <button class="btn btn-sm" data-c="reabrir" style="margin-left:6px">Reabrir para el supervisor</button></div>` : ''}</div>` : ''}
+    ${d.reabierto && d.estado === 'borrador' ? `<div class="aviso aviso-amber" id="cap-reabierto"><b>${d.supervisorNomina === sesion.nomina
+      ? `Lo reabrió ${esc(d.reabierto.porNombre || d.reabierto.porNomina)} el ${ddmm(d.reabierto.en)} para que lo corrijas`
+      : `Reabierto el ${ddmm(d.reabierto.en)} para que ${esc(d.supervisorNombre || d.supervisorNomina)} lo corrija`}:</b> «${esc(d.reabierto.motivo || '')}».
+      ${d.supervisorNomina === sesion.nomina ? 'Corrige lo necesario y vuelve a cerrar el turno; ' : ''}el plazo vence el ${ddmm((d.limite || 0) - 60000)} a las 23:59.</div>` : ''}
     <datalist id="dl-componentes">${(COMPONENTES[d.maquina] || []).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     <div id="cap-paso">${htmlPaso()}</div>`;
   $('barra').classList.toggle('hide', paginaActual !== 'captura');
@@ -2550,7 +2560,8 @@ function htmlPaso(){ return REP.paso === 'paros' ? htmlPasoParos() : REP.paso ==
 function irArriba(){ const el = $('cap-reporte'); if(el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 70)); }
 
 function htmlCabReporte(){
-  const d = REP.data, m = CAT.maquinas[d.maquina] || {}, abierto = REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado';
+  // Uno reabierto para corregir se queda en su turno (v1.19.0)
+  const d = REP.data, m = CAT.maquinas[d.maquina] || {}, abierto = REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado' && !d.reabierto;
   const acond = esAcond(d.area) && +d.turno !== 3;
   const estado = d.estado === 'cerrado' ? '<span class="pill p-green">cerrado</span>' : '<span class="pill p-amber">borrador</span>';
   return `<div class="rp-cab">
@@ -2583,7 +2594,7 @@ function htmlPasos(e){
 }
 function pasoInicial(){
   const e = estadoPasos();
-  if(!e.prodOk) return 'prod';
+  if(!e.prodOk || (REP.data.reabierto && REP.data.estado === 'borrador')) return 'prod';
   return e.todas ? 'analisis' : 'paros';
 }
 function irPaso(p, intento){
@@ -3140,6 +3151,7 @@ function alClic(e){
   if(c === 'paso') return irPaso(el.dataset.p, true);
   if(c === 'jornada') return cambiarJornada();
   if(c === 'cambiarTurno') return modalCambiarTurno();
+  if(c === 'reabrir') return reabrirTurno();
   if(c === 'pasarTurno') return pasarATurno(el.dataset.fecha, +el.dataset.turno, +el.dataset.jornada || 8);
   if(c === 'agregarOP') return agregarTramo();
   if(c === 'deltramo') return quitarTramo(tid);
@@ -3451,6 +3463,7 @@ function resumenDe(d, calc){
   return {
     area: d.area, maquina: d.maquina, fecha: d.fecha, turno: d.turno, estado: d.estado, origen: d.origen || 'app',
     supervisorNomina: d.supervisorNomina || null, supervisorNombre: d.supervisorNombre || null,
+    limite: d.limite || null, reabierto: d.estado === 'borrador' && d.reabierto ? d.reabierto : null,    // v1.19.0
     anulado: d.anulado ? true : null, tramos: r.tramos, L: r.L, M: r.M, P: r.P, merma: r.merma,
     prueba: r.prueba || null,                       // corridas de prueba: se muestran, no cuentan
     // SPEC-014: para sumar en el tablero sin deducir
@@ -3581,6 +3594,7 @@ async function guardar(estado, op){
   const d = limpiarParaGuardar(rep.data);
   d.estado = estado; d.actualizado = Date.now();
   if(estado === 'cerrado' && !d.cerradoEn) d.cerradoEn = Date.now();
+  if(estado === 'cerrado') delete d.reabierto;              // v1.19.0: ya se corrigió; queda en el historial
   const calc = calcularReporte(d, rep.id);
   d.ind = JSON.parse(JSON.stringify(Object.assign({}, calc.turno, {porTramo: undefined})));
   d.obj = calc.obj ? JSON.parse(JSON.stringify(calc.obj)) : null;
@@ -3628,6 +3642,42 @@ async function guardar(estado, op){
     if(!op.silencioso || estado === 'cerrado') toast('No se pudo guardar: ' + (e.message || e.code), true);
     return false;
   }finally{ guardando = null; }
+}
+
+/* ── Reabrir un turno cerrado para que su supervisor lo corrija (SPEC-012, v1.19.0) ── */
+const puedeReabrir = d => sesion.rol === 'ADMIN' && !!d && d.estado === 'cerrado' && !d.anulado && d.origen !== 'excel' && !!d.supervisorNomina;
+const ddmm = ms => { const x = new Date(ms); return `${dos(x.getDate())}/${dos(x.getMonth() + 1)}`; };
+async function reabrirTurno(){
+  if(!REP || REP.estadoServidor !== 'cerrado' || !puedeReabrir(REP.data)) return;
+  const rep = REP, d = rep.data, quien = d.supervisorNombre || d.supervisorNomina;
+  // El supervisor tiene el plazo de siempre, contado desde hoy: hasta el final de mañana (el sábado, hasta el lunes)
+  const limite = limiteDe(Calculo.aFecha(new Date()));
+  const motivo = await pedirTexto('Reabrir el turno para el supervisor',
+    `El turno vuelve a borrador para que <b>${esc(quien)}</b> lo corrija. Lo puede modificar hasta el ${ddmm(limite - 60000)} a las 23:59 y después lo vuelve a cerrar.
+     Queda en el historial del reporte.${rep.sucio ? ' <b>Lo que cambiaste aquí y no guardaste se descarta.</b>' : ''}`, 'Motivo (lo verá el supervisor)', 5);
+  if(motivo == null || REP !== rep) return;
+  const en = Date.now(), reab = {en, porNomina: sesion.nomina, porNombre: sesion.nombre, motivo};
+  const base = `reportes/${rep.mes}/${rep.id}`, res = `resumen/${rep.mes}/${rep.id}`;
+  // El resumen se arma con lo que hay en la base (lo no guardado aquí se descarta)
+  const srv = JSON.parse(rep.guardado || JSON.stringify(d));
+  Object.assign(srv, {estado: 'borrador', limite, reabierto: reab, actualizado: en}); delete srv.cerradoEn;
+  const up = {
+    [`${base}/estado`]: 'borrador', [`${base}/limite`]: limite, [`${base}/cerradoEn`]: null, [`${base}/reabierto`]: reab, [`${base}/actualizado`]: en,
+    [`${base}/historial/${nuevoId()}`]: {en, porNomina: sesion.nomina, porNombre: sesion.nombre, motivo, reabierto: true,
+      cambios: [{campo: 'estado', antes: 'cerrado', despues: 'borrador (reabierto)'},
+                {campo: 'plazo del supervisor', antes: d.limite ? new Date(d.limite - 60000).toLocaleString('es-MX') : null, despues: new Date(limite - 60000).toLocaleString('es-MX')}]},
+    [res]: JSON.parse(JSON.stringify(resumenDe(srv, calcularReporte(srv, rep.id)))),
+    // Para que el supervisor lo encuentre en Turnos por capturar aunque sea de otro día
+    [`catalogos/reabiertos/${rep.id}`]: {mes: rep.mes, fecha: d.fecha, maquina: d.maquina, turno: +d.turno,
+      supervisorNomina: d.supervisorNomina, supervisorNombre: d.supervisorNombre || null, en, porNombre: sesion.nombre, motivo, limite}
+  };
+  try{ await R('').update(up); }
+  catch(e){ toast('No se pudo reabrir: ' + textoError(e), true); return; }
+  clearTimeout(temporizadorGuardado);
+  try{ localStorage.removeItem('prod:rep:' + rep.id); }catch(e){}
+  toast(`Turno reabierto: ${quien} ya lo puede corregir.`);
+  REP = null;
+  await abrirReporte(d.fecha, d.maquina, +d.turno);
 }
 
 /* ── Cerrar el turno (SPEC-021: el análisis está en el paso 3, no en una ventana) ── */
@@ -3697,6 +3747,7 @@ async function cerrarTurno(){
 }
 function despuesDeCerrar(){
   const d = REP.data, nc = d.noCumplimiento, sig = siguientePendiente(REP.id);
+  REAB.lista = REAB.lista.filter(x => x.id !== REP.id);
   const m = CAT.maquinas[d.maquina] || {};
   $('barra').classList.add('hide');
   $('cap-reporte').innerHTML = `<div class="card cerrado-ok" id="cap-cerrado" style="max-width:560px;margin:24px auto;text-align:center;padding:28px 20px">
@@ -3792,7 +3843,7 @@ function suscribirMT(){
     });
   });
 }
-function prepararMisTurnos(){ suscribirMT(); pintarMisTurnos(); }
+function prepararMisTurnos(){ suscribirMT(); suscribirReab(); pintarMisTurnos(); }
 function elegirTurnoMT(fecha, turno){
   const s = turnoMT();
   if(fecha) s.fecha = fecha;
@@ -3800,7 +3851,7 @@ function elegirTurnoMT(fecha, turno){
   suscribirMT(); pintarMisTurnos();
 }
 /** «vence el 17/12 a las 23:59»: el plazo del supervisor (fin del día siguiente al turno; el sábado, el lunes). */
-function textoVence(fecha){ const d = new Date(limiteDe(fecha) - 60000); return `vence el ${dos(d.getDate())}/${dos(d.getMonth() + 1)} a las 23:59`; }
+function textoVence(fecha, limite){ const d = new Date((limite || limiteDe(fecha)) - 60000); return `vence el ${dos(d.getDate())}/${dos(d.getMonth() + 1)} a las 23:59`; }
 function estadoMaquinaMT(fecha, k, turno, esperado){
   const id = idReporte(fecha, k, turno), n = MT.nt[id], ahora = Date.now();
   let r = MT.resumen[id]; if(r && r.anulado) r = null;
@@ -3809,9 +3860,10 @@ function estadoMaquinaMT(fecha, k, turno, esperado){
     const txt = f.length ? 'Cerrado · debajo del objetivo' + (r.causa ? ', explicado' : '') : 'Cerrado · en objetivo';
     return {est: 'ok', txt, listo: true};
   }
-  const vencido = sesion.rol !== 'ADMIN' && ahora >= limiteDe(fecha);
-  if(r) return {est: 'borr', txt: 'Borrador' + (r.supervisorNomina && r.supervisorNomina !== sesion.nomina ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '')
-    + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha)), cta: vencido ? '' : 'Seguir'};
+  // Un reporte guarda su propio plazo (el de uno reabierto se cuenta desde que se reabrió)
+  const lim = (r && r.limite) || limiteDe(fecha), vencido = sesion.rol !== 'ADMIN' && ahora >= lim;
+  if(r) return {est: 'borr', txt: (r.reabierto ? 'Reabierto para corregir' : 'Borrador') + (r.supervisorNomina && r.supervisorNomina !== sesion.nomina ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '')
+    + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha, lim)), cta: vencido ? '' : r.reabierto ? 'Corregir' : 'Seguir'};
   if(n) return {est: 'nt', txt: 'No se trabajó · ' + String((CAT.noTrabajado[n.causa] || {}).nombre || n.causa).toLowerCase(), listo: true, nt: n};
   if(!esperado) return null;
   // SPEC-012: pasado el plazo, el supervisor ya no lo captura; un administrador sí
@@ -3860,11 +3912,55 @@ function pintarMisTurnos(){
   }
   const cuenta = ms.length ? `${listos} de ${ms.length} listos` : '', clave = fecha + '_' + turno;
   // Al llegar datos nuevos solo se repinta la lista: el turno o la fecha que se está eligiendo no se cierran
-  if(el.dataset.sel === clave && $('mt-cuerpo')){ $('mt-cuerpo').innerHTML = cuerpo; $('mt-cuenta').textContent = cuenta; return; }
+  if(el.dataset.sel === clave && $('mt-cuerpo')){ $('mt-cuerpo').innerHTML = cuerpo; $('mt-cuenta').textContent = cuenta; pintarReab(); return; }
   el.dataset.sel = clave;
   el.innerHTML = `<div class="mt-cab"><h1>Turnos por capturar</h1><p>Toca la máquina que vas a capturar. Para otro turno u otro día, toca el turno o la fecha.</p></div>
+    <div id="mt-reab">${htmlReab()}</div>
     <div class="mt-grupo"><div class="mt-gt">${elegir}<span class="mt-cuenta" id="mt-cuenta">${cuenta}</span></div><div id="mt-cuerpo">${cuerpo}</div></div>`;
 }
+/* v1.19.0: los turnos reabiertos por un administrador, aunque sean de otro día.
+   El supervisor ve los suyos; el administrador, todos los que esperan corrección. */
+let REAB = {lista: [], escucha: null};
+function soltarReab(){ if(REAB.escucha){ try{ REAB.escucha.off(); }catch(e){} } REAB = {lista: [], escucha: null}; }
+function suscribirReab(){
+  if(REAB.escucha) return;
+  const ref = R('catalogos/reabiertos');
+  ref.on('value', async s => {
+    const admin = sesion.rol === 'ADMIN', ahora = Date.now();
+    const mias = Object.entries(s.val() || {}).filter(([, e]) => admin || e.supervisorNomina === sesion.nomina);
+    // Solo los que siguen en borrador (ya corregidos y cerrados, no)
+    const vivos = await Promise.all(mias.map(async ([id, e]) => {
+      try{ const r = (await R(`resumen/${e.mes}/${id}`).once('value')).val();
+        return r && !r.anulado && r.estado === 'borrador' && (admin || (r.limite || e.limite) > ahora) ? Object.assign({id}, e, {limite: r.limite || e.limite}) : null; }
+      catch(x){ return null; }
+    }));
+    REAB.lista = vivos.filter(Boolean).sort((a, b) => a.en - b.en);
+    pintarReab();
+  }, () => {});
+  REAB.escucha = ref;
+}
+function htmlReab(){
+  if(!REAB.lista.length) return '';
+  const admin = sesion.rol === 'ADMIN';
+  return `<div class="mt-reab"><div class="mt-reab-t">${admin ? 'Turnos reabiertos, esperando a que su supervisor los corrija' : 'Te reabrieron estos turnos para que los corrijas'}</div>
+    <div class="mt-lista">${REAB.lista.map(x => `<button class="mt-maq reab" data-reab="${esc(x.id)}" onclick="abrirDeMisTurnos('${x.fecha}','${esc(x.maquina)}',${+x.turno})">
+      <span class="mt-clave">${esc(x.maquina)}</span><span class="mt-txt"><b>Turno ${+x.turno} · ${esc(fechaLarga(x.fecha))}</b>
+      <span>«${esc(x.motivo || '')}»${admin ? ' · ' + esc(x.supervisorNombre || x.supervisorNomina) : ''} · ${textoVence(x.fecha, x.limite)}</span></span>
+      <span class="mt-cta">${admin ? 'Ver' : 'Corregir'}</span><span class="mt-flecha" aria-hidden="true">›</span></button>`).join('')}</div></div>`;
+}
+function pintarReab(){
+  // El que se acaba de cerrar ya no se ofrece, aunque el aviso de catálogos siga ahí
+  REAB.lista = REAB.lista.filter(x => { const r = MT.resumen[x.id]; return !r || (r.estado === 'borrador' && !r.anulado); });
+  const el = $('mt-reab'); if(el) el.innerHTML = htmlReab();
+}
+/** Al entrar un administrador, se quitan los que ya se corrigieron (el supervisor no escribe en catálogos). */
+async function limpiarReabiertos(l){
+  for(const [id, e] of Object.entries(l || {})){
+    try{ const r = (await R(`resumen/${e.mes}/${id}`).once('value')).val();
+      if(!r || r.anulado || r.estado !== 'borrador') await R('catalogos/reabiertos/' + id).set(null); }catch(x){}
+  }
+}
+
 /** «Otra máquina»: las de su departamento que no están en la lista del turno. */
 function modalOtraMaquina(){
   const {fecha, turno} = turnoMT(), en = new Set(maquinasMT().map(x => x.k));

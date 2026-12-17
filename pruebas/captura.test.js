@@ -278,6 +278,73 @@ function base(extra){
     await p.close();
   }
 
+  // ── 6. Reabrir un turno cerrado para que su supervisor lo corrija (v1.19.0) ──
+  {
+    const viejo = d => {
+      d.prod.reportes = {'2026-12': {'2026-12-10_FL2_1': {area: 'FLEXO', maquina: 'FL2', fecha: '2026-12-10', turno: 1, estado: 'cerrado', origen: 'app',
+        supervisorNomina: '1237', supervisorNombre: 'CABRERA MARTINEZ RICARDO', limite: LIM(10), creado: 1, cerradoEn: 2,
+        tramos: {a: {creado: 1, operadorNomina: '489', inicio: '06:00', fin: '14:00', op: '50100', etiqueta: '30120', tipoEtiqueta: 'M', cantidad: 4000, guardada: true,
+          paros: {p_falla_mecanica: {min: 200, n: 1, det: {que_fallo: 'Motor principal'}}}}},
+        noCumplimiento: {indicadores: [{id: 'velocidad', nombre: 'Velocidad'}], causaPrincipal: 'mantenimiento', explicacion: 'Falta o fallo de herramental: El motor principal se quemó',
+          sucesos: [{tipo: 'herramental', tipoNombre: 'Falta o fallo de herramental', comentario: 'El motor principal se quemó y se cambió a media mañana', indicadores: ['velocidad']}]}}}};
+      d.prod.resumen['2026-12']['2026-12-10_FL2_1'] = {area: 'FLEXO', maquina: 'FL2', fecha: '2026-12-10', turno: 1, estado: 'cerrado', origen: 'app', supervisorNomina: '1237',
+        tramos: 1, L: 4000, M: 480, P: 200, ind: {}, fuera: ['velocidad'], causa: 'mantenimiento'};
+    };
+    const db = base(viejo), ID = '2026-12-10_FL2_1', MOTIVO = 'La cantidad de la OP 50100 se capturó mal';
+    // Cerrado, el supervisor solo lo ve
+    const s0 = await abrir(b, '1237', {fecha: HOY, db});
+    await s0.evaluate(() => abrirReporte('2026-12-10', 'FL2', 1)); await espera(s0, 700);
+    ok(/pide al administrador que lo reabra/.test(await txt(s0, '#cap-solo-lectura') || ''), 'cerrado, el supervisor solo lo ve y sabe que el administrador lo puede reabrir');
+    await s0.close();
+    // El administrador lo reabre
+    const p = await abrir(b, '2058', {fecha: HOY, db});
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 300);
+    await abrirSelector(p, 'FLEXO', 'FL2', '2026-12-10', 1);
+    ok(/O reábrelo para que CABRERA MARTINEZ RICARDO corrija su captura/.test(await txt(p, '#cap-aviso-cerrado') || '') && !!(await p.$('[data-c="reabrir"]')), 'el administrador ve «Reabrir para el supervisor»');
+    await p.click('[data-c="reabrir"]'); await espera(p, 200);
+    ok(/Lo puede modificar hasta el 17\/12 a las 23:59/.test(await txt(p, '#modal-box')), 'dice hasta cuándo lo puede corregir el supervisor: ' + await txt(p, '#modal-box'));
+    await p.click('#pt-si'); await espera(p, 200);
+    ok(!!(await p.$('#pt-txt')) && repDe(await arbol(p), ID).estado === 'cerrado', 'sin motivo no se reabre');
+    await p.fill('#pt-txt', MOTIVO); await p.click('#pt-si'); await espera(p, 1000);
+    let a = await arbol(p);
+    const r = repDe(a, ID), rs = a.prod.resumen['2026-12'][ID], h = Object.values(r.historial || {});
+    ok(r.estado === 'borrador' && r.limite === new Date(2026, 11, 18).getTime() && r.reabierto && r.reabierto.motivo === MOTIVO && !r.cerradoEn,
+      'vuelve a borrador, con plazo hasta el final de mañana');
+    ok(h.length === 1 && h[0].reabierto && h[0].porNomina === '2058' && h[0].motivo === MOTIVO && /cerrado/.test(JSON.stringify(h[0].cambios)), 'queda en el historial con quién, cuándo y su motivo');
+    ok(rs.estado === 'borrador' && rs.limite === r.limite && rs.reabierto && rs.reabierto.motivo === MOTIVO && rs.L === 4000 && rs.supervisorNomina === '1237', 'el resumen también, completo');
+    ok(a.prod.catalogos.reabiertos[ID].supervisorNomina === '1237' && a.prod.catalogos.reabiertos[ID].motivo === MOTIVO, 'queda en la lista de reabiertos');
+    ok(/Reabierto el 16\/12 para que CABRERA MARTINEZ RICARDO lo corrija/.test(await txt(p, '#cap-reabierto') || '') && !(await p.$('[data-c="reabrir"]')), 'el administrador ve que está reabierto');
+    await p.click('[data-c="volver"]'); await espera(p, 500);
+    ok(/esperando a que su supervisor los corrija/.test(await txt(p, '#mt-reab') || '') && /CABRERA/.test(await txt(p, '#mt-reab')), 'el administrador ve en su lista los reabiertos pendientes');
+    ok(p.errores.length === 0, 'reabrir sin errores ' + p.errores);
+    await p.close();
+    // Al día siguiente el supervisor lo corrige y lo vuelve a cerrar
+    const s = await abrir(b, '1237', {fecha: new Date(2026, 11, 17, 9, 0).getTime(), db: a});
+    await espera(s, 800);
+    const aviso = await txt(s, '#mt-reab') || '';
+    ok(/Te reabrieron estos turnos para que los corrijas/.test(aviso) && /Turno 1 · Jueves 10\/12\/2026/.test(aviso) && aviso.includes(MOTIVO) && /vence el 17\/12 a las 23:59/.test(aviso),
+      'el supervisor ve el turno reabierto en su lista, aunque sea de otro día: ' + aviso.replace(/\s+/g, ' '));
+    await s.click(`#mt-reab [data-reab="${ID}"]`); await espera(s, 900);
+    ok(await pasoActual(s) === 'prod' && new RegExp('Lo reabrió .* para que lo corrijas:.*' + MOTIVO).test(await txt(s, '#cap-reabierto') || ''), 'lo abre en Producción, con el motivo');
+    await llenarOP(s, 'a', {cantidad: 4400});
+    await cerrarTurnoCon(s);
+    a = await arbol(s);
+    const r2 = repDe(a, ID), rs2 = a.prod.resumen['2026-12'][ID];
+    ok(r2.estado === 'cerrado' && r2.tramos.a.cantidad === 4400 && !r2.reabierto && !rs2.reabierto && rs2.estado === 'cerrado' && Object.keys(r2.historial).length === 1,
+      'el supervisor corrige y lo vuelve a cerrar; deja de estar reabierto y el historial se conserva');
+    ok(await s.evaluate(() => window.__rechazos.length) === 0, 'las reglas de la base lo dejan escribir mientras esté reabierto');
+    await s.click('#cap-cerrado .btn-link'); await espera(s, 500);
+    ok(!(await txt(s, '#mt-reab')), 'ya no se le ofrece para corregir');
+    ok(s.errores.length === 0, 'corregir lo reabierto sin errores ' + s.errores);
+    await s.close();
+    // Al entrar el administrador, la lista de reabiertos se limpia
+    const q = await abrir(b, '2058', {fecha: new Date(2026, 11, 17, 10, 0).getTime(), db: a}); await espera(q, 900);
+    ok(!(((await arbol(q)).prod.catalogos.reabiertos) || {})[ID], 'al entrar el administrador, lo ya corregido sale de la lista de reabiertos');
+    // Un reporte importado del Excel no se reabre: su supervisor no lo puede modificar
+    ok(await q.evaluate(() => !puedeReabrir({estado: 'cerrado', origen: 'excel', supervisorNomina: '1237'}) && puedeReabrir({estado: 'cerrado', origen: 'app', supervisorNomina: '1237'})), 'lo importado del Excel no se reabre');
+    await q.close();
+  }
+
   await b.close();
   console.log(`\ncaptura: ${total - fallas} de ${total} bien`);
   process.exit(fallas ? 1 : 0);

@@ -825,6 +825,20 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
   fin de su plazo.
 - **Cada corrección** guarda en el reporte: quién, cuándo, campo, valor
   anterior, valor nuevo y motivo. El historial se ve en el reporte.
+- **Reabrir para el supervisor** (solo administrador, con motivo; v1.19.0):
+  un turno cerrado por error vuelve a borrador para que **su supervisor** lo
+  corrija y lo vuelva a cerrar.
+  - El supervisor tiene el plazo de siempre contado desde que se reabre: hasta
+    el final del día siguiente (el sábado, hasta el lunes).
+  - Queda en el historial (quién, cuándo, motivo) y en el reporte
+    (`reabierto`) mientras siga en borrador. Al volverlo a cerrar, el reporte
+    deja de estar reabierto.
+  - El supervisor lo ve en Turnos por capturar («Te reabrieron estos turnos»),
+    aunque sea de otro día; abre en Producción con el motivo a la vista. No se
+    pasa a otro turno.
+  - El administrador ve en su lista los reabiertos que esperan corrección.
+  - Lo importado del Excel no se reabre: su supervisor no lo puede
+    modificar.
 - **Anular** (solo administrador, con motivo): el reporte **desaparece** de
   Captura, Pendientes, Reportes, indicadores y exportación, y el turno queda
   libre para capturarse otra vez (o marcarse como no trabajado). No se pierde:
@@ -1502,6 +1516,9 @@ sencilla para que el supervisor se enfoque en las causas y el análisis.
   una base de antes, el primer administrador que entra con la v1.17.0 las
   programa, una sola vez y solo si no tenían ningún turno
   (`catalogos/migraciones/esquemaLamDep`). Después se ajustan en Catálogos.
+- Arriba de la lista, los turnos **reabiertos** para corregir (SPEC-012,
+  v1.19.0): el supervisor ve los suyos; el administrador, todos los que
+  esperan corrección. Cada uno dice el motivo y cuándo vence.
 
 ### Los tres pasos
 El reporte se captura en tres pasos, con un botón por paso arriba:
@@ -1601,8 +1618,9 @@ Raíz `prod/` en `impredimex-produccion`.
 | `catalogos/causasNoTrabajado/<id>` | SPEC-010 |
 | `catalogos/tiposSuceso/<id>` | SPEC-021: `nombre`, `orden`, `activa` |
 | `catalogos/migraciones/<nombre>` | Cuándo se hizo un ajuste de una sola vez a los catálogos (`esquemaLamDep`, v1.17.0) |
+| `catalogos/reabiertos/<fecha>_<máquina>_<turno>` | v1.19.0: turno reabierto para su supervisor (`mes`, `fecha`, `maquina`, `turno`, `supervisorNomina`, `motivo`, `limite`). Lo escribe el administrador; se quita al entrar un administrador cuando ya se volvió a cerrar |
 | `componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando con la captura: `nombre`, `porNomina`, `en`. Fuera de `catalogos` para que el supervisor pueda agregar |
-| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, sucesos, explicacion, acciones}` (`secundarias` hasta la v1.15), `analisis` (borrador del análisis, SPEC-021), `historial`, `anulado`, `origen`, `archivo` |
+| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, sucesos, explicacion, acciones}` (`secundarias` hasta la v1.15), `analisis` (borrador del análisis, SPEC-021), `historial`, `anulado`, `origen`, `archivo`, `limite`, `reabierto: {en, porNomina, porNombre, motivo}` (v1.19.0, mientras siga en borrador) |
 | Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `guardada` (SPEC-021), `indicadores`, `excel` (valores del archivo, si se importó) |
 | `noTrabajados/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Causa, detalle, quién y cuándo |
 | `resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>` | SPEC-018 |

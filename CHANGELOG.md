@@ -7,6 +7,38 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.19.0] — 2026-12-17
+
+### Agregado
+
+- **Reabrir para el supervisor** (SPEC-012): un turno cerrado por error se
+  puede reabrir para que su supervisor lo corrija y lo vuelva a cerrar.
+  - Lo hace un administrador, con el botón «Reabrir para el supervisor» del
+    turno cerrado. Pide un motivo.
+  - El turno vuelve a borrador. El supervisor tiene el plazo de siempre,
+    contado desde que se reabre: hasta el final del día siguiente (el
+    sábado, hasta el lunes).
+  - Queda en el historial con quién, cuándo y el motivo.
+  - El supervisor lo encuentra arriba de Turnos por capturar («Te reabrieron
+    estos turnos»), aunque sea de otro día. Abre en Producción con el motivo
+    a la vista.
+  - Al volverlo a cerrar deja de estar reabierto. El administrador ve en su
+    lista los que siguen esperando.
+  - Lo importado del Excel no se reabre, porque su supervisor no lo puede
+    modificar.
+- El resumen de cada turno guarda su plazo (`limite`). Turnos por capturar
+  lo usa para decir cuándo vence un reabierto.
+
+### Reglas
+
+- Sin cambios: no hay que publicar reglas.
+
+### Pruebas
+
+- `captura`: 74 casos. Todas pasan; `importar` necesita los Excel reales.
+
+---
+
 ## [1.18.0] — 2026-12-16
 
 ### Cambiado
