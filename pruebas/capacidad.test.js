@@ -75,9 +75,31 @@ function base(){
   await p.selectOption('#tb-area', ''); await espera(p, 800);
   ok(/al Sábado 12\/12\/2026/.test(await txt(p, '#tb-cap-nota')) && /Últimasemana1,700,000msem\.delLun30nov/.test(junto(await txt(p, '.cap-card[data-maq="FL1"]'))),
     'con «Hasta» se ve otro periodo');
+  // v1.21.4: «Desde», opcional
+  await p.fill('#tb-hasta', '2026-12-21'); await p.dispatchEvent('#tb-hasta', 'change'); await espera(p, 1200);
+  ok(await vis('#tb-cap-desde') && await p.inputValue('#tb-cap-desde') === '' && /\(opcional\)/.test(await txt(p, 'label[for="tb-cap-desde"]')), '«Desde» opcional, vacío al empezar');
+  await p.fill('#tb-cap-desde', '2026-03-04'); await p.dispatchEvent('#tb-cap-desde', 'change'); await espera(p, 1500);
+  const sd = junto(await txt(p, '.cap-card[data-maq="FL1"]'));
+  ok(/^Semanas del Miércoles 04\/03\/2026 al Lunes 21\/12\/2026/.test(await txt(p, '#tb-cap-nota')) && /que corta «Desde» o «Hasta»/.test(await txt(p, '#tb-cap-nota')),
+    'la nota dice del «Desde» al «Hasta»: ' + (await txt(p, '#tb-cap-nota')).slice(0, 70));
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 43 && /promediode41/.test(sd) && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col i.parcial', x => x.length) === 2,
+    'semana del 2 de marzo al 21 de diciembre: 43 barras, 41 completas (la que corta «Desde» y la en curso no)');
+  await p.click('#tb-gran [data-gran="mes"]'); await espera(p, 1500);
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 10 && /promediode8/.test(junto(await txt(p, '.cap-card[data-maq="FL1"]'))) && /^Meses del Miércoles 04\/03\/2026/.test(await txt(p, '#tb-cap-nota')),
+    'mes: de marzo a diciembre; cuentan abril a noviembre');
+  await p.fill('#tb-cap-desde', '2025-06-01'); await p.dispatchEvent('#tb-cap-desde', 'change'); await espera(p, 1800);
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 19, 'puede ser más de 12 meses');
+  await p.fill('#tb-cap-desde', '2027-01-01'); await p.dispatchEvent('#tb-cap-desde', 'change'); await espera(p, 1000);
+  ok(/«Desde» es después de «Hasta»: no se usa/.test(await txt(p, '#tb-cap-nota')) && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 12, 'si «Desde» es después de «Hasta», avisa y no lo usa');
+  await p.fill('#tb-cap-desde', '2026-03-04'); await p.dispatchEvent('#tb-cap-desde', 'change'); await espera(p, 1000);
+  await p.click('#tb-cap-quitar'); await espera(p, 1200);
+  ok(await p.inputValue('#tb-cap-desde') === '' && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 12, '«Quitar «Desde»» regresa a como siempre');
+  await p.click('#tb-gran [data-gran="semana"]'); await espera(p, 1000);
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 52, 'y por semana, todas las del año');
   // De regreso al tablero de indicadores
   await p.click('#tb-vista [data-vista="ind"]'); await espera(p, 1500);
   ok(await vis('#tb-kpis') && await vis('#tb-periodo') && !(await vis('#tb-cap')) && /PRODUCCIÓN|Producción/.test(await txt(p, '#tb-kpis')), 'regresa al tablero de indicadores');
+  ok(!(await vis('#tb-cap-desde')) && await vis('#tb-desde'), 'el tablero de indicadores usa su propio «Desde»');
   ok(p.errores.length === 0, 'sin errores: ' + p.errores.join(' | '));
   await p.close();
   // Teléfono

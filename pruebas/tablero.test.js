@@ -147,6 +147,15 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
     && Tablero.periodosCap('2026-12-20', 'turno', '2026-12-21', new Date(2026, 11, 21, 6, 0).getTime())[41].completo === true, 'el turno 3 sale a las 06:00 del día siguiente');
   const ct = Tablero.capacidad([{maquina: 'FL1', fecha: '2026-12-21', turno: 1, L: 90}, {maquina: 'FL1', fecha: '2026-12-21', turno: 2, L: 40}, {maquina: 'FL1', fecha: '2026-12-19', turno: 2, L: 110}], tu, 'turno').FL1;
   ok(ct.prom === 100 && ct.trabajados === 2 && ct.mejor.k === '2026-12-19_2' && ct.ultimo.k === '2026-12-21_1' && ct.serie[40].v === 40, 'turno: cada turno por su lado; el en curso no cuenta');
+  // v1.21.4: con «Desde», del periodo donde cae; el que corta «Desde» no cuenta
+  const sd = Tablero.periodosCap('2026-12-21', 'semana', '2026-12-21', null, '2026-03-04');
+  ok(sd.length === 43 && sd[0].ini === '2026-03-02' && !sd[0].completo && sd[1].completo && !sd[42].completo, 'semana con «Desde»: desde su lunes; la primera la corta «Desde»');
+  ok(Tablero.periodosCap('2026-12-21', 'semana', '2026-12-21', null, '2026-03-02')[0].completo, 'si «Desde» es lunes, la primera semana sí cuenta');
+  const md = Tablero.periodosCap('2026-12-21', 'mes', '2026-12-21', null, '2025-06-15');
+  ok(md.length === 19 && md[0].k === '2025-06' && !md[0].completo && md[1].completo, 'mes con «Desde»: puede ser más de 12 meses');
+  ok(Tablero.periodosCap('2026-12-21', 'anio', '2026-12-21', null, '2023-05-01')[0].k === '2024' && Tablero.periodosCap('2026-12-21', 'anio', '2026-12-21', null, '2023-05-01')[0].completo,
+    'antes de 2024 no hay datos: empieza en 2024');
+  ok(Tablero.periodosCap('2026-06-30', 'mes', '2026-12-21', null, '2026-08-01').length === 12, '«Desde» después de «Hasta» no se usa');
   const atras = Tablero.periodosCap('2026-11-15', 'mes', '2026-12-21');
   ok(atras[11].k === '2026-11' && !atras[11].completo && atras[10].completo, 'con «Hasta» en el pasado, el último mes lo corta «Hasta»');
   ok(Tablero.periodosCap('2024-02-10', 'mes', '2026-12-21')[0].k === '2024-01', 'no antes de 2024');
@@ -291,7 +300,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(alFinal, 'es la última tarjeta del tablero');
     // ── Operador (SPEC-014) ──
     await p.setViewportSize({width: 1240, height: 900}); await p.selectOption('#tb-periodo', '3m'); await listo(p); await espera(p, 200);
-    const fondos = await p.$$eval('.tb-filtros > div', x => x.map(e => Math.round(e.getBoundingClientRect().bottom)));
+    const fondos = await p.$$eval('.tb-filtros > div', x => x.filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().bottom)));
     ok(Math.max(...fondos) - Math.min(...fondos) <= 12, 'en 1240 px los filtros, el operador y los botones caben en un renglón: ' + JSON.stringify(fondos));
     const opciones = await p.$$eval('#tb-op option', x => x.map(e => e.textContent));
     ok(JSON.stringify(opciones) === '["Todos","ADRIAN GUADALUPE SOSA BAUTISTA · 489","BERTA LUNA · 490"]', 'operadores del periodo: ' + JSON.stringify(opciones));
@@ -353,7 +362,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok((await prodTablero(s)).v === 96.5 && /77,200 m/.test(await kpi(s, 'produccion')) && !(await txt(s, '#tb-aviso')), 'con los mismos datos que todos');
     const orden = await s.$$eval('.tb-filtros button', x => x.map(e => e.textContent.trim()));
     ok(JSON.stringify(orden) === '["Actualizar","Reporte operador","Mi reporte"]', '«Mi reporte» a la derecha de «Reporte operador»: ' + JSON.stringify(orden));
-    const fondos = await s.$$eval('.tb-filtros > div:not(.hide)', x => x.map(e => Math.round(e.getBoundingClientRect().bottom)));
+    const fondos = await s.$$eval('.tb-filtros > div:not(.hide)', x => x.filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().bottom)));
     ok(Math.max(...fondos) - Math.min(...fondos) <= 12, 'todo sigue en un renglón: ' + JSON.stringify(fondos));
     await s.evaluate(() => { window.print = () => { window.__impreso = (window.__impreso || 0) + 1; }; });
     await s.click('#tb-mio');
