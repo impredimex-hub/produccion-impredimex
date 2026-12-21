@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.20.0';
+  const VERSION = '1.21.0';
 </script>
 
 <style>
@@ -211,6 +211,44 @@ textarea{min-height:64px;resize:vertical}
 .tb-si{color:#006c10}.tb-no{color:#C42B2C}
 .kpi-a{font-size:11.5px;color:var(--text2);margin-top:6px}
 .tb-graf{position:relative;height:300px}
+/* v1.21.0: Tablero de indicadores | Capacidad */
+.tb-vista-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tb-vista-fila .tabs2{margin-bottom:0;flex:0 1 460px}
+.tabs2.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#pg-tablero.vista-cap .tf-periodo,#pg-tablero.vista-cap .tf-desde,#pg-tablero.vista-cap .tf-op,#pg-tablero.vista-cap .tf-comp,
+#pg-tablero.vista-cap .tf-rep,#pg-tablero.vista-cap #tb-mio-caja,#pg-tablero.vista-cap #tb-op-nota,#pg-tablero.vista-cap .tb-cuerpo{display:none!important}
+#pg-tablero.cargando .tb-cap{opacity:.45;transition:opacity .2s}
+.tb-cap-cab{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.tb-cap-cab .tabs2{margin-bottom:0;flex:0 1 420px}
+.tb-cap-cab .mini{flex:1 1 280px;line-height:1.5}
+.cap-leyenda{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;background:var(--text3);opacity:.35}
+.cap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
+.cap-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;box-shadow:var(--shadow);min-width:0}
+.cap-cab{display:flex;align-items:baseline;gap:8px;min-width:0}
+.cap-clave{font-weight:700;font-size:14px;color:var(--text);display:inline-flex;align-items:center;gap:6px}
+.cap-clave i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.cap-nom{font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto;min-width:0}
+.cap-ar{font-size:11.5px;color:var(--text3);white-space:nowrap}
+.cap-num{margin-top:6px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cap-num b{font-size:22px;font-weight:600;color:var(--text)}
+.cap-num span{font-size:12px;color:var(--text2)}
+.cap-datos{margin:6px 0 0;font-size:12px;color:var(--text2);line-height:1.6}
+dl.cap-datos{display:grid;grid-template-columns:auto 1fr;gap:0 12px}
+.cap-datos dt{color:var(--text2)}.cap-datos dd{margin:0;color:var(--text2)}
+.cap-datos b{color:var(--text);font-weight:600;margin-right:4px}
+.cap-graf{position:relative;height:110px;margin-top:10px;border-bottom:1px solid #C9D1DD}
+.cap-barras{display:flex;align-items:flex-end;gap:2px;height:100%}
+.cap-col{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end;cursor:default}
+.cap-col i{display:block;width:100%;border-radius:3px 3px 0 0}
+.cap-col i.parcial{opacity:.35}
+.cap-col:hover i{filter:brightness(.88)}
+.cap-prom{position:absolute;left:0;right:0;border-top:1.5px dashed #6B778A;pointer-events:none}
+.cap-prom span{position:absolute;right:0;bottom:2px;font-size:10.5px;color:var(--text2);background:rgba(255,255,255,.85);padding:0 3px;border-radius:3px}
+.cap-ejes{position:relative;height:16px;margin-top:3px;font-size:10.5px;color:var(--text3)}
+.cap-ejes span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.cap-ejes span.pri{transform:none}.cap-ejes span.ult{transform:translateX(-100%)}
+.cap-tip{position:fixed;z-index:60;pointer-events:none;background:#1B2433;color:#fff;font-size:12px;line-height:1.45;padding:6px 9px;border-radius:7px;box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:240px}
+@media(max-width:560px){.cap-grid{grid-template-columns:1fr}.tb-vista-fila .tabs2{flex-basis:100%}}
 .tb-segs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .tb-seg{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer}
 .tb-seg.on{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -728,19 +766,23 @@ ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
   <!-- ── Tablero (SPEC-014) ── -->
   <section id="pg-tablero" class="hide">
     <div class="card">
-      <div class="card-t">Tablero de indicadores <span class="der mini" id="tb-estado"></span></div>
+      <!-- v1.21.0: el tablero de indicadores o la capacidad de cada máquina -->
+      <div class="tb-vista-fila"><div class="tabs2 tb-vista" role="tablist" id="tb-vista" aria-label="Qué ver">
+          <button role="tab" data-vista="ind" class="on" aria-selected="true">Tablero de indicadores</button>
+          <button role="tab" data-vista="cap" aria-selected="false">Capacidad</button></div>
+        <span class="mini" id="tb-estado"></span></div>
       <div class="tb-filtros">
         <div class="tf-periodo"><label for="tb-periodo">Periodo</label>
           <select id="tb-periodo"><option value="semana">Esta semana</option><option value="mes">Este mes</option><option value="mes_ant">Mes anterior</option>
             <option value="3m">Últ. 3 meses</option><option value="anio">Este año</option><option value="anio_ant">Año anterior</option><option value="personal">Personalizado</option></select></div>
-        <div class="tf-fecha"><label for="tb-desde">Desde</label><input id="tb-desde" type="date"></div>
+        <div class="tf-fecha tf-desde"><label for="tb-desde">Desde</label><input id="tb-desde" type="date"></div>
         <div class="tf-fecha"><label for="tb-hasta">Hasta</label><input id="tb-hasta" type="date"></div>
         <div class="tf-area"><label for="tb-area">Área</label><select id="tb-area"></select></div>
         <div class="tf-maq"><label for="tb-maq">Máquina</label><select id="tb-maq"></select></div>
         <div class="tf-op"><label for="tb-op">Operador</label><select id="tb-op"><option value="">Todos</option></select></div>
         <div class="tf-comp"><label><input type="checkbox" id="tb-comp" checked> Comparar con el año anterior</label></div>
         <div class="tf-btn"><button class="btn btn-2 btn-sm" id="tb-act">Actualizar</button></div>
-        <div class="tf-btn"><button class="btn btn-sm" id="tb-rep" disabled title="Reporte del operador en hoja carta (elige un operador)">Reporte operador</button></div>
+        <div class="tf-btn tf-rep"><button class="btn btn-sm" id="tb-rep" disabled title="Reporte del operador en hoja carta (elige un operador)">Reporte operador</button></div>
         <div class="tf-btn hide" id="tb-mio-caja"><button class="btn btn-sm" id="tb-mio" title="Tu reporte como supervisor en hoja carta: los turnos que supervisaste en el periodo">Mi reporte</button></div>
       </div>
       <div class="mini hide" id="tb-op-nota" style="margin-top:6px"></div>
@@ -784,6 +826,20 @@ ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
         <div class="card-t">Cómo se calcula cada indicador</div>
         <div id="tb-formulas"></div>
       </div>
+    </div>
+    <!-- v1.21.0: capacidad de producción de cada máquina, según lo producido -->
+    <div class="tb-cap hide" id="tb-cap">
+      <div class="card">
+        <div class="tb-cap-cab"><div class="tabs2 t4 tb-gran" role="tablist" id="tb-gran" aria-label="Producción por">
+            <button role="tab" data-gran="dia" class="on" aria-selected="true">Día</button><button role="tab" data-gran="semana" aria-selected="false">Semana</button>
+            <button role="tab" data-gran="mes" aria-selected="false">Mes</button><button role="tab" data-gran="anio" aria-selected="false">Año</button></div>
+          <div class="mini" id="tb-cap-nota"></div></div>
+      </div>
+      <div id="tb-cap-aviso"></div>
+      <div class="cap-grid" id="tb-cap-cuerpo"></div>
+      <div class="mini" id="tb-cap-sin" style="margin:4px 2px 12px"></div>
+      <div class="card"><details class="tb-det" id="tb-cap-det"><summary>Ver en tabla</summary><div class="tabla-wrap" id="tb-cap-tabla"></div></details></div>
+      <div class="cap-tip hide" id="cap-tip" role="tooltip"></div>
     </div>
   </section>
 
@@ -1460,7 +1516,61 @@ const Tablero = (() => {
     return {programado, grupos: G, aparte, personal: per, fallas: fal, velocidad: vel, metrosVel, maquinas: maq};
   }
 
-  return { IND, deResumen, deOperador, agregar, cumple, contraObjetivo, rango, granularidad, clave, claves, meses, lunes, anioAntes, dias, pareto, perdidas };
+  /**
+   * Capacidad (v1.21.0): los periodos que se ven, terminando en `hasta`.
+   * Día: 31 días; semana: 26 semanas (de lunes); mes: 12 meses; año: desde 2024.
+   * Un periodo está completo si ya terminó (antes de hoy) y no lo corta `hasta`;
+   * el que no, es «en curso» y no cuenta para el promedio ni para el mejor.
+   */
+  const CAP_N = {dia: 31, semana: 26, mes: 12};
+  function periodosCap(hasta, gran, hoy){
+    const out = [], fin = f => gran === 'dia' ? f : gran === 'semana' ? Calculo.sumarDias(f, 6)
+      : gran === 'mes' ? Calculo.aFecha(new Date(+f.slice(0, 4), +f.slice(5, 7), 0)) : f.slice(0, 4) + '-12-31';
+    let ini;
+    if(gran === 'dia') ini = Calculo.sumarDias(hasta, -(CAP_N.dia - 1));
+    else if(gran === 'semana') ini = Calculo.sumarDias(lunes(hasta), -7 * (CAP_N.semana - 1));
+    else if(gran === 'mes'){ const d = Calculo.deFecha(hasta.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - (CAP_N.mes - 1)); ini = Calculo.aFecha(d); }
+    else ini = '2024-01-01';
+    if(ini < '2024-01-01') ini = gran === 'semana' ? lunes('2024-01-01') : '2024-01-01';
+    for(let f = ini; f <= hasta;){
+      const k = gran === 'dia' ? f : gran === 'semana' ? f : gran === 'mes' ? f.slice(0, 7) : f.slice(0, 4), h = fin(f);
+      out.push({k, ini: f, fin: h, completo: h <= hasta && h < hoy});
+      f = Calculo.sumarDias(h, 1);
+    }
+    return out;
+  }
+  const claveCap = (f, gran) => gran === 'dia' ? f : gran === 'semana' ? lunes(f) : gran === 'mes' ? f.slice(0, 7) : f.slice(0, 4);
+  /**
+   * Capacidad (v1.21.0): lo producido por máquina en cada periodo, con los turnos
+   * cerrados ({maquina, fecha, L}). Por máquina: la serie, el promedio por periodo
+   * trabajado (completo y con producción), el mejor, el último trabajado y lo que
+   * da por turno.
+   */
+  function capacidad(ts, periodos, gran){
+    const pos = {}, desde = periodos.length ? periodos[0].ini : '', hasta = periodos.length ? periodos[periodos.length - 1].fin : '';
+    periodos.forEach((p, i) => { pos[p.k] = i; });
+    const maq = {};
+    ts.forEach(t => {
+      if(!t || !t.maquina || !t.fecha || t.fecha < desde || t.fecha > hasta) return;
+      const i = pos[claveCap(t.fecha, gran)]; if(i == null) return;
+      const m = maq[t.maquina] = maq[t.maquina] || {serie: periodos.map(p => ({k: p.k, ini: p.ini, fin: p.fin, completo: p.completo, v: 0, turnos: 0}))};
+      m.serie[i].v += +t.L || 0; m.serie[i].turnos++;
+    });
+    Object.values(maq).forEach(m => {
+      const ok = m.serie.filter(p => p.completo && p.v > 0), suma = ok.reduce((a, p) => a + p.v, 0), turnos = ok.reduce((a, p) => a + p.turnos, 0);
+      m.trabajados = ok.length;
+      m.prom = ok.length ? suma / ok.length : null;
+      m.mejor = ok.reduce((a, p) => !a || p.v > a.v ? p : a, null);
+      m.ultimo = ok.length ? ok[ok.length - 1] : null;
+      m.porTurno = turnos ? suma / turnos : null;
+      m.turnosProm = ok.length ? turnos / ok.length : null;
+      m.total = m.serie.reduce((a, p) => a + p.v, 0);
+    });
+    return maq;
+  }
+
+  return { IND, deResumen, deOperador, agregar, cumple, contraObjetivo, rango, granularidad, clave, claves, meses, lunes, anioAntes, dias, pareto, perdidas,
+           periodosCap, capacidad, claveCap };
 })();
 if(typeof module !== 'undefined') module.exports = Tablero;
 </script>
@@ -4859,7 +4969,8 @@ function textoError(e){
 const SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const ESTADO = {si: '#0aac23', no: '#dc3c3d'};
 const TINTA = {p: '#191919', s: '#666666', rejilla: '#e7e7e7', eje: '#c2c2c2'};
-const TB = {cal: {}, calError: null, cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', listo: false, turno: 0, sinGraficas: null};
+const TB = {cal: {}, calError: null, cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', listo: false, turno: 0, sinGraficas: null,
+  vista: 'ind', gran: 'dia'};      // v1.21.0: Tablero de indicadores | Capacidad
 const TB_FMT = {prod: v => pct(v, 1), vel: v => n1(v) + ' m/min', disp: v => pct(v, 1), merma: v => pct(v, 2), cambio: v => n0(v) + ' min', cumpl: v => pct(v, 1)};
 const TB_ORDEN = ['prod', 'vel', 'disp', 'merma', 'cambio', 'cumpl'];
 // La tendencia y «por máquina» empiezan con los metros producidos (no tienen objetivo)
@@ -4911,11 +5022,17 @@ function prepararTablero(){
     $('tb-inds').innerHTML = TB_SEG.map(k => `<button class="tb-seg ${k === TB.ind ? 'on' : ''}" data-ind="${k}">${esc(nombreInd(k))}</button>`).join('');
     $('tb-inds').onclick = e => { const b = e.target.closest('[data-ind]'); if(!b) return; TB.ind = b.dataset.ind; marcarSeg('tb-inds', 'ind', TB.ind); pintarTablero(); };
     $('tb-par-por').onclick = e => { const b = e.target.closest('[data-por]'); if(!b) return; TB.paretoPor = b.dataset.por; marcarSeg('tb-par-por', 'por', TB.paretoPor); pintarTablero(); };
+    // v1.21.0: Tablero de indicadores | Capacidad, y la capacidad por día, semana, mes o año
+    $('tb-vista').onclick = e => { const b = e.target.closest('[data-vista]'); if(b) elegirVista(b.dataset.vista); };
+    $('tb-gran').onclick = e => { const b = e.target.closest('[data-gran]'); if(!b || b.dataset.gran === TB.gran) return;
+      TB.gran = b.dataset.gran; marcarTabs('tb-gran', 'gran', TB.gran); actualizarCapacidad(); };
+    prepararTipCapacidad();
   }
   pintarFormulas();
   actualizarTablero();
 }
 function marcarSeg(id, attr, v){ document.querySelectorAll(`#${id} [data-${attr}]`).forEach(b => b.classList.toggle('on', b.dataset[attr] === v)); }
+function marcarTabs(id, attr, v){ document.querySelectorAll(`#${id} [data-${attr}]`).forEach(b => { b.classList.toggle('on', b.dataset[attr] === v); b.setAttribute('aria-selected', b.dataset[attr] === v); }); }
 function llenarMaqTablero(){
   const a = $('tb-area').value, antes = $('tb-maq').value;
   const maqs = Object.entries(CAT.maquinas).filter(([k, m]) => (CAT.areas[m.area] || {}).activa && (!a || m.area === a) && veMaquina(k, m.area))
@@ -4945,6 +5062,7 @@ async function leerMesTablero(mes){
   TB.cache[mes] = {resumen: soloVisibles(r.val()), nt: soloVisibles(n ? n.val() : null)};   // SPEC-002
 }
 async function actualizarTablero(){
+  if(TB.vista === 'cap') return actualizarCapacidad();
   const f = filtrosTablero();
   if(!f.desde || !f.hasta){ $('tb-aviso').innerHTML = '<div class="aviso">Elige el periodo.</div>'; return; }
   const yo = ++TB.turno;
@@ -4976,6 +5094,118 @@ function prepararChart(){
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
   Chart.defaults.font.size = 12;
   Chart.defaults.color = TINTA.s;
+}
+
+/* ── Capacidad (v1.21.0) ──
+   Lo que cada máquina ha producido por día, semana, mes o año, con los turnos
+   cerrados. La capacidad actual es el promedio por periodo trabajado; también
+   el mejor periodo, el último y lo que da por turno. El periodo en curso se ve
+   más claro y no cuenta. */
+// [por, ventana, trabajado, plural]
+const CAP_TXT = {dia: ['día', 'Últimos 31 días', 'trabajado', 'Días trabajados'], semana: ['semana', 'Últimas 26 semanas', 'trabajada', 'Semanas trabajadas'],
+  mes: ['mes', 'Últimos 12 meses', 'trabajado', 'Meses trabajados'], anio: ['año', 'Desde 2024', 'trabajado', 'Años trabajados']};
+function elegirVista(v){
+  if(v === TB.vista) return;
+  TB.vista = v; marcarTabs('tb-vista', 'vista', v);
+  $('pg-tablero').classList.toggle('vista-cap', v === 'cap');
+  $('tb-cap').classList.toggle('hide', v !== 'cap');
+  $('tb-estado').textContent = '';
+  actualizarTablero();
+}
+/** El último día que se ve: «Hasta» del tablero, sin pasar de hoy. */
+function hastaCapacidad(){ const hoy = Calculo.aFecha(new Date()), h = $('tb-hasta').value || hoy; return h > hoy ? hoy : h; }
+async function actualizarCapacidad(){
+  const hoy = Calculo.aFecha(new Date()), hasta = hastaCapacidad(), ps = Tablero.periodosCap(hasta, TB.gran, hoy);
+  if(!ps.length){ $('tb-cap-cuerpo').innerHTML = ''; $('tb-cap-aviso').innerHTML = '<div class="aviso">No hay datos antes de 2024.</div>'; return; }
+  const yo = ++TB.turno, tope = hoy.slice(0, 7);
+  const ms = Tablero.meses(ps[0].ini, hasta).filter(m => m <= tope && m >= '2024-01'), faltan = ms.filter(m => !TB.cache[m]);
+  $('pg-tablero').classList.add('cargando');
+  $('tb-estado').textContent = faltan.length ? `Leyendo ${faltan.length} mes${faltan.length === 1 ? '' : 'es'}…` : '';
+  try{ await Promise.all(faltan.map(leerMesTablero)); }
+  catch(e){
+    if(yo !== TB.turno) return;
+    $('pg-tablero').classList.remove('cargando'); $('tb-estado').textContent = '';
+    $('tb-cap-aviso').innerHTML = `<div class="aviso aviso-red">No se pudieron leer los datos: ${esc(e.message)}</div>`;
+    return;
+  }
+  if(yo !== TB.turno) return;
+  $('pg-tablero').classList.remove('cargando');
+  $('tb-estado').textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit'})}`;
+  pintarCapacidad();
+}
+const etiquetaCap = (p, gran) => gran === 'dia' ? fechaCorta(p.k) : gran === 'semana' ? `sem. del ${fechaCorta(p.ini)}`
+  : gran === 'mes' ? nombreMes(p.k) : p.k;
+const ejeCap = (p, gran) => { const d = Calculo.deFecha(p.ini);
+  return gran === 'dia' ? `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}` : gran === 'semana' ? `sem. ${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`
+    : gran === 'mes' ? `${MESES[d.getMonth()].slice(0, 3)} ${String(d.getFullYear()).slice(2)}` : p.k; };
+function pintarCapacidad(){
+  const el = $('tb-cap-cuerpo'); if(!el) return;
+  const hoy = Calculo.aFecha(new Date()), hasta = hastaCapacidad(), gran = TB.gran, ps = Tablero.periodosCap(hasta, gran, hoy);
+  const f = filtrosTablero(), [por, ventana, trab, plural] = CAP_TXT[gran];
+  const ts = [];
+  Tablero.meses(ps.length ? ps[0].ini : hasta, hasta).forEach(m => Object.values((TB.cache[m] || {}).resumen || {}).forEach(r => {
+    if(!r || r.anulado || r.estado !== 'cerrado' || r.fecha > hasta) return;
+    if(f.area && r.area !== f.area) return;
+    if(f.maq && r.maquina !== f.maq) return;
+    ts.push({maquina: r.maquina, fecha: r.fecha, L: +r.L || 0, area: r.area});
+  }));
+  const cap = Tablero.capacidad(ts, ps, gran);
+  // Las máquinas que se ven, por área y en su orden; las que no produjeron van al final
+  const maqs = Object.entries(CAT.maquinas).filter(([k, m]) => (CAT.areas[m.area] || {}).activa && (!f.area || m.area === f.area) && (!f.maq || k === f.maq) && veMaquina(k, m.area))
+    .sort((x, y) => ((CAT.areas[x[1].area] || {}).orden || 99) - ((CAT.areas[y[1].area] || {}).orden || 99) || (x[1].orden || 0) - (y[1].orden || 0) || x[0].localeCompare(y[0]));
+  Object.keys(cap).filter(k => !CAT.maquinas[k]).forEach(k => maqs.push([k, {nombre: k, area: (ts.find(t => t.maquina === k) || {}).area}]));
+  const con = maqs.filter(([k]) => cap[k] && cap[k].total > 0), sin = maqs.filter(([k]) => !(cap[k] && cap[k].total > 0));
+  const parcial = ps.some(p => !p.completo);
+  $('tb-cap-nota').innerHTML = `${ventana} al ${esc(fechaLarga(hasta))} · solo turnos cerrados. La capacidad es el promedio por ${por} ${trab}.
+    ${parcial ? `<span class="cap-leyenda" style="background:var(--navy)"></span> Más claro: ${gran === 'dia' ? 'el día' : gran === 'semana' ? 'la semana' : gran === 'mes' ? 'el mes' : 'el año'} en curso, que no cuenta.` : ''} Cada máquina tiene su propia escala.`;
+  $('tb-cap-aviso').innerHTML = con.length ? '' : '<div class="aviso">No hay turnos cerrados en este periodo con este filtro.</div>';
+  const n = ps.length, paso = Math.max(1, Math.ceil(n / 5));
+  const ejes = ps.map((p, i) => ({p, i})).filter(({i}) => gran === 'anio' || i % paso === 0 || i === n - 1)
+    .filter(({i}, j, a) => !(i !== n - 1 && j === a.length - 2 && n - 1 - i < paso / 2));    // que la última no se encime
+  const ult = gran === 'semana' ? 'Última' : 'Último';
+  el.innerHTML = con.map(([k, m]) => {
+    const c = cap[k], color = CAT.maquinas[k] ? colorArea(m.area) : TINTA.s, max = Math.max(...c.serie.map(p => p.v)) || 1;
+    const cols = c.serie.map((p, i) => `<div class="cap-col" data-maq="${esc(k)}" data-i="${i}"><i class="${p.completo ? '' : 'parcial'}" style="height:${(100 * p.v / max).toFixed(2)}%;background:${color}"></i></div>`).join('');
+    const prom = c.prom != null ? `<div class="cap-prom" style="bottom:${(100 * Math.min(c.prom, max) / max).toFixed(2)}%"><span>Promedio</span></div>` : '';
+    const pos = i => (100 * (i + .5) / n).toFixed(2);
+    return `<article class="cap-card" data-maq="${esc(k)}">
+      <div class="cap-cab"><span class="cap-clave"><i style="background:${color}"></i>${esc(k)}</span><span class="cap-nom">${esc(m.nombre || '')}</span>
+        <span class="cap-ar">${esc((CAT.areas[m.area] || {}).nombre || m.area || '')}</span></div>
+      <div class="cap-num"><b>${c.prom != null ? n0(c.prom) + ' m' : '—'}</b><span>por ${por} ${trab}${c.trabajados ? ` · promedio de ${c.trabajados}` : ''}</span></div>
+      ${c.mejor ? `<dl class="cap-datos"><dt>Mejor ${por}</dt><dd><b>${n0(c.mejor.v)} m</b> ${esc(etiquetaCap(c.mejor, gran))}</dd>
+        <dt>${ult} ${por}</dt><dd><b>${n0(c.ultimo.v)} m</b> ${esc(etiquetaCap(c.ultimo, gran))}</dd>
+        <dt>Por turno</dt><dd><b>${n0(c.porTurno)} m</b> ${n1(c.turnosProm)} turnos por ${por}</dd></dl>`
+        : `<p class="cap-datos">Todavía sin ${gran === 'semana' ? 'una semana completa' : 'un ' + por + ' completo'} con producción: solo ${gran === 'semana' ? 'la' : 'el'} ${por} en curso.</p>`}
+      <div class="cap-graf" role="img" aria-label="${esc(k)}: metros producidos por ${por}">${prom}<div class="cap-barras">${cols}</div></div>
+      <div class="cap-ejes">${ejes.map(({p, i}) => `<span style="left:${i === 0 ? 0 : i === n - 1 ? 100 : pos(i)}%" class="${i === 0 ? 'pri' : i === n - 1 ? 'ult' : ''}">${esc(ejeCap(p, gran))}</span>`).join('')}</div>
+    </article>`;
+  }).join('');
+  TB.capDatos = {cap, gran};
+  $('tb-cap-sin').textContent = sin.length && con.length ? `Sin producción cerrada en el periodo: ${sin.map(([k]) => k).join(', ')}.` : '';
+  $('tb-cap-tabla').innerHTML = con.length ? `<table class="t" id="tb-cap-t"><tr><th>Máquina</th><th>Área</th><th class="num">Promedio por ${por} ${trab}</th><th class="num">Mejor</th><th class="num">Último</th><th class="num">Por turno</th><th class="num">${plural}</th><th class="num">Total del periodo</th></tr>
+    ${con.map(([k, m]) => { const c = cap[k]; return `<tr><td><b>${esc(k)}</b> ${esc(m.nombre || '')}</td><td>${esc((CAT.areas[m.area] || {}).nombre || m.area || '')}</td>
+      <td class="num">${c.prom != null ? n0(c.prom) : '—'}</td><td class="num">${c.mejor ? n0(c.mejor.v) + ' <span class="mini">' + esc(etiquetaCap(c.mejor, gran)) + '</span>' : '—'}</td>
+      <td class="num">${c.ultimo ? n0(c.ultimo.v) + ' <span class="mini">' + esc(etiquetaCap(c.ultimo, gran)) + '</span>' : '—'}</td>
+      <td class="num">${c.porTurno != null ? n0(c.porTurno) : '—'}</td><td class="num">${c.trabajados}</td><td class="num">${n0(c.total)}</td></tr>`; }).join('')}</table>
+    <p class="mini" style="margin-top:6px">Metros. Promedio, mejor y por turno: solo ${gran === 'semana' ? 'las' : 'los'} ${plural.split(' ')[0].toLowerCase()} completos con producción.</p>` : '';
+}
+/** El dato de cada barra al pasar el ratón o tocarla. */
+function prepararTipCapacidad(){
+  const caja = $('tb-cap-cuerpo'), tip = $('cap-tip');
+  const mostrar = e => {
+    const col = e.target.closest && e.target.closest('.cap-col');
+    if(!col || !TB.capDatos){ tip.classList.add('hide'); return; }
+    const {cap, gran} = TB.capDatos, p = ((cap[col.dataset.maq] || {}).serie || [])[+col.dataset.i]; if(!p) return;
+    tip.innerHTML = `<b>${esc(col.dataset.maq)} · ${esc(etiquetaCap(p, gran))}</b><br>${n0(p.v)} m · ${p.turnos} turno${p.turnos === 1 ? '' : 's'}${p.completo ? '' : '<br>En curso: no cuenta en el promedio'}`;
+    tip.classList.remove('hide');
+    const r = col.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = Math.max(6, r.top - h - 8) + 'px';
+  };
+  caja.addEventListener('pointerover', mostrar);
+  caja.addEventListener('pointerdown', mostrar);
+  caja.addEventListener('pointerleave', () => tip.classList.add('hide'));
+  window.addEventListener('scroll', () => tip.classList.add('hide'), {passive: true});
 }
 
 /** Turnos del periodo y del filtro, ya listos para sumar. */
@@ -5087,6 +5317,7 @@ async function completarOperadores2(){
 }
 function pintarTablero(){
   if(!TB.listo) return;
+  if(TB.vista === 'cap') return pintarCapacidad();
   let f = filtrosTablero();
   if(!f.desde || !f.hasta) return;
   llenarOperadores(f); f = filtrosTablero();

@@ -126,6 +126,34 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   ok(par.some(x => x[0] === 'sinop_mantenimiento' && x[1] === 60) && par.some(x => x[0] === 'p_comedor'), 'el pareto incluye el tiempo sin OP');
 }
 
+/* ── 1c. Capacidad (v1.21.0) ── */
+{
+  const d = Tablero.periodosCap('2026-12-21', 'dia', '2026-12-21');
+  ok(d.length === 31 && d[0].k === '2026-11-21' && d[30].k === '2026-12-21' && !d[30].completo && d[29].completo, 'día: 31 días; hoy está en curso');
+  const s = Tablero.periodosCap('2026-12-21', 'semana', '2026-12-21');
+  ok(s.length === 26 && s[25].ini === '2026-12-21' && s[25].fin === '2026-12-27' && !s[25].completo && s[24].ini === '2026-12-14' && s[24].completo && s[0].ini === '2026-06-29',
+    'semana: 26 semanas de lunes a domingo; la de hoy en curso');
+  const m = Tablero.periodosCap('2026-12-21', 'mes', '2026-12-21');
+  ok(m.length === 12 && m[0].k === '2026-01' && m[11].k === '2026-12' && m[10].fin === '2026-11-30' && m[10].completo && !m[11].completo, 'mes: 12 meses; el de hoy en curso');
+  const a = Tablero.periodosCap('2026-12-21', 'anio', '2026-12-21');
+  ok(a.map(x => x.k).join() === '2024,2025,2026' && a[1].completo && !a[2].completo, 'año: desde 2024');
+  const atras = Tablero.periodosCap('2026-11-15', 'mes', '2026-12-21');
+  ok(atras[11].k === '2026-11' && !atras[11].completo && atras[10].completo, 'con «Hasta» en el pasado, el último mes lo corta «Hasta»');
+  ok(Tablero.periodosCap('2024-02-10', 'mes', '2026-12-21')[0].k === '2024-01', 'no antes de 2024');
+  // Lo producido: domingo sin producción, hoy en curso
+  const ts = [{maquina: 'FL1', fecha: '2026-12-19', L: 300}, {maquina: 'FL1', fecha: '2026-12-18', L: 100}, {maquina: 'FL1', fecha: '2026-12-18', L: 100},
+    {maquina: 'FL1', fecha: '2026-12-21', L: 999}, {maquina: 'RT6', fecha: '2026-12-14', L: 50}, {maquina: 'FL1', fecha: '2026-05-01', L: 7}];
+  const c = Tablero.capacidad(ts, d, 'dia'), f = c.FL1;
+  ok(f.trabajados === 2 && f.prom === 250 && f.mejor.k === '2026-12-19' && f.mejor.v === 300 && f.ultimo.k === '2026-12-19',
+    'día: promedio por día trabajado, sin el domingo ni el día en curso; mejor y último');
+  ok(f.porTurno === 500 / 3 && f.turnosProm === 1.5 && f.total === 1499 && f.serie[30].v === 999 && f.serie[30].turnos === 1, 'por turno y turnos por día; la serie trae el día en curso');
+  ok(!c.FL1.serie.some(p => p.v === 7) && c.RT6.prom === 50, 'fuera del periodo no cuenta; cada máquina por su lado');
+  const cs = Tablero.capacidad(ts, s, 'semana');
+  ok(cs.FL1.serie[24].v === 500 && cs.FL1.serie[25].v === 999 && cs.FL1.prom === 500 && cs.FL1.trabajados === 1 && cs.FL1.mejor.k === '2026-12-14', 'semana: se suma por semana de lunes');
+  const sol = Tablero.capacidad([{maquina: 'X', fecha: '2026-12-21', L: 10}], d, 'dia').X;
+  ok(sol.prom === null && sol.mejor === null && sol.trabajados === 0 && sol.total === 10, 'solo el periodo en curso: sin promedio');
+}
+
 /* ── 2. Periodos ── */
 {
   const R = (p, h) => JSON.stringify(Tablero.rango(p, h));
@@ -249,7 +277,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     ok(/Flexografía:[^\n]*Comedor/.test(nc) && /Junta \/ capacitación/.test(nc) && /Falta de programa/.test(nc) && /Falta de operador/.test(nc)
        && /Falla de energía eléctrica/.test(nc) && /Liberación del cliente/.test(nc) && /tiempo de cambio hasta el objetivo/.test(nc), 'dice qué no se le cuenta a la máquina: ' + nc.slice(0, 160));
     ok(/Productividad ÷ 95%, con tope de 100%/.test(await txt(p, '[data-formula="cumpl"]')), 'y cómo entra la productividad en el cumplimiento');
-    const alFinal = await p.evaluate(() => { const cs = [...document.querySelectorAll('#pg-tablero .card')]; return cs[cs.length - 1].contains(document.getElementById('tb-formulas')); });
+    const alFinal = await p.evaluate(() => { const cs = [...document.querySelectorAll('#pg-tablero .tb-cuerpo .card')]; return cs[cs.length - 1].contains(document.getElementById('tb-formulas')); });
     ok(alFinal, 'es la última tarjeta del tablero');
     // ── Operador (SPEC-014) ──
     await p.setViewportSize({width: 1240, height: 900}); await p.selectOption('#tb-periodo', '3m'); await listo(p); await espera(p, 200);

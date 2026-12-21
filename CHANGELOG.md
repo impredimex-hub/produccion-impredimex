@@ -7,6 +7,36 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.21.0] — 2026-12-21
+
+### Agregado
+
+- **Tablero → Capacidad** (SPEC-014): la capacidad actual de producción de
+  cada máquina, según lo que ha producido.
+  - Arriba del tablero, **Tablero de indicadores | Capacidad**, con el mismo
+    selector de Paros y merma.
+  - **Día | Semana | Mes | Año**: una gráfica por máquina con los metros
+    producidos. Se ven los últimos 31 días, las últimas 26 semanas, los
+    últimos 12 meses o desde 2024, hasta la fecha de «Hasta».
+  - Cada máquina trae su promedio por periodo trabajado (la capacidad), el
+    mejor periodo, el último y lo que da por turno.
+  - El periodo en curso se ve más claro y no cuenta.
+  - Al pasar el ratón o tocar una barra se ven el periodo, los metros y los
+    turnos.
+  - Las máquinas se pueden filtrar por área y máquina, y hay una tabla con el
+    resumen.
+
+### Reglas
+
+- Sin cambios. Las de la v1.20.0 sí hay que publicarlas, si no se ha hecho.
+
+### Pruebas
+
+- Nueva `capacidad` (24 casos). `tablero` llega a 146 casos.
+- Todas pasan; `importar` necesita los Excel reales.
+
+---
+
 ## [1.20.0] — 2026-12-21
 
 ### Agregado (SPEC-022: jornadas de 12 horas)

@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.20.0
+**Versión vigente:** 1.21.0
 **Fecha:** 21 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -1104,6 +1104,44 @@ operador», para supervisores y administradores (no para consulta).
   filtre. Verde y rojo solo significan cumple / no cumple, y van con ✓/✗.
 - Las gráficas se dibujan con Chart.js (cargado de cdn.jsdelivr.net la
   primera vez que se abre el tablero, como SheetJS para Excel).
+
+### Capacidad (v1.21.0)
+Decisión del 21 de diciembre de 2026: ver la capacidad actual de producción de
+cada máquina, según lo que ha producido.
+
+- Arriba del tablero hay un selector **Tablero de indicadores | Capacidad**,
+  igual al de Paros y merma. Empieza en el tablero de indicadores.
+- En Capacidad se esconden los indicadores y los filtros que no usa: periodo,
+  desde, operador, comparar con el año anterior y los reportes. Quedan
+  **Hasta**, Área, Máquina y Actualizar.
+- **Día | Semana | Mes | Año** elige la gráfica. Cada una tiene su periodo, que
+  termina en «Hasta» (sin pasar de hoy):
+
+  | Por | Se ve |
+  |---|---|
+  | Día | Los últimos 31 días |
+  | Semana | Las últimas 26 semanas, de lunes a domingo |
+  | Mes | Los últimos 12 meses |
+  | Año | Desde 2024 |
+
+- Hay una tarjeta por máquina, en el orden del catálogo (por área). Cada una
+  trae:
+  - Una gráfica de barras con los metros producidos por periodo, en el color
+    de su área y con su propia escala. Una línea punteada marca el promedio.
+  - La **capacidad**: el promedio por periodo trabajado. Solo cuentan los
+    periodos completos y con producción; un domingo sin trabajo no baja el
+    promedio por día.
+  - El **mejor** periodo, el **último** trabajado y lo que da **por turno**,
+    con los turnos por periodo.
+- El periodo en curso (o el que corta «Hasta») se ve más claro y no cuenta en
+  el promedio, el mejor ni el último.
+- Al pasar el ratón o tocar una barra se ven el periodo, los metros y los
+  turnos.
+- Solo cuentan los turnos cerrados, de las máquinas que el usuario ve por su
+  departamento (SPEC-002). Las máquinas sin producción cerrada en el periodo
+  se nombran abajo.
+- «Ver en tabla» resume todas las máquinas: promedio, mejor, último, por
+  turno, periodos trabajados y total.
 
 ---
 
