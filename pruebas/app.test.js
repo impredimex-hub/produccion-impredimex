@@ -377,6 +377,8 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
       const wb = XLSX.readFile('/tmp/export-prueba.xlsx');
       const suc = XLSX.utils.sheet_to_json(wb.Sheets.SUCESOS || {}, {header: 1});
       ok(wb.SheetNames.includes('SUCESOS') && suc[0].join() === 'Fecha,Turno,Máquina,Supervisor,Causa principal,Tipo de suceso,Indicadores a los que pegó,Comentario', 'el Excel trae la hoja de sucesos: ' + wb.SheetNames.join(','));
+      const sin = XLSX.utils.sheet_to_json(wb.Sheets['TIEMPO SIN OP'] || {}, {header: 1});
+      ok(sin.length && sin[0].join() === 'Fecha,Turno,Máquina,Supervisor,Desde,Hasta,Minutos,Causa,Cuenta como,Motivo,Nómina de quien debía trabajar,Detalle', 'y la del tiempo sin OP (SPEC-022)');
     }catch(e){ ok(false, 'no se pudo leer el Excel exportado: ' + e.message); }
     ok(p.errores.length === 0, 'anular y exportar sin errores ' + p.errores);
     await p.close();

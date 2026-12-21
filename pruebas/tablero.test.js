@@ -92,6 +92,40 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   ok(a.L === 30000 && cerca(a.ind.prod.v, 30000 / 32000) && cerca(a.ind.disp.v, (240 + 140) / (270 + 170)), 'dos operadores suman lo mismo que el turno');
 }
 
+/* ── 1b. ¿Dónde se pierde la productividad? (SPEC-022, v1.20.0) ── */
+{
+  const con = SEMILLA.conceptos;
+  const ctx = {categoria: id => (con[id] || {}).categoria || 'otra', noResta: (id, a) => !!((con[id] || {}).noRestaDisp || {})[a],
+    sinPrograma: id => id === 'p_falta_programa', minutosNT: n => { const h = Calculo.horarioDe(n.turno, 8); return h.fin - h.ini; },
+    grupoNT: c => ({falta_personal: ['personal'], sin_programa: ['programa'], mantenimiento: ['fallas', 'mantenimiento']})[c] || null};
+  // FL2: falta de operador 50 y comedor 30 no se le cuentan; cambio 40 (objetivo 30); falla mecánica 30
+  const t1 = {area: 'FLEXO', maquina: 'FL2', M: 480, P: 150, X: 110, L: 18000, objVel: 80,
+    paros: {p_falta_operador: 50, p_comedor: 30, p_cambio_trabajo: 40, p_falla_mecanica: 30}, ausencias: {Falta: 50}, sucesosVel: {velocidad_ideal: 1}};
+  // RT6: 120 min sin OP por falta de personal (llegó tarde) y 60 por mantenimiento; corrió 300 min
+  const t2 = {area: 'ROTO', maquina: 'RT6', M: 480, P: 180, X: 120, L: 27000, objVel: 100, paros: {},
+    sinOP: {personal: 120, mantenimiento: 60}, ausencias: {'Llegó tarde': 120}};
+  // Sin programa: 30 min de paro y 60 sin OP, aparte
+  const t3 = {area: 'FLEXO', maquina: 'FL1', M: 480, P: 90, X: 90, L: 31200, objVel: 80, paros: {p_falta_programa: 30}, sinOP: {programa: 60}};
+  const nts = [{causa: 'falta_personal', turno: 3, maquina: 'RT6'}, {causa: 'sin_programa', turno: 1, maquina: 'FL1'},
+    {causa: 'paro_programado', turno: 1, maquina: 'FL1'}, {causa: 'mantenimiento', turno: 2, maquina: 'FL2'}];
+  const r = Tablero.perdidas([t1, t2, t3], nts, ctx), G = r.grupos;
+  ok(cerca(G.personal, 50 + 120 + 510) && r.personal.ntTurnos === 1 && r.personal.nt === 510 && r.personal.sinOP === 120 && r.personal.paros === 50,
+    'falta de personal: paros de ausentismo + tiempo sin OP + turnos no trabajados: ' + JSON.stringify(r.personal));
+  ok(cerca(r.fallas.cambios, 10) && cerca(r.fallas.mantenimiento, 30 + 60 + 450) && cerca(G.fallas, 10 + 30 + 60 + 450),
+    'fallas: el cambio solo lo que pasó del objetivo; el tiempo sin OP y el turno por mantenimiento: ' + JSON.stringify(r.fallas));
+  ok(cerca(G.normal, 30 + 30), 'operación normal: comedor y el cambio hasta su objetivo');
+  ok(cerca(r.aparte.programa, 30 + 60 + 480), 'sin programa queda aparte (paros, tiempo sin OP y turnos)');
+  ok(cerca(G.velocidad, (330 - 225) + (300 - 270) + (390 - 390)) && cerca(r.velocidad.velocidad_ideal, 105) && cerca(r.velocidad[''], 30) && cerca(r.metrosVel, 105 * 80 + 30 * 100),
+    'velocidad: el tiempo de más por ir debajo de su objetivo, por tipo de suceso: ' + JSON.stringify(r.velocidad));
+  ok(cerca(G.productivo, 225 + 270 + 390), 'productivo: los metros a la velocidad objetivo');
+  ok(cerca(r.programado, 480 + 480 + (480 - 90) + 510 + 450), 'cada minuto cae en un solo grupo (sin programa no cuenta en lo programado)');
+  ok(cerca(r.personal.motivos['Llegó tarde'], 120) && cerca(r.personal.motivos.Falta, 50), 'la falta de personal por motivo');
+  ok(cerca(r.maquinas.RT6.personal, 120 + 510) && cerca(r.maquinas.FL2.fallas, 40 + 450) && cerca(r.maquinas.FL2.velocidad, 105), 'por máquina');
+  // El tiempo sin OP entra al pareto como 'sinop_<causa>'
+  const par = Tablero.pareto([Tablero.deResumen({area: 'ROTO', maquina: 'RT6', fecha: '2026-12-21', turno: 1, estado: 'cerrado', M: 480, P: 180, L: 1, paros: {p_comedor: 30}, sinOP: {mantenimiento: 60}})], id => id);
+  ok(par.some(x => x[0] === 'sinop_mantenimiento' && x[1] === 60) && par.some(x => x[0] === 'p_comedor'), 'el pareto incluye el tiempo sin OP');
+}
+
 /* ── 2. Periodos ── */
 {
   const R = (p, h) => JSON.stringify(Tablero.rango(p, h));

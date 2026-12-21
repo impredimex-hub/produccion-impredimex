@@ -2,7 +2,7 @@
 
 Guía técnica para quien mantenga la aplicación.
 
-**Versión de la aplicación:** 1.19.0
+**Versión de la aplicación:** 1.20.0
 **Última actualización de este documento:** 16 de diciembre de 2026
 **Desarrollo original:** Victor Moreno
 
@@ -13,7 +13,8 @@ Guía técnica para quien mantenga la aplicación.
 1. Lee este documento completo
 2. Lee [`README.md`](./README.md)
 3. Lee en [`SPECS.md`](./SPECS.md) las reglas transversales R1 a R7, SPEC-006,
-   SPEC-008, SPEC-017 y SPEC-021 (la captura en tres pasos), y los anexos A y B
+   SPEC-008, SPEC-017, SPEC-021 (la captura en tres pasos) y SPEC-022 (jornadas de
+   12 horas, tiempo sin OP y dónde se pierde la productividad), y los anexos A y B
 4. Revisa las últimas entradas de [`CHANGELOG.md`](./CHANGELOG.md)
 
 La aplicación es parte de una suite. **Cualquier cambio que toque inicio de
@@ -183,10 +184,11 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | Archivo | Qué prueba | Cómo |
 |---|---|---|
 | `pruebas/calculo.test.js` | Fórmulas contra casos del Excel; las reglas de la empresa (tiempo disponible, cambio hasta su objetivo, productividad en el cumplimiento); con `EXCEL_JSON`, renglón por renglón contra un Excel real | `node pruebas/calculo.test.js` |
-| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas (86 casos por papel) | `node pruebas/reglas.test.js` |
-| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura en tres pasos (Turnos por capturar, OP guardadas, ventana de conceptos, sucesos), explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono, nómina del operador (201 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
+| `pruebas/reglas.test.js` | `database.rules.json` con un simulador de reglas, incluido el turno que continúa otro supervisor (99 casos por papel) | `node pruebas/reglas.test.js` |
+| `pruebas/app.test.js` | La app en Chromium con Firebase simulado y las reglas reales: acceso, captura en tres pasos (Turnos por capturar, OP guardadas, ventana de conceptos, sucesos), explicación, correcciones, pendientes, consulta, catálogos, máquinas de Mantenimiento y etiquetas de Calidad (también caídos), anular, exportar, teléfono, nómina del operador, hojas SUCESOS y TIEMPO SIN OP (202 casos) | `NODE_PATH=$(npm root -g) node pruebas/app.test.js` |
 | `pruebas/captura.test.js` | Captura en tres pasos (SPEC-021): Turnos por capturar (un turno a la vez, turno y fecha que se tocan, estados, plazo, «Otra máquina», LAM1 y DEP1 programadas una sola vez), análisis a medias en el borrador, quitar sucesos, casillas discretas, lo escrito mientras se envía, turno en objetivo, explicación de antes como primer suceso, catálogo de tipos de suceso y hoja SUCESOS, el plazo que no cuenta el domingo y reabrir un turno cerrado para su supervisor (74 casos) | `NODE_PATH=$(npm root -g) node pruebas/captura.test.js` |
-| `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos, reporte del operador en hoja carta y desglose por operador de lo guardado antes sin cobertura ni columna «Debajo», metros producidos de inicio supervisores con «Mi reporte», gráficas de merma y cambio y firma de enterado, tarjetas en un bloque, sin «cumple» ni productividad, paro y acciones (125 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
+| `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos, reporte del operador en hoja carta y desglose por operador de lo guardado antes sin cobertura ni columna «Debajo», metros producidos de inicio supervisores con «Mi reporte», gráficas de merma y cambio y firma de enterado, tarjetas en un bloque, sin «cumple» ni productividad, paro y acciones, y las cuentas de «¿Dónde se pierde la productividad?» (135 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
+| `pruebas/jornada12.test.js` | Jornadas de 12 horas (SPEC-022): tiempo del turno sin OP (barra, causas, «Llegó tarde», disponibilidad, no se cierra sin explicarlo, resumen y detalle), «Mi jornada» (de día y de noche, la recuerda, horario de su parte), el turno que continúa otro supervisor con las reglas reales (Continuar, OP del otro cerrada, «Sigue la OP de…», quién capturó y quién cerró), uno reabierto que no se toca y la tarjeta del tablero (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/jornada12.test.js` |
 | `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (53 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/importar-acond.test.js` | Importación del Excel de acondicionado (SPEC-020): sin catálogo no importa, encabezados en otros renglones, máquinas mal escritas, avisos, jornada de 12 horas, columnas que se suman, BASE DE DATOS, merma de otro proceso, corte en metros, no duplica, Recalcular y Deshacer (22 casos; 27 con `EXCEL_ACOND`, el archivo real) | `NODE_PATH=$(npm root -g) node pruebas/importar-acond.test.js` |
 | `pruebas/reportes.test.js` | La lista de Reportes (SPEC-012, v1.12.0): columna Operador (padrón, dos operadores, sin desglose de antes de la v1.7.0 que se arma y guarda el administrador), filtros de lista de Fecha, Supervisor, Operador y Causa principal que se acotan entre sí, «(vacías)» y «Sin explicar», «Quitar filtros», ordenar de mayor a menor y regresar al orden original, cambio de mes, anulados, «Ver reportes» del tablero, supervisor y teléfono (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/reportes.test.js` |
@@ -253,8 +255,14 @@ Procesos. El reporte se puede cerrar eligiendo el tipo a mano.
 
 **Un supervisor no puede corregir un reporte** — Ya está cerrado (desde la
 v1.5.2 un turno cerrado queda bloqueado para el supervisor), pasó su plazo
-(fin del día siguiente al turno; lo del sábado, el lunes) o lo capturó otro supervisor. Lo corrige un
+(fin del día siguiente al turno; lo del sábado, el lunes) o lo reabrieron para otro supervisor. Lo corrige un
 administrador, con motivo, o lo reabre para que su supervisor lo corrija (SPEC-012, v1.19.0).
+Desde la v1.20.0 un supervisor sí puede continuar el borrador de otro (SPEC-022);
+si dice «Firebase negó el permiso», faltan publicar las reglas de la v1.20.0.
+
+**El turno no se cierra: «Falta explicar por qué no trabajó…»** — Las OP no
+cubren todo el turno (SPEC-022). Se elige la causa en el paso 1 o se corrigen
+las horas de las OP. Un rato de menos de 10 minutos no se pregunta.
 
 **Un operador no aparece en el filtro del tablero** — No tiene turnos
 cerrados en el periodo, área y máquina elegidos. Lo guardado antes de la

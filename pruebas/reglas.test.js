@@ -76,6 +76,25 @@ ok(!w(cerrado, {[R]: rep({estado: 'borrador'})}, SUP), 'cerrado: no lo regresa a
 ok(!w(cerrado, {[RS]: {estado: 'cerrado', L: 999}}, SUP), 'cerrado: no cambia su resumen');
 ok(w(cerrado, {[R]: rep({estado: 'cerrado', tramos: {a: {creado: 1, op: '52001', cantidad: 999}}, historial: {h: {motivo: 'metros mal'}}}), [RS]: {estado: 'cerrado', L: 999}}, ADM), 'cerrado: el administrador sí lo corrige');
 ok(!w(a1, {[R]: rep({estado: 'cerrado', supervisorNomina: '2432'})}, SUP2), 'otro supervisor no lo corrige');
+// SPEC-022 (v1.20.0): otro supervisor continúa el borrador (jornadas de 12 h)
+{
+  const anot = {n2432: {nomina: '2432', nombre: 'Y', en: 1}};
+  const dos = {a: {creado: 1, op: '52001', cantidad: 100}, b: {creado: 2, op: '52001', cantidad: 50, porNomina: '2432'}};
+  ok(w(a1, {[R]: rep({tramos: dos, supervisores: anot}), [RS]: {estado: 'borrador'}}, SUP2), 'otro supervisor continúa el borrador y su resumen, anotándose');
+  ok(w(a1, {[R]: rep({estado: 'cerrado', tramos: dos, supervisores: anot}), [RS]: {estado: 'cerrado'}}, SUP2), 'quien lo continúa lo cierra');
+  ok(!w(a1, {[R]: rep({tramos: dos})}, SUP2), 'sin anotarse no lo continúa');
+  ok(!w(a1, {[R]: rep({tramos: dos, supervisores: anot}), [RS]: {estado: 'borrador'}}, CON), 'consulta no lo continúa');
+  ok(!w(a1, {[R]: rep({supervisores: anot, supervisorNomina: '2432'})}, SUP2), 'no se queda con el reporte (no cambia quién lo abrió)');
+  ok(!w(a1, {[R]: rep({supervisores: anot, limite: LIM + 86400000})}, SUP2), 'no se da más plazo');
+  ok(!w(a1, {[R]: null, [RS]: null}, SUP2), 'no lo borra');
+  ok(!w(conRep({limite: AHORA - 1000}), {[R]: rep({limite: AHORA - 1000, supervisores: anot})}, SUP2), 'fuera de plazo no lo continúa');
+  ok(!w(conRep({estado: 'cerrado'}), {[R]: rep({estado: 'cerrado', supervisores: anot})}, SUP2), 'cerrado no lo continúa');
+  const reab = conRep({reabierto: {en: 1, motivo: 'corregir metros'}});
+  ok(!w(reab, {[R]: rep({reabierto: {en: 1, motivo: 'corregir metros'}, supervisores: anot})}, SUP2), 'uno reabierto es solo de su supervisor');
+  ok(!w(reab, {[R]: rep({supervisores: anot})}, SUP2), 'ni quitándole la marca de reabierto');
+  ok(w(reab, {[R]: rep({reabierto: {en: 1, motivo: 'corregir metros'}, tramos: dos})}, SUP), 'el suyo sí lo corrige');
+  ok(!w(a1, {[RS]: {estado: 'borrador', L: 999}}, SUP2), 'el resumen solo, sin estar anotado en el reporte, no');
+}
 ok(!w(a1, {[R]: rep({limite: LIM + 86400000})}, SUP), 'no se cambia el límite');
 ok(w(a1, {[R]: null}, SUP), 'supervisor borra su borrador dentro del plazo (SPEC-004: para pasarlo de turno)');
 ok(!w(a1, {[R + '/anulado']: {motivo: 'x'}}, SUP), 'supervisor no anula');

@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.19.0
+**Versión vigente:** 1.20.0
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -18,10 +18,13 @@ Mantenimiento.
 
 - **Captura** (supervisor), en tres pasos (v1.16.0). Primero «Turnos por
   capturar»: las máquinas del turno que va por la hora y en qué va cada una.
-  Para otro turno u otro día se toca el turno o la fecha (v1.17.0). Luego,
-  por máquina:
+  Para otro turno u otro día se toca el turno o la fecha (v1.17.0). Con
+  **Mi jornada** de 12 horas, el supervisor ve su turno completo y su parte
+  del otro; el de noche continúa el turno que dejó abierto el de día (v1.20.0).
+  Luego, por máquina:
   1. **Producción**: los datos de cada OP. El horario del turno ya viene, y
-     se puede seguir con la OP del turno anterior.
+     se puede seguir con la OP del turno anterior. Si las OP no cubren el
+     turno, pregunta por qué no trabajó la máquina en ese rato (v1.20.0).
   2. **Paros y merma**, por OP: botones con los conceptos más usados y una
      ventana que pide la cantidad y el detalle que exige cada uno (qué falló,
      qué material…). Cada OP se guarda antes de pasar al análisis.
@@ -38,7 +41,9 @@ Mantenimiento.
   supervisor): cómo van las máquinas y los
   procesos contra sus indicadores en el periodo que se elija, con tendencia,
   comparación con el año anterior, en qué se pierde el tiempo y por operador
-  (con su reporte en hoja carta).
+  (con su reporte en hoja carta). **¿Dónde se pierde la productividad?**
+  (v1.20.0) reparte las horas programadas en productivo, velocidad, tiempo
+  muerto por fallas, falta de personal y operación normal.
 - **Catálogos** (administrador): áreas, objetivos y turnos esperados de cada
   máquina, conceptos, causas e importación del histórico (con «Deshacer», que
   quita solo lo importado de un archivo y nunca lo capturado en la app). Las máquinas salen

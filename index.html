@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.19.0';
+  const VERSION = '1.20.0';
 </script>
 
 <style>
@@ -215,6 +215,24 @@ textarea{min-height:64px;resize:vertical}
 .tb-seg{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 12px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer}
 .tb-seg.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .tb-dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tb-dos>.card{margin-bottom:0}
+/* SPEC-022: ¿Dónde se pierde la productividad? */
+.pp-barra{display:flex;gap:2px;height:28px;border-radius:6px;overflow:hidden;margin:6px 0 10px}
+.pp-barra span{min-width:2px}
+.pp-ley{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 14px;margin-bottom:14px}
+.pp-ley>div{display:flex;flex-direction:column;gap:1px}
+.pp-lt{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text)}
+.pp-lt i,.pp-ct i{flex:0 0 auto;width:10px;height:10px;border-radius:3px}
+.pp-ley b{font-size:20px;font-weight:600;color:var(--text);line-height:1.2}
+.pp-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pp-card{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.pp-ct{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--text)}
+.pp-v{font-size:24px;font-weight:600;color:var(--text);margin:4px 0 0}
+.pp-filas{margin-top:8px}
+.pp-fila{margin-top:7px}
+.pp-ft{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text2)}.pp-ft b{color:var(--text)}
+.pp-b{height:6px;border-radius:3px;background:#EEF1F6;margin-top:3px;overflow:hidden}.pp-b i{display:block;height:100%;border-radius:3px}
+@media(max-width:1000px){.pp-tres{grid-template-columns:1fr}.pp-ley{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.pp-ley{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.tb-dos{grid-template-columns:1fr}}
 #pg-tablero.cargando .tb-cuerpo{opacity:.45;transition:opacity .2s}
 .tb-tabla td.num,.tb-tabla th.num{font-variant-numeric:tabular-nums}
@@ -421,6 +439,32 @@ select.mt-pick{padding-right:30px}
 .mt-mas{flex:0 0 auto;width:46px;height:46px;border-radius:11px;border:1px dashed var(--navy);color:var(--navy);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600}
 .mt-otra .mt-txt span{color:var(--text2)}
 @media (max-width:640px){ .mt-gt{flex-direction:column;align-items:flex-start;gap:6px} .mt-punto{display:none} }
+/* SPEC-022: jornada de 12 h, turno que continúa otro supervisor y tiempo sin OP */
+.p-morado{background:#EEE9FA;color:#5A3BA8}
+.mt-jor{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px;font-size:14px;font-weight:700;color:var(--text)}
+.mt-jor label{margin:0;font-size:13px;font-weight:600;color:var(--text2)}
+.mt-recuerda{font-size:12px;font-weight:500;color:var(--text3)}
+.mt-gt .pill{font-size:11px}
+.mt-nota{margin:-2px 0 10px;font-size:12.5px;color:var(--text2)}
+.cob{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px 6px;margin-bottom:14px;box-shadow:var(--shadow)}
+.cob-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text2)}
+.cob-t b{font-size:13.5px;color:var(--navy-dark)}
+.cob-barra{position:relative;height:30px;border-radius:7px;background:#EEF1F6;overflow:hidden;margin-top:8px}
+.cob-seg{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 8px;font-size:11.5px;font-weight:600;color:#fff;overflow:hidden;white-space:nowrap;border-right:2px solid #fff}
+.cob-seg span{overflow:hidden;text-overflow:ellipsis}
+.cob-seg.op{background:var(--navy)}
+.cob-seg.op.otro{background:#5F7FB0}
+.cob-seg.sin{background:repeating-linear-gradient(135deg,#F6CDD4 0 6px,#FDF0F2 6px 12px);color:#8F1D33}
+.cob-ejes{position:relative;height:18px;margin-top:3px;font-size:10.5px;color:var(--text3)}
+.cob-ejes span{position:absolute;top:0;transform:translateX(-50%)}
+.cob-ejes span.pri{transform:none}.cob-ejes span.ult{transform:translateX(-100%)}
+.hueco{border:1px solid #F0C36D;background:#FFF8E6;border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.hueco.listo{background:#fff;border-color:var(--line);box-shadow:var(--shadow)}
+.hueco-t{font-size:14.5px;font-weight:700;color:#7A4B00;margin-bottom:2px}
+.hueco.listo .hueco-t{color:var(--navy-dark)}
+.hueco label{margin-top:10px}
+.causa.chica{min-height:38px;font-size:13px;padding:5px 12px}
+.hueco-cuenta{margin-top:10px;font-size:12.5px;color:var(--text2);line-height:1.5}
 .mt-reab{margin:0 0 18px;padding:12px;border:1px solid #F0C36D;background:#FFF8E6;border-radius:14px}
 .mt-reab-t{font-size:14px;font-weight:700;color:#7A4B00;margin:0 0 10px}
 .mt-maq.reab .mt-txt span{color:#8A5300}
@@ -715,6 +759,10 @@ ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
         <div id="tb-maqs-caja"><div class="tb-graf" id="tb-maqs-alto"><canvas id="tb-maqs" role="img" aria-label="Máquinas contra su objetivo"></canvas></div></div>
         <div class="tabla-wrap" id="tb-maq-tabla" style="margin-top:10px"></div>
       </div>
+      <div class="card" id="tb-perd">
+        <div class="card-t">¿Dónde se pierde la productividad? <span class="der mini" id="tb-perd-nota"></span></div>
+        <div id="tb-perd-cuerpo"></div>
+      </div>
       <div class="tb-dos">
         <div class="card">
           <div class="card-t">¿Dónde se pierde el tiempo?</div>
@@ -998,7 +1046,7 @@ const Calculo = (function(){
    * Lo de los tramos de prueba se junta aparte en `prueba` ({tramos, L, M, P,
    * merma}, o null): se muestra en el turno, pero no entra en los indicadores.
    */
-  function turno(calcs, tramos, reglas){
+  function turno(calcs, tramos, reglas, huecos){
     if(reglas === undefined) reglas = REGLAS;
     let L = 0, M = 0, P = 0, X = 0, mer = 0, arr = 0, objProd = 0, objMermaPond = 0, cambios = [];
     let objVel = null, objDisp = null, objCambio = null, n = 0, prueba = null, sinMerma = 0;
@@ -1018,7 +1066,14 @@ const Calculo = (function(){
       if(c.cambio != null) cambios.push(c.cambio);
       if(c.sinMerma) sinMerma++;
     });
-    const r = { tramos: n, L, M, P, X, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios, prueba };
+    // SPEC-022 (v1.20.0): el tiempo del turno sin OP, con su causa, es tiempo de la
+    // máquina parada. Por falta de personal o sin programa no se le cuenta (como los
+    // paros «no resta disponibilidad»); por fallas sí, y se le exige en la producción esperada.
+    let sinOP = 0, sinOPImp = 0;
+    (huecos || []).forEach(h => { const m = num(h.min); if(!(m > 0)) return;
+      sinOP += m; M += m; P += m; if(h.noResta) X += m; else sinOPImp += m; });
+    if(sinOPImp && objVel && objDisp) objProd += objVel * sinOPImp * objDisp;
+    const r = { tramos: n, L, M, P, X, merma: mer, arrDesc: arr, objVel, objDisp, objCambio, cambios, prueba, sinOP };
     r.vel  = M - P > 0 ? L / (M - P) : (n ? null : null);
     r.disp = M - X > 0 ? Math.max(0, (M - P) / (M - X)) : null;
     r.objProd = objProd || null;
@@ -1116,6 +1171,36 @@ const Calculo = (function(){
     return null;
   }
 
+  /**
+   * SPEC-022: los ratos del turno que no cubre ninguna OP, de `minimo` minutos o
+   * más. `h` es el horario del turno ({ini, fin} en minutos del día; el fin puede
+   * pasar de 1440); `rangos`, las horas de las OP ([['06:00', '08:00'], …]).
+   * Devuelve [{ini, fin, min}] con las horas 'HH:MM'.
+   */
+  function huecosDe(h, rangos, minimo){
+    if(!h) return [];
+    const dur = h.fin - h.ini, rel = x => ((x - h.ini) % 1440 + 1440) % 1440;
+    const tr = (rangos || []).map(([a, b]) => [hm(a), hm(b)]).filter(([a, b]) => a != null && b != null).map(([a, b]) => {
+      const ra = rel(a); let rb = rel(b); if(rb === 0 && ra > 0) rb = dur; if(rb < ra) rb = dur;
+      return [Math.min(ra, dur), Math.min(rb, dur)];
+    }).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+    const out = [], txt = m => { m = ((h.ini + m) % 1440 + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    let cur = 0;
+    const hueco = (a, b) => { if(b - a >= (minimo || 1)) out.push({ini: txt(a), fin: txt(b), min: b - a}); };
+    tr.forEach(([a, b]) => { if(a > cur) hueco(cur, a); cur = Math.max(cur, b); });
+    if(cur < dur) hueco(cur, dur);
+    return out;
+  }
+  // SPEC-022: por qué no trabajó la máquina en un rato del turno sin OP. `noResta`:
+  // no se le cuenta a la máquina; `grupo`: dónde cae en «¿Dónde se pierde la productividad?».
+  const CAUSAS_SIN_OP = {
+    personal:      {nombre: 'Falta de personal', noResta: true,  grupo: 'personal', categoria: 'ausentismo', orden: 1},
+    programa:      {nombre: 'Sin programa',      noResta: true,  grupo: 'programa', categoria: 'programa',   orden: 2},
+    mantenimiento: {nombre: 'Mantenimiento',     noResta: false, grupo: 'fallas',   categoria: 'mantenimiento', orden: 3},
+    mp:            {nombre: 'Sin materia prima', noResta: false, grupo: 'fallas',   categoria: 'suministro_mp', orden: 4},
+    otra:          {nombre: 'Otra',              noResta: false, grupo: 'fallas',   categoria: 'otra',       orden: 5}
+  };
+
   /** Turno y fecha que se proponen por la hora (SPEC-004, R4). */
   function turnoDeHora(fecha){
     const d = fecha || new Date();
@@ -1176,7 +1261,8 @@ const Calculo = (function(){
   return { hm, minutos, tramo, turno, cumplimiento, incumplidos, porCategoria, causaSugerida, OBJ_PROD, fueraVigente,
            usarReglas, reglas: () => REGLAS, noImputable, comoLista,
            arranqueDescontado, tiempoCambio, mermaArranque, sumaParos, sumaMerma,
-           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO, HORARIO12, horarioDe };
+           turnoDeHora, aFecha, deFecha, sumarDias, objetivosEn, tipoEtiqueta, fueraDeTurno, HORARIO, HORARIO12, horarioDe,
+           huecosDe, CAUSAS_SIN_OP };
 })();
 if(typeof module !== 'undefined') module.exports = Calculo;
 </script>
@@ -1213,7 +1299,9 @@ const Tablero = (() => {
       mermaNeta, objMerma: i.objMerma != null ? i.objMerma : null, cambios, objCambio: i.objCambio || null,
       sinMerma: r.mermaUnidad === 'kg',          // SPEC-020: merma en kg, no se evalúa
       X,
-      fuera: Calculo.fueraVigente(r), debajo: Calculo.fueraVigente(r).length > 0, causa: r.causa || null, paros: r.paros || {} };
+      fuera: Calculo.fueraVigente(r), debajo: Calculo.fueraVigente(r).length > 0, causa: r.causa || null, paros: r.paros || {},
+      // SPEC-022: tiempo sin OP por causa, ausencias por motivo y tipos de suceso de la velocidad
+      sinOP: r.sinOP || {}, ausencias: r.ausencias || {}, sucesosVel: r.sucesosVel || {} };
   }
 
   /**
@@ -1300,14 +1388,79 @@ const Tablero = (() => {
   /** El mismo periodo un año antes (29 de febrero → 28). */
   function anioAntes(f){ const [a, m, d] = f.split('-').map(Number); const x = new Date(a - 1, m - 1, d); if(x.getMonth() !== m - 1) x.setDate(0); return Calculo.aFecha(x); }
 
-  /** Minutos de paro sumados por grupo (concepto o categoría), de mayor a menor. */
+  /** Minutos de paro sumados por grupo (concepto o categoría), de mayor a menor.
+   *  SPEC-022: el tiempo sin OP entra con la clave 'sinop_<causa>'. */
   function pareto(ts, grupoDe){
     const g = {};
-    ts.forEach(t => Object.entries(t.paros).forEach(([id, min]) => { const k = grupoDe(id); g[k] = (g[k] || 0) + (+min || 0); }));
+    ts.forEach(t => {
+      Object.entries(t.paros).forEach(([id, min]) => { const k = grupoDe(id); g[k] = (g[k] || 0) + (+min || 0); });
+      Object.entries(t.sinOP || {}).forEach(([c, min]) => { const k = grupoDe('sinop_' + c); g[k] = (g[k] || 0) + (+min || 0); });
+    });
     return Object.entries(g).filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]);
   }
 
-  return { IND, deResumen, deOperador, agregar, cumple, contraObjetivo, rango, granularidad, clave, claves, meses, lunes, anioAntes, dias, pareto };
+  /**
+   * SPEC-022 (v1.20.0): «¿Dónde se pierde la productividad?». Cada minuto de los
+   * turnos cerrados cae en un solo grupo:
+   *   productivo: lo producido, en minutos a la velocidad objetivo;
+   *   velocidad:  lo que la máquina corrió de más por ir debajo de su velocidad objetivo;
+   *   fallas:     paros que se le cuentan a la máquina (sin los de personal ni el cambio
+   *               hasta su objetivo) y el tiempo sin OP por fallas;
+   *   personal:   turnos no trabajados por falta de personal, tiempo sin OP y paros de ausentismo;
+   *   normal:     lo demás que no se le cuenta a la máquina (comedor, juntas, el cambio hasta su objetivo).
+   * Sin programa queda aparte: no es pérdida. `ctx`: categoria(id), noResta(id, área),
+   * sinPrograma(id), minutosNT(nt) y grupoNT(causa) → [grupo, categoría].
+   */
+  function perdidas(ts, nts, ctx){
+    const CAUSAS = Calculo.CAUSAS_SIN_OP, add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+    const G = {productivo: 0, velocidad: 0, fallas: 0, personal: 0, normal: 0}, aparte = {programa: 0};
+    const per = {nt: 0, ntTurnos: 0, sinOP: 0, paros: 0, motivos: {}}, fal = {}, vel = {}, maq = {};
+    let metrosVel = 0;
+    const mq = k => (maq[k] = maq[k] || {personal: 0, fallas: 0, velocidad: 0});
+    ts.forEach(t => {
+      const sin = t.sinOP || {}, imp = {};
+      let nr = 0, perNR = 0, perImp = 0, progNR = 0, progImp = 0;
+      Object.entries(t.paros || {}).forEach(([k, v]) => {
+        v = +v || 0; if(!v) return;
+        const cat = ctx.categoria(k) || 'otra', noR = ctx.noResta(k, t.area);
+        if(noR) nr += v;
+        if(cat === 'ausentismo'){ if(noR) perNR += v; else perImp += v; }
+        else if(ctx.sinPrograma(k)){ if(noR) progNR += v; else progImp += v; }
+        else if(!noR) add(imp, cat, v);
+      });
+      const sinNR = Object.entries(sin).reduce((a, [c, v]) => a + ((CAUSAS[c] || {}).noResta ? +v || 0 : 0), 0);
+      // El cambio hasta su objetivo no se le cuenta a la máquina: sale de sus paros, primero de los de cambios
+      const cambioDentro = Math.max(0, (t.X || 0) - nr - sinNR);
+      let quitar = cambioDentro;
+      Object.keys(imp).sort((a, b) => (b === 'cambios') - (a === 'cambios')).forEach(c => { const q = Math.min(imp[c], quitar); imp[c] -= q; quitar -= q; });
+      Object.entries(sin).forEach(([c, v]) => { const C = CAUSAS[c]; if(C && C.grupo === 'fallas') add(imp, C.categoria, +v || 0); });
+      const personal = perNR + perImp + (+sin.personal || 0), programa = progNR + progImp + (+sin.programa || 0);
+      const fallas = Object.values(imp).reduce((a, v) => a + Math.max(0, v), 0);
+      const normal = Math.max(0, nr - perNR - progNR) + cambioDentro - quitar;
+      const Mef = Math.max(0, (t.M || 0) - (t.P || 0));
+      const v = t.objVel && Mef > 0 ? Math.max(0, Mef - (t.L || 0) / t.objVel) : 0;
+      G.productivo += Mef - v; G.velocidad += v; G.fallas += fallas; G.personal += personal; G.normal += normal; aparte.programa += programa;
+      per.sinOP += +sin.personal || 0; per.paros += perNR + perImp;
+      Object.entries(t.ausencias || {}).forEach(([k, x]) => add(per.motivos, k, +x || 0));
+      Object.entries(imp).forEach(([c, x]) => { if(x > 0) add(fal, c, x); });
+      if(v > 0){
+        metrosVel += v * t.objVel;
+        const tipos = Object.keys(t.sucesosVel || {});
+        if(tipos.length) tipos.forEach(k => add(vel, k, v / tipos.length)); else add(vel, '', v);
+      }
+      const m = mq(t.maquina); m.personal += personal; m.fallas += fallas; m.velocidad += v;
+    });
+    (nts || []).forEach(n => {
+      const min = +ctx.minutosNT(n) || 0, [g, cat] = ctx.grupoNT(n.causa) || []; if(!min || !g) return;
+      if(g === 'personal'){ G.personal += min; per.nt += min; per.ntTurnos++; mq(n.maquina).personal += min; }
+      else if(g === 'fallas'){ G.fallas += min; add(fal, cat || 'otra', min); mq(n.maquina).fallas += min; }
+      else if(g === 'programa') aparte.programa += min;
+    });
+    const programado = Object.values(G).reduce((a, x) => a + x, 0);
+    return {programado, grupos: G, aparte, personal: per, fallas: fal, velocidad: vel, metrosVel, maquinas: maq};
+  }
+
+  return { IND, deResumen, deOperador, agregar, cumple, contraObjetivo, rango, granularidad, clave, claves, meses, lunes, anioAntes, dias, pareto, perdidas };
 })();
 if(typeof module !== 'undefined') module.exports = Tablero;
 </script>
@@ -1630,7 +1783,7 @@ const DETALLES = {
   persona:        {et:'Nómina de quien faltó', tipo:'nomina', obligatorio:false},
   persona_cubrir: {et:'Nómina o puesto que faltó cubrir', tipo:'texto', obligatorio:false},
   motivo_ausencia:{et:'Motivo', tipo:'opcion', obligatorio:true,
-                   opciones:['Falta','Permiso','Incapacidad','Apoyo en otra máquina','Vacante sin cubrir','Otro']},
+                   opciones:['Llegó tarde','Falta','Permiso','Incapacidad','Apoyo en otra máquina','Vacante sin cubrir','Otro']},   // «Llegó tarde»: v1.20.0
   grabado:        {et:'Grabado o cilindro', tipo:'texto', obligatorio:true, min:2},
   que_paso:       {et:'Qué pasó', tipo:'texto', obligatorio:true, min:5},
   que_falto:      {et:'Qué faltó', tipo:'texto', obligatorio:true, min:3},
@@ -2154,8 +2307,13 @@ function puedeEditar(data){
   if(!data || data.anulado) return false;
   if(sesion.rol === 'ADMIN') return true;
   if(sesion.rol !== 'SUPERVISOR' || data.origen === 'excel' || data.estado === 'cerrado') return false;
-  return data.supervisorNomina === sesion.nomina && Date.now() < (data.limite || 0);
+  if(Date.now() >= (data.limite || 0)) return false;
+  // SPEC-022 (v1.20.0): otro supervisor continúa un turno en borrador (jornadas de 12 h).
+  // Uno reabierto para corregir es solo de su supervisor.
+  return data.supervisorNomina === sesion.nomina || (data.origen === 'app' && !data.reabierto);
 }
+/** El turno lo empezó otro supervisor y este lo continúa (SPEC-022). */
+const continuaOtro = d => sesion.rol === 'SUPERVISOR' && !!d && !!d.supervisorNomina && d.supervisorNomina !== sesion.nomina;
 /*
  * SPEC-004 (v1.15.0): pasar el reporte a otro turno. El supervisor a veces
  * captura fuera de su horario y abre el turno que la app propone por la hora.
@@ -2260,7 +2418,9 @@ async function pasarATurno(fecha, turno, jornada, yaElegido){
 }
 
 // `creado` hace que un tramo recién agregado no quede vacío: Firebase borra los objetos vacíos.
-function tramoVacio(){ return {creado: Date.now(), operadorNomina:'', operadorNombre:'', inicio:'', fin:'', op:'', etiqueta:'', cantidad:null, paros:{}, merma:{}}; }
+// SPEC-022: cada OP guarda quién la capturó (un turno lo pueden capturar dos supervisores)
+function tramoVacio(){ return {creado: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre,
+  operadorNomina:'', operadorNombre:'', inicio:'', fin:'', op:'', etiqueta:'', cantidad:null, paros:{}, merma:{}}; }
 
 async function abrirReporte(fecha, maq, turno, op){
   op = op || {};
@@ -2300,9 +2460,9 @@ async function abrirReporte(fecha, maq, turno, op){
              estado:'borrador', origen:'app', creado: Date.now(), limite: limiteDe(fecha), tramos: {} };
     // SPEC-020: jornada de 8 o 12 horas y la unidad de la merma con que se captura
     if(esAcond(m.area)){ data.jornada = op.jornada === 12 && turno !== 3 ? 12 : 8; data.mermaUnidad = unidadMermaEn(m.area, fecha); }
-    // SPEC-021: la primera OP trae el horario del turno
-    const t0 = tramoVacio(), h = horarioTurno(data);
-    t0.inicio = hhmm(h.ini); t0.fin = hhmm(h.fin);
+    // SPEC-021: la primera OP trae el horario del turno; SPEC-022: con jornada de 12 h, el de su parte
+    const t0 = tramoVacio(), h = horarioTurno(data), parte = parteDe(data);
+    t0.inicio = parte ? parte.ini : hhmm(h.ini); t0.fin = parte ? parte.fin : hhmm(h.fin);
     data.tramos[nuevoId()] = t0;
   }
   REP = { id, mes, data, existe, estadoServidor: existe ? data.estado : null,
@@ -2327,6 +2487,8 @@ async function abrirReporte(fecha, maq, turno, op){
     Object.entries(REP.data.tramos || {}).forEach(([tid, t]) => { if(t.etiqueta && !(t.tipoAuto && /^[EMA]$/.test(t.tipoEtiqueta || ''))) buscarEtiqueta(tid); });
   // SPEC-021: «Sigue la OP del turno anterior»
   if(REP.editable && REP.data.estado !== 'cerrado'){ const l = tramosOrdenados(REP.data); if(l.length === 1 && !l[0][1].op) buscarAnterior(REP); }
+  // SPEC-022: quien continúa el turno de otro supervisor ya tiene su OP, desde donde se quedó el otro
+  if(REP.editable && REP.data.estado === 'borrador' && continuaOtro(REP.data)) agregarMiOP();
   if(op.scroll !== false) window.scrollTo(0, 0);
 }
 
@@ -2471,11 +2633,48 @@ function calcularReporte(data, repId){
     const tt = Object.assign({}, t, {minutos: Calculo.minutos(t.inicio, t.fin)});
     porTramo[tid] = Calculo.tramo(tt, {con, area, obj, turno: data.turno, op: ctxOP, sinMerma});
   });
-  const turno = Calculo.turno(lista.map(([tid]) => porTramo[tid]), lista.map(([, t]) => t));
+  const turno = Calculo.turno(lista.map(([tid]) => porTramo[tid]), lista.map(([, t]) => t), undefined, huecosCalculo(data));
   let ind = (CAT.areas[area] || {}).indicadores || {};
   if(sinMerma) ind = Object.assign({}, ind, {merma: false});      // SPEC-020: en kg no se evalúa
   const fuera = Calculo.incumplidos(turno, ind);
   return { porTramo, turno, fuera, obj, ind };
+}
+
+/* ── Tiempo del turno sin OP (SPEC-022, v1.20.0) ──
+   Si las OP no cubren todo el turno, se pregunta por qué no trabajó la máquina
+   en ese rato. Se guarda en d.sinOP, por la hora en que empieza el rato
+   ({'0600': {causa, det, ini, fin, min}}). Lo importado del Excel no lo trae. */
+const MIN_SIN_OP = 10;      // un rato más corto no se pregunta: son redondeos al pasar las horas
+const CAUSAS_SIN_OP = Calculo.CAUSAS_SIN_OP;
+const claveHueco = ini => String(ini).replace(':', '');
+function huecosReporte(d){
+  if(!d || d.origen === 'excel') return [];
+  const rangos = Object.values(d.tramos || {}).filter(t => t.inicio && t.fin).map(t => [t.inicio, t.fin]);
+  if(!rangos.length) return [];
+  return Calculo.huecosDe(horarioTurno(d), rangos, MIN_SIN_OP).map(x => {
+    const k = claveHueco(x.ini), e = (d.sinOP || {})[k] || {};
+    return Object.assign({k, causa: CAUSAS_SIN_OP[e.causa] ? e.causa : null, det: e.det || {}}, x);
+  });
+}
+/** Lo que falta para que un rato sin OP quede explicado ('' si ya está). */
+function faltaHueco(x){
+  if(!x.causa) return 'por qué no trabajó';
+  if(x.causa === 'personal' && !(x.det || {}).motivo_ausencia) return 'qué pasó con el personal';
+  if(x.causa === 'otra' && String((x.det || {}).descripcion || '').trim().length < 10) return 'describir qué pasó (al menos 10 letras)';
+  return '';
+}
+const huecosCalculo = d => huecosReporte(d).filter(x => x.causa).map(x => ({min: x.min, noResta: CAUSAS_SIN_OP[x.causa].noResta}));
+/** Los ratos sin OP que faltan por explicar antes de cerrar (una corrección no los pide). */
+const huecosPendientes = d => REP && REP.estadoServidor === 'cerrado' ? [] : huecosReporte(d).filter(x => faltaHueco(x));
+const textoHueco = x => `${x.ini} a ${x.fin}`;
+/** Suma los ratos sin OP explicados a las categorías del análisis (¿Dónde se perdió el tiempo? y la causa sugerida). */
+function sumarHuecosCat(cat, d, conPartes){
+  huecosReporte(d).filter(x => x.causa).forEach(x => {
+    const id = CAUSAS_SIN_OP[x.causa].categoria, c = cat[id] = cat[id] || {min: 0, cant: 0, conceptos: {}, partes: []};
+    c.min += x.min;
+    if(conPartes) (c.partes = c.partes || []).push(`Sin OP de ${textoHueco(x)} (${CAUSAS_SIN_OP[x.causa].nombre.toLowerCase()}${x.det && x.det.motivo_ausencia ? ': ' + x.det.motivo_ausencia.toLowerCase() : ''}) ${n0(x.min)} min`);
+  });
+  return cat;
 }
 
 /* ═══════════════ CAPTURA EN TRES PASOS (SPEC-021) ═══════════════
@@ -2561,13 +2760,14 @@ function irArriba(){ const el = $('cap-reporte'); if(el) window.scrollTo(0, Math
 
 function htmlCabReporte(){
   // Uno reabierto para corregir se queda en su turno (v1.19.0)
-  const d = REP.data, m = CAT.maquinas[d.maquina] || {}, abierto = REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado' && !d.reabierto;
+  // SPEC-022: quien continúa el turno de otro no lo cambia de turno (es del que lo abrió)
+  const d = REP.data, m = CAT.maquinas[d.maquina] || {}, abierto = REP.estadoServidor !== 'cerrado' && d.estado !== 'cerrado' && !d.reabierto && !continuaOtro(d);
   const acond = esAcond(d.area) && +d.turno !== 3;
   const estado = d.estado === 'cerrado' ? '<span class="pill p-green">cerrado</span>' : '<span class="pill p-amber">borrador</span>';
   return `<div class="rp-cab">
     <div class="rp-tit"><button class="rp-volver" data-c="volver" aria-label="Volver a mis turnos" title="Volver a mis turnos">‹</button>
       <div style="min-width:0"><b>${esc(d.maquina)}${m.nombre ? ' · ' + esc(m.nombre) : ''}</b> ${estado}
-        <span class="mini" id="cap-turno-txt">${esc(textoTurno(d))}${d.supervisorNomina !== sesion.nomina ? ' · capturó ' + esc(d.supervisorNombre || d.supervisorNomina) : ''}</span></div></div>
+        <span class="mini" id="cap-turno-txt">${esc(textoTurno(d))}${d.supervisorNomina !== sesion.nomina ? ` · ${continuaOtro(d) ? 'capturan' : 'capturó'} ` + esc(d.supervisorNombre || d.supervisorNomina) + (continuaOtro(d) ? ' y tú' : '') : ''}</span></div></div>
     <div class="pasos" id="cap-pasos">${htmlPasos()}</div>
     ${acond || abierto ? `<div class="rp-extra">
       ${acond ? `<span class="pill p-gris" id="cap-jornada">jornada de ${+d.jornada === 12 ? 12 : 8} h · ${esc(horarioTurno(d).txt)}</span>
@@ -2644,6 +2844,7 @@ function pintarBarra(e){
   if(REP.paso === 'prod'){
     txt = 'Siguiente: paros y merma';
     if(!e.prodOk){ listo = false; falta = primerError(e.v, true); }
+    else { const hp = huecosPendientes(d); if(hp.length) aviso = 'Antes de cerrar falta explicar por qué no trabajó de ' + listaY(hp.map(textoHueco)) + '.'; }
   } else if(REP.paso === 'paros'){
     const tid = REP.opSel, t = d.tramos[tid] || {};
     const pend = 'Falta guardar: ' + e.sinGuardar.map(k => etiquetaOP(k)).join(', ');
@@ -2672,6 +2873,7 @@ function faltanParaCerrar(e){
   if(!e.prodOk) f.push('completar la producción');
   else if(e.v.n) f.push('corregir ' + listaY([...new Set(Object.keys(e.v.errores).map(k => etiquetaOP(k)))]));
   if(e.sinGuardar.length) f.push('guardar ' + listaY(e.sinGuardar.map(k => etiquetaOP(k))));
+  const hp = huecosPendientes(e.d); if(hp.length) f.push('explicar por qué no trabajó de ' + listaY(hp.map(textoHueco)));
   if(prodAltas(e.calc).length) f.push('confirmar la productividad');
   f.push(...revisarAnalisis(e.calc).faltan);
   return f;
@@ -2682,6 +2884,8 @@ function htmlPasoProd(){
   const d = REP.data, area = CAT.areas[d.area] || {}, lista = tramosOrdenados(d);
   const sinDatos = !REP.existe && !REP.sucio && !lista.some(([, t]) => tramoConDatos(t));
   return `<p class="rp-intro">Pasa lo que trae el reporte del operador. Los minutos y el tipo de etiqueta se calculan solos.</p>
+    ${htmlCompartido()}
+    <div id="cap-cubierto"></div>
     <div id="cap-tramos">${lista.map(([tid, t], i) => htmlTramo(tid, t, i, area, lista.length)).join('')}</div>
     <div class="fila-botones">
       <button class="btn btn-2" data-c="agregarOP">+ Corrió otra OP en este turno</button>
@@ -2689,17 +2893,27 @@ function htmlPasoProd(){
     </div>`;
 }
 function htmlTramo(tid, t, i, area, n){
-  const T = `data-t="${tid}"`, ant = REP.anterior;
+  const T = `data-t="${tid}"`, ant = REP.anterior, d = REP.data, q = quienCapturo(d, t);
+  // SPEC-022: la OP que guardó otro supervisor se ve cerrada; se abre para verla o corregirla
+  if(!q.yo && sesion.rol === 'SUPERVISOR' && t.guardada && !(REP.abiertas || {})[tid])
+    return `<div class="tramo plegado" id="tr-${tid}" data-c="verOP" ${T} role="button" tabindex="0">
+      <span class="plegado-txt"><b>OP ${i + 1}${t.op ? ' · ' + esc(t.op) : ''}</b> · operador ${esc(t.operadorNomina || '—')} · etiqueta ${esc(t.etiqueta || '—')} · ${n0(t.cantidad)} ${esc(unidadProd(d))} · ${esc(t.inicio || '…')} a ${esc(t.fin || '…')}</span>
+      <span class="pill p-green">✓ guardada</span><span class="mini">Capturó ${esc(q.nombre)}</span>
+      <span class="plegado-abrir">Ver o corregir</span><div class="errores" id="err-${tid}" style="flex-basis:100%"></div></div>`;
   const copiar = i === 0 && ant && !t.op && !t.etiqueta;
+  const lista = tramosOrdenados(d), prev = i > 0 && lista[i - 1] ? lista[i - 1][1] : null;
+  const qp = prev ? quienCapturo(d, prev) : null, seguir = prev && prev.op && !t.op && !t.etiqueta && !qp.yo;
   const usaMerma = !!((area.indicadores || {}).merma);
   const extra = (area.camposExtra || []).map(f => `<div><label>${esc(f.nombre)}</label>
      <input inputmode="decimal" data-c="extra" ${T} data-f="${esc(f.id)}" value="${esc((t.extra || {})[f.id] ?? '')}"></div>`).join('');
   return `<div class="tramo ${t.prueba ? 'prueba' : ''}" id="tr-${tid}">
-    <div class="tramo-cab"><span class="tramo-num">OP ${i + 1}${t.op ? ' · ' + esc(t.op) : ''}</span>
+    <div class="tramo-cab"><span class="tramo-num">OP ${i + 1}${t.op ? ' · ' + esc(t.op) : ''}${q.yo || sesion.rol !== 'SUPERVISOR' ? '' : ' · capturó ' + esc(q.nombre)}</span>
       <span class="pill p-green pill-guardada ${t.guardada ? '' : 'hide'}" id="g-${tid}">✓ guardada</span>
       ${n > 1 ? `<button class="btn-quitar" data-c="deltramo" ${T}>Quitar esta OP</button>` : ''}</div>
     ${copiar ? `<button class="copiar-ant" data-c="copiarAnt" ${T}><b>Sigue la OP del turno anterior</b><br>
       <span class="mini">OP ${esc(ant.op)}${ant.etiqueta ? ' · etiqueta ' + esc(ant.etiqueta) : ''}${ant.operadorNomina ? ' · operador ' + esc(ant.operadorNomina) : ''}</span></button>` : ''}
+    ${seguir ? `<button class="copiar-ant" data-c="copiarPrev" ${T}><b>Sigue la OP de ${esc(qp.nombre)}</b><br>
+      <span class="mini">OP ${esc(prev.op)}${prev.etiqueta ? ' · etiqueta ' + esc(prev.etiqueta) : ''} · con otro operador</span></button>` : ''}
     <div class="op-campos">
       <div class="ancho"><label for="in-nom-${tid}">Nómina del operador</label><input id="in-nom-${tid}" inputmode="numeric" data-c="tramo" ${T} data-f="operadorNomina" value="${esc(t.operadorNomina || '')}">
         <div class="persona-nom" id="pn-${tid}">${esc(t.operadorNombre || '')}</div></div>
@@ -2729,6 +2943,104 @@ function htmlTramo(tid, t, i, area, n){
     <div class="errores" id="err-${tid}"></div>
   </div>`;
 }
+/* ── Turno que continúa otro supervisor y jornada de 12 h (SPEC-022) ── */
+function htmlCompartido(){
+  const d = REP.data, abierto = d.estado !== 'cerrado' && REP.estadoServidor !== 'cerrado';
+  if(sesion.rol !== 'SUPERVISOR' || !abierto) return '';
+  let html = '';
+  const otros = tramosOrdenados(d).filter(([, t]) => tramoConDatos(t) && !quienCapturo(d, t).yo);
+  if(otros.length){
+    const nombres = [...new Set(otros.map(([, t]) => quienCapturo(d, t).nombre))], h = otros.filter(([, t]) => t.inicio && t.fin);
+    const de = h.length ? ` de ${h[0][1].inicio} a ${h[h.length - 1][1].fin}` : '';
+    html += `<div class="aviso" id="cap-compartido"><b>${esc(listaY(nombres))} ${nombres.length > 1 ? 'capturaron' : 'capturó'}${de} y te ${nombres.length > 1 ? 'dejaron' : 'dejó'} el turno.</b>
+      Agrega tus OP${h.length ? ' desde las ' + esc(h[h.length - 1][1].fin) : ''}. Cada OP guarda quién la capturó; el turno lo cierra quien lo termina.</div>`;
+  }
+  const parte = parteDe(d);
+  if(parte && parte.sigue) html += `<div class="aviso aviso-amber" id="cap-parte">Tu parte de este turno es de <b>${parte.ini} a ${parte.fin}</b>: guarda tus OP y déjalo abierto.
+    El supervisor de noche lo continúa desde las ${parte.fin} y lo cierra.</div>`;
+  return html;
+}
+
+/* ── Cómo se cubrió el turno y por qué no trabajó la máquina (SPEC-022) ── */
+/** Quién capturó una OP: la guarda la OP (v1.20.0); las de antes, el que abrió el reporte. */
+function quienCapturo(d, t){
+  const nomina = (t && t.porNomina) || d.supervisorNomina || '', nombre = (t && t.porNombre) || (nomina === d.supervisorNomina ? d.supervisorNombre : '') || nomina;
+  return {nomina, nombre, yo: nomina === sesion.nomina};
+}
+const TEXTO_CUENTA = {
+  personal: 'No baja la disponibilidad de la máquina: va a la estadística de falta de personal.',
+  programa: 'La máquina no tenía qué trabajar: no baja su disponibilidad ni es pérdida.',
+  fallas: 'Tiempo muerto por fallas: baja la disponibilidad de la máquina y cuenta en la producción que se le pide.'
+};
+const PILL_CUENTA = {personal: ['p-morado', 'Falta de personal'], programa: ['p-gris', 'No cuenta en contra'], fallas: ['p-red', 'Tiempo muerto por fallas']};
+function htmlCobertura(){
+  const d = REP.data, todas = tramosOrdenados(d), lista = todas.filter(([, t]) => t.inicio && t.fin), hs = huecosReporte(d);
+  const varios = new Set(lista.map(([, t]) => quienCapturo(d, t).nomina)).size > 1;
+  if(!lista.length || (!hs.length && !varios)) return '';
+  const h = horarioTurno(d), dur = h.fin - h.ini, rel = x => ((Calculo.hm(x) - h.ini) % 1440 + 1440) % 1440;
+  const seg = (a, m, cls, txt) => `<div class="cob-seg ${cls}" style="left:${(100 * rel(a) / dur).toFixed(3)}%;width:${(100 * Math.min(m, dur - rel(a)) / dur).toFixed(3)}%" title="${esc(txt)}"><span>${esc(txt)}</span></div>`;
+  const ops = lista.map(([tid, t]) => { const i = todas.findIndex(([k]) => k === tid), q = quienCapturo(d, t);
+    return seg(t.inicio, Calculo.minutos(t.inicio, t.fin) || 0, q.yo ? 'op' : 'op otro', `OP ${i + 1}${t.op ? ' · ' + t.op : ''}${varios ? ' · ' + (q.yo ? 'tú' : q.nombre) : ''} · ${t.inicio} a ${t.fin}`); }).join('');
+  const sin = hs.reduce((a, x) => a + x.min, 0);
+  const ejes = []; for(let m = 0; m < dur; m += 120) ejes.push(m); ejes.push(dur);
+  return `<section class="cob" id="cap-cobertura"><div class="cob-t"><b>Cómo se cubrió el turno</b>
+      <span>${sin ? `con OP ${n0(dur - sin)} min · sin OP ${n0(sin)} min · ` : ''}turno ${n0(dur)} min</span></div>
+    <div class="cob-barra">${ops}${hs.map(x => seg(x.ini, x.min, 'sin', `Sin OP · ${textoHueco(x)}`)).join('')}</div>
+    <div class="cob-ejes">${ejes.map((m, i) => `<span style="left:${(100 * m / dur).toFixed(3)}%" class="${i === 0 ? 'pri' : i === ejes.length - 1 ? 'ult' : ''}">${hhmm(h.ini + m)}</span>`).join('')}</div></section>`;
+}
+function htmlHuecos(){
+  const d = REP.data, hs = huecosReporte(d); if(!hs.length) return '';
+  const parte = parteDe(d);
+  return hs.map(x => {
+    const c = CAUSAS_SIN_OP[x.causa], det = x.det || {}, k = x.k, D = `data-h="${k}"`;
+    const inp = (f, et, extra) => `<div class="row"><div style="flex:1 1 260px;max-width:520px"><label for="hu-${f}-${k}">${et}</label><input id="hu-${f}-${k}" data-c="hdet" ${D} data-d="${f}" value="${esc(det[f] || '')}" ${extra || ''}></div></div>`;
+    let extra = '';
+    if(x.causa === 'personal') extra = `<label>¿Qué pasó con el personal?</label><div class="causas">${DETALLES.motivo_ausencia.opciones.map(o =>
+        `<button type="button" class="causa chica ${det.motivo_ausencia === o ? 'on' : ''}" data-c="hmotivo" ${D} data-v="${esc(o)}" aria-pressed="${det.motivo_ausencia === o}">${esc(o)}</button>`).join('')}</div>
+      ${inp('persona', 'Nómina de quien debía trabajar <span class="mini">(opcional)</span>', 'inputmode="numeric" autocomplete="off"')}`;
+    else if(x.causa === 'otra') extra = inp('descripcion', 'Describe qué pasó');
+    else if(x.causa === 'mantenimiento') extra = inp('ot', 'Folio de OT de Mantenimiento <span class="mini">(opcional)</span>');
+    else if(x.causa === 'mp') extra = inp('que_falto', 'Qué material faltó <span class="mini">(opcional)</span>');
+    const [pc, pt] = c ? PILL_CUENTA[c.grupo] : [];
+    const sigue = parte && parte.sigue && Calculo.hm(x.ini) >= Calculo.hm(parte.fin)
+      ? `<div class="nota">Si la máquina siguió trabajando después de las ${parte.fin}, déjalo así: lo captura el supervisor de noche.</div>` : '';
+    return `<section class="hueco ${faltaHueco(x) ? '' : 'listo'}" id="hu-${k}">
+      <div class="hueco-t">La máquina no tiene OP de ${textoHueco(x)} (${n0(x.min)} min). ¿Por qué no trabajó?</div>
+      <div class="mini">Se cuenta en la estadística según lo que elijas. Si sí trabajó, corrige las horas de las OP.</div>${sigue}
+      <div class="causas" style="margin-top:8px">${Object.entries(CAUSAS_SIN_OP).sort(porOrden).map(([id, cc]) =>
+        `<button type="button" class="causa ${x.causa === id ? 'on' : ''}" data-c="hcausa" ${D} data-causa="${id}" aria-pressed="${x.causa === id}">${esc(cc.nombre)}</button>`).join('')}</div>
+      ${extra}
+      ${c ? `<div class="hueco-cuenta"><span class="pill ${pc}">${pt}</span> ${n0(x.min)} min. ${TEXTO_CUENTA[c.grupo]}</div>` : ''}</section>`;
+  }).join('');
+}
+/** Repinta la cobertura y los ratos sin OP solo si cambiaron (así no se pierde lo que se está escribiendo). */
+function pintarCobertura(forzar){
+  const el = $('cap-cubierto'); if(!el || !REP || REP.paso !== 'prod') return;
+  const d = REP.data, firma = JSON.stringify([huecosReporte(d).map(x => [x.k, x.fin, x.causa, x.det.motivo_ausencia || '']),
+    tramosOrdenados(d).map(([k, t]) => [k, t.inicio, t.fin, t.op])]);
+  if(!forzar && el.dataset.firma === firma) return;
+  el.dataset.firma = firma; el.innerHTML = htmlCobertura() + htmlHuecos();
+}
+function entradaHueco(k){ const d = REP.data; d.sinOP = d.sinOP || {}; return (d.sinOP[k] = d.sinOP[k] || {}); }
+function elegirHueco(el){
+  const e = entradaHueco(el.dataset.h);
+  if(el.dataset.c === 'hcausa'){ if(e.causa !== el.dataset.causa){ e.causa = el.dataset.causa; e.det = {}; } }
+  else { e.det = e.det || {}; e.det.motivo_ausencia = el.dataset.v; }
+  marcarCambio(); pintarCobertura(true); recalcular();
+}
+function cambiarHueco(el){
+  const k = el.dataset.h, f = el.dataset.d, e = entradaHueco(k);
+  let v = el.value;
+  if(f === 'persona'){ v = v.replace(/\D/g, '').slice(0, 8); if(v !== el.value) el.value = v; }
+  e.det = e.det || {};
+  if(String(v).trim()) e.det[f] = v; else delete e.det[f];
+  marcarCambio(); recalcular();
+  const x = huecosReporte(REP.data).find(y => y.k === k), box = $('hu-' + k); if(box && x) box.classList.toggle('listo', !faltaHueco(x));
+}
+/** Para el resumen y el detalle: el motivo y lo demás que se escribió de un rato sin OP. */
+const detHueco = x => ['motivo_ausencia', 'persona', 'descripcion', 'ot', 'que_falto'].filter(f => (x.det || {})[f])
+  .map(f => (f === 'persona' ? 'nómina ' : f === 'ot' ? 'OT ' : '') + x.det[f]).join(' · ');
+
 /** SPEC-020: corte pasa las piezas a metros con el desarrollo; si la galería no lo trae, se escribe. */
 function htmlDesarrollo(t, tid){
   if(!t.etiqueta || Number(t.desarrollo) > 0 || !(t.etiquetaNombre || t.etiquetaNoEncontrada || t.etiquetaSinConsulta)) return '';
@@ -2953,7 +3265,7 @@ function analisisDe(d){
 }
 function revisarAnalisis(calc){
   const fuera = (calc && calc.fuera) || [], ids = fuera.map(f => f.id), A = analisisDe(REP.data);
-  const cat = Calculo.porCategoria(Object.values(REP.data.tramos || {}), CAT.conceptos);
+  const cat = sumarHuecosCat(Calculo.porCategoria(Object.values(REP.data.tramos || {}), CAT.conceptos), REP.data);
   const sugerida = Calculo.causaSugerida(cat, fuera) || null, causa = A.causa || sugerida;
   const est = A.sucesos.map(s => {
     const ind = (s.indicadores || []).filter(x => ids.includes(x)), largo = String(s.comentario || '').trim().length, f = [];
@@ -3001,6 +3313,7 @@ function htmlPerdidas(){
     });
     Object.entries(t.merma || {}).forEach(([k, v]) => { const q = Number(v.cant) || 0; if(q) mermas[k] = (mermas[k] || 0) + q; });
   });
+  sumarHuecosCat(cats, d, true);         // SPEC-022: el tiempo del turno sin OP
   const ids = Object.keys(cats).sort((a, b) => (a === 'operacion') - (b === 'operacion') || cats[b].min - cats[a].min);
   const max = Math.max(1, ...ids.map(k => cats[k].min));
   const fM = v => uM === 'kg' ? n1(v) : n0(v), mIds = Object.keys(mermas).sort((a, b) => mermas[b] - mermas[a]), mMax = Math.max(1, ...mIds.map(k => mermas[k]));
@@ -3109,6 +3422,7 @@ function alCambiar(e){
   const el = e.target; if(!REP || !REP.editable || !el.dataset) return;
   if(el.dataset.a){ cambiarAnalisis(el, e); return; }
   if(!el.dataset.c) return;
+  if(el.dataset.c === 'hdet') return cambiarHueco(el);             // SPEC-022
   const t = tramoDe(el); if(!t) return;
   const c = el.dataset.c, tid = el.dataset.t;
   if(c === 'tramo'){
@@ -3156,6 +3470,9 @@ function alClic(e){
   if(c === 'agregarOP') return agregarTramo();
   if(c === 'deltramo') return quitarTramo(tid);
   if(c === 'copiarAnt') return copiarAnterior(tid);
+  if(c === 'copiarPrev') return copiarPrevia(tid);
+  if(c === 'verOP'){ (REP.abiertas = REP.abiertas || {})[tid] = true; return pintarPaso(); }
+  if(c === 'hcausa' || c === 'hmotivo') return elegirHueco(el);
   if(c === 'noTrabajado') return marcarNoTrabajado();
   if(c === 'opSel'){ REP.opSel = tid; return pintarPaso(); }
   if(c === 'tab'){ REP.tab = el.dataset.tab === 'merma' ? 'merma' : 'paros'; return pintarPaso(); }
@@ -3184,6 +3501,15 @@ function cambiarJornada(){
   });
   marcarCambio(); pintarReporte();
 }
+/** SPEC-022: la OP de quien continúa el turno (en este equipo; se envía cuando escribe algo). */
+function agregarMiOP(){
+  const d = REP.data, l = tramosOrdenados(d), finTurno = hhmm(horarioTurno(d).fin);
+  if(l.some(([, t]) => quienCapturo(d, t).yo)) return;
+  const ult = l.length ? l[l.length - 1][1] : null; if(!ult || !ult.fin || ult.fin === finTurno) return;
+  const t = tramoVacio(); t.inicio = ult.fin; t.fin = finTurno;
+  d.tramos[nuevoId()] = t;
+  REP.paso = 'prod'; pintarReporte();
+}
 function agregarTramo(){
   const d = REP.data, lista = tramosOrdenados(d), ult = lista.length ? lista[lista.length - 1][1] : null, finTurno = hhmm(horarioTurno(d).fin);
   const t = tramoVacio();
@@ -3202,6 +3528,16 @@ async function quitarTramo(tid){
   delete REP.data.tramos[tid];
   if(REP.opSel === tid) REP.opSel = null;
   marcarCambio(); pintarPaso();
+}
+/** SPEC-022: la OP sigue la de la OP anterior, que capturó otro supervisor (con otro operador). */
+function copiarPrevia(tid){
+  const d = REP.data, l = tramosOrdenados(d), i = l.findIndex(([k]) => k === tid), t = d.tramos[tid];
+  const p = i > 0 ? l[i - 1][1] : null; if(!p || !t) return;
+  t.op = p.op; t.etiqueta = p.etiqueta || '';
+  quitarMarcaGuardada(tid); marcarCambio(); pintarPaso();
+  if(t.etiqueta) buscarEtiqueta(tid);
+  cargarOP(t.op, d.maquina).then(recalcular);
+  const c = $('in-nom-' + tid); if(c) c.focus();
 }
 /** Llena la primera OP con la última del turno anterior de la máquina. */
 function copiarAnterior(tid){
@@ -3338,6 +3674,7 @@ function recalcular(){
   const e = estadoPasos();
   // SPEC-006: lo imposible se avisa mientras se captura; lo que falta, al querer avanzar
   mostrarValidacion(REP.validarParaCerrar ? e.v : validarReporte(d, REP.calc, false));
+  pintarCobertura();
   pintarOtroTurno();
   const pasos = $('cap-pasos'); if(pasos) pasos.innerHTML = htmlPasos(e);
   pintarBarra(e);
@@ -3450,6 +3787,11 @@ function limpiarParaGuardar(d){
     delete t.etiquetaSinConsulta;
     Object.keys(t).forEach(k => { if(t[k] === '' || t[k] == null) delete t[k]; });
   });
+  // SPEC-022: solo los ratos sin OP que siguen existiendo, con sus horas
+  const sin = {};
+  huecosReporte(x).forEach(h => { if(h.causa) sin[h.k] = {causa: h.causa, ini: h.ini, fin: h.fin, min: h.min,
+    det: Object.keys(h.det || {}).length ? h.det : null}; });
+  if(Object.keys(sin).length) x.sinOP = sin; else delete x.sinOP;
   return x;
 }
 function resumenDe(d, calc){
@@ -3475,9 +3817,27 @@ function resumenDe(d, calc){
           cambioMax: r.cambios.length ? Math.max(...r.cambios) : null, objCambio: r.objCambio},
     fuera: calc.fuera.map(f => f.id), causa: d.noCumplimiento ? d.noCumplimiento.causaPrincipal : null,
     operadores: operadoresDe(d, calc),
+    ...perdidasDe(d),                               // SPEC-022: tiempo sin OP, ausencias y sucesos de velocidad
     actualizado: d.actualizado,
     ...(esAcond(d.area) ? resumenAcond(d) : {})
   };
+}
+/**
+ * SPEC-022 (v1.20.0): lo que el tablero necesita para «¿Dónde se pierde la
+ * productividad?»: minutos sin OP por causa, minutos de ausencia por motivo,
+ * los tipos de suceso que explican la velocidad, y hasta qué hora va capturado.
+ */
+function perdidasDe(d){
+  const sinOP = {}, ausencias = {}, vel = {}, clave = x => String(x).replace(/[.#$\[\]\/]/g, ' ').trim() || 'Otro';
+  huecosReporte(d).forEach(x => { if(!x.causa) return; sinOP[x.causa] = (sinOP[x.causa] || 0) + x.min;
+    if(x.causa === 'personal' && x.det && x.det.motivo_ausencia){ const k = clave(x.det.motivo_ausencia); ausencias[k] = (ausencias[k] || 0) + x.min; } });
+  Object.values(d.tramos || {}).forEach(t => { if(t.prueba) return;
+    Object.values(t.paros || {}).forEach(v => { const m = v.det && v.det.motivo_ausencia; if(m && Number(v.min) > 0){ const k = clave(m); ausencias[k] = (ausencias[k] || 0) + Number(v.min); } }); });
+  Calculo.comoLista(d.noCumplimiento && d.noCumplimiento.sucesos).forEach(x => {
+    if(x && x.tipo && Calculo.comoLista(x.indicadores).includes('velocidad')) vel[x.tipo] = (vel[x.tipo] || 0) + 1; });
+  const l = tramosOrdenados(d).filter(([, t]) => t.fin), hasta = l.length ? l[l.length - 1][1].fin : null;
+  const o = x => Object.keys(x).length ? x : null;
+  return {sinOP: o(sinOP), ausencias: o(ausencias), sucesosVel: o(vel), hasta};
 }
 /** SPEC-020: lo propio de acondicionado en el resumen (tablero, Pendientes, fase 3). */
 function resumenAcond(d){
@@ -3550,7 +3910,7 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','analisis'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','analisis'].includes(k) && !p.includes('.det')) return;
       if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
@@ -3593,7 +3953,10 @@ async function guardar(estado, op){
   const foto = JSON.stringify(rep.data);          // para saber si se siguió capturando mientras se enviaba
   const d = limpiarParaGuardar(rep.data);
   d.estado = estado; d.actualizado = Date.now();
-  if(estado === 'cerrado' && !d.cerradoEn) d.cerradoEn = Date.now();
+  if(estado === 'cerrado' && !d.cerradoEn){ d.cerradoEn = Date.now(); d.cerradoPor = {nomina: sesion.nomina, nombre: sesion.nombre}; }
+  // SPEC-022: quiénes capturaron el turno (las reglas piden que quien lo continúa esté aquí)
+  if(sesion.rol === 'SUPERVISOR'){ d.supervisores = d.supervisores || {};
+    if(!d.supervisores['n' + sesion.nomina]) d.supervisores['n' + sesion.nomina] = {nomina: sesion.nomina, nombre: sesion.nombre, en: Date.now()}; }
   if(estado === 'cerrado') delete d.reabierto;              // v1.19.0: ya se corrigió; queda en el historial
   const calc = calcularReporte(d, rep.id);
   d.ind = JSON.parse(JSON.stringify(Object.assign({}, calc.turno, {porTramo: undefined})));
@@ -3693,6 +4056,14 @@ async function cerrarTurno(){
     toast('Falta corregir ' + primerError(e.v), true);
     REP.paso = 'paros'; if(REP.data.tramos[tid]) REP.opSel = tid; pintarPaso(); irArriba(); return;
   }
+  // SPEC-022: el tiempo del turno sin OP se explica antes de cerrar
+  const hp = huecosPendientes(REP.data);
+  if(hp.length){
+    toast(`Falta explicar por qué no trabajó la máquina de ${listaY(hp.map(textoHueco))}.`, true);
+    if(REP.paso !== 'prod'){ REP.paso = 'prod'; pintarPaso(); }
+    const el = $('hu-' + hp[0].k); if(el) el.scrollIntoView({behavior: 'smooth', block: 'center'});
+    return;
+  }
   if(e.sinGuardar.length) return irPaso('analisis', true);
   if(REP.paso !== 'analisis'){ REP.paso = 'analisis'; pintarPaso(); }
   const calc = e.calc, altas = prodAltas(calc);
@@ -3786,13 +4157,15 @@ function htmlDetalleReporte(d, calc){
     <div class="rep-cab"><b>${esc(d.maquina)} · ${esc(fechaCorta(d.fecha))} · turno ${d.turno}</b>
       ${d.anulado ? '<span class="pill p-red">anulado</span>' : d.estado === 'cerrado' ? '<span class="pill p-green">cerrado</span>' : '<span class="pill p-amber">borrador</span>'}
       ${d.origen === 'excel' ? '<span class="pill p-gris">importado del Excel</span>' : ''}
-      <span>Supervisor: ${esc(d.supervisorNombre || d.supervisorNomina || '—')}</span>
+      <span>Supervisor: ${esc(d.supervisorNombre || d.supervisorNomina || '—')}${Object.values(d.supervisores || {}).filter(x => x.nomina !== d.supervisorNomina).map(x => ' y ' + esc(x.nombre || x.nomina)).join('')}</span>
       ${esAcond(d.area) && +d.turno !== 3 ? `<span class="pill p-gris">jornada de ${+d.jornada === 12 ? 12 : 8} h</span>` : ''}</div>
     ${d.anulado ? `<div class="aviso aviso-red">Anulado por ${esc(d.anulado.porNombre || '')}: ${esc(d.anulado.motivo || '')}</div>` : ''}
     <div class="ind-tramo">${calc ? htmlIndicadores(Object.assign({}, calc.turno, {cambio: calc.turno.cambios.length ? Math.max(...calc.turno.cambios) : null}), calc.ind, unidad) : ''}</div>
   </div>
   ${d.noCumplimiento ? htmlExplicacion(d.noCumplimiento) : ''}
-  ${tramos.map(([tid, t], i) => `<div class="card"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}</span></div>
+  ${(() => { const hs = huecosReporte(d).filter(x => x.causa); return hs.length ? `<div class="card" id="det-sinop"><div class="card-t">Tiempo del turno sin OP</div>${hs.map(x =>
+    `<div class="mini" style="margin-top:4px">${esc(textoHueco(x))} · ${n0(x.min)} min · <b>${esc(CAUSAS_SIN_OP[x.causa].nombre)}</b>${detHueco(x) ? ' · ' + esc(detHueco(x)) : ''}</div>`).join('')}</div>` : ''; })()}
+  ${tramos.map(([tid, t], i) => `<div class="card"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')}${t.porNomina && t.porNomina !== d.supervisorNomina ? ` <span class="mini">· capturó ${esc(t.porNombre || t.porNomina)}</span>` : ''} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}</span></div>
     <div class="mini">Operador: <b>${esc(t.operadorNombre || t.operadorNomina || '—')}</b> (${esc(t.operadorNomina || '')}) · Etiqueta ${esc(t.etiqueta || '—')} ${esc(t.etiquetaNombre || '')} ${t.tipoEtiqueta ? '· tipo ' + esc(t.tipoEtiqueta) : ''}
       · ${esc(area.campoProduccion || 'Cantidad')}: <b>${n0(t.cantidad)}</b>${t.prueba ? ' · <span class="pill p-gris">corrida de prueba</span>' : ''}</div>
     ${t.comentarios ? `<div class="mini" style="margin-top:4px">Comentarios: ${esc(t.comentarios)}</div>` : ''}
@@ -3822,8 +4195,46 @@ window.addEventListener('beforeunload', () => {
 let MT = {resumen: {}, nt: {}, sel: null, dia: null};
 let escuchasMT = [];
 function soltarMisTurnos(){ escuchasMT.forEach(r => { try{ r.off(); }catch(e){} }); escuchasMT = []; MT.dia = null; }
-/** El turno que se ve; si no se ha elegido, el que va por la hora. */
-function turnoMT(){ if(!MT.sel) MT.sel = Object.assign({}, Calculo.turnoDeHora()); return MT.sel; }
+/* SPEC-022 (v1.20.0): la jornada del supervisor. Con 12 horas ve su turno completo
+   y su parte del otro; los reportes siguen siendo de los turnos 1, 2 y 3 (8 horas). */
+const JORNADAS = {
+  normal: {txt: 'Turno normal'},
+  dia:    {txt: '12 h · 06:00 a 18:00', ini: 360, turnos: [{turno: 1}, {turno: 2, parte: {ini: '14:00', fin: '18:00', sigue: true}}]},
+  noche:  {txt: '12 h · 18:00 a 06:00', ini: 1080, turnos: [{turno: 2, parte: {ini: '18:00', fin: '21:30', antes: true}}, {turno: 3}]}
+};
+/** Las jornadas de 12 h son de impresión: quien solo ve acondicionado no las tiene. */
+const conJornada12 = () => areasActivas().some(([aid]) => !esAcond(aid));
+function jornadaMia(){
+  let j = null; try{ j = localStorage.getItem('prod:jornada:' + sesion.nomina); }catch(e){}
+  return JORNADAS[j] && JORNADAS[j].turnos && conJornada12() ? j : 'normal';
+}
+/** La parte del turno que le toca al supervisor con jornada de 12 h ({ini, fin, sigue|antes}), o null. */
+function parteDe(d){
+  const j = JORNADAS[jornadaMia()]; if(!j.turnos || !d || esAcond(d.area)) return null;
+  const x = j.turnos.find(y => y.turno === +d.turno); return (x && x.parte) || null;
+}
+/** La fecha de la jornada que va por la hora: la de día empieza a las 06:00, la de noche a las 18:00. */
+function fechaJornada(j){
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), hoy = Calculo.aFecha(d);
+  return m < JORNADAS[j].ini ? Calculo.sumarDias(hoy, -1) : hoy;
+}
+function elegirJornada(j){
+  if(!JORNADAS[j]) return;
+  try{ localStorage.setItem('prod:jornada:' + sesion.nomina, j); }catch(e){}
+  MT.sel = j === 'normal' ? Object.assign({}, Calculo.turnoDeHora()) : {fecha: fechaJornada(j), turno: JORNADAS[j].turnos[0].turno};
+  suscribirMT(); pintarMisTurnos();
+}
+/** El turno que se ve; si no se ha elegido, el que va por la hora (o la jornada de 12 h que va por la hora). */
+function turnoMT(){
+  if(!MT.sel){ const j = jornadaMia();
+    MT.sel = j === 'normal' ? Object.assign({}, Calculo.turnoDeHora()) : {fecha: fechaJornada(j), turno: JORNADAS[j].turnos[0].turno}; }
+  return MT.sel;
+}
+/** Los turnos que se ven: el elegido o, con jornada de 12 h, los dos de la jornada. */
+function gruposMT(){
+  const s = turnoMT(), j = JORNADAS[jornadaMia()];
+  return j.turnos ? j.turnos.map(x => ({fecha: s.fecha, turno: x.turno, parte: x.parte || null})) : [{fecha: s.fecha, turno: s.turno, parte: null}];
+}
 /** Escucha los resúmenes y no trabajados de la fecha elegida (y del día anterior, por el sábado de acondicionado). */
 function suscribirMT(){
   const fecha = turnoMT().fecha;
@@ -3862,8 +4273,11 @@ function estadoMaquinaMT(fecha, k, turno, esperado){
   }
   // Un reporte guarda su propio plazo (el de uno reabierto se cuenta desde que se reabrió)
   const lim = (r && r.limite) || limiteDe(fecha), vencido = sesion.rol !== 'ADMIN' && ahora >= lim;
-  if(r) return {est: 'borr', txt: (r.reabierto ? 'Reabierto para corregir' : 'Borrador') + (r.supervisorNomina && r.supervisorNomina !== sesion.nomina ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '')
-    + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha, lim)), cta: vencido ? '' : r.reabierto ? 'Corregir' : 'Seguir'};
+  // SPEC-022: el borrador de otro supervisor se continúa (jornadas de 12 h)
+  const deOtro = r && r.supervisorNomina && r.supervisorNomina !== sesion.nomina, sigue = deOtro && sesion.rol === 'SUPERVISOR' && !r.reabierto;
+  if(r) return {est: 'borr', txt: (r.reabierto ? 'Reabierto para corregir' : 'Borrador') + (deOtro ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '')
+    + (sigue && r.hasta ? ' · capturó hasta las ' + r.hasta : '')
+    + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha, lim)), cta: vencido ? '' : r.reabierto ? 'Corregir' : sigue ? 'Continuar' : 'Seguir'};
   if(n) return {est: 'nt', txt: 'No se trabajó · ' + String((CAT.noTrabajado[n.causa] || {}).nombre || n.causa).toLowerCase(), listo: true, nt: n};
   if(!esperado) return null;
   // SPEC-012: pasado el plazo, el supervisor ya no lo captura; un administrador sí
@@ -3871,9 +4285,9 @@ function estadoMaquinaMT(fecha, k, turno, esperado){
   return ahora > venceEn(fecha, turno) ? {est: 'atrasado', txt: 'Atrasado · ' + textoVence(fecha), cta: 'Capturar'}
     : {est: 'pend', txt: 'Por capturar · ' + textoVence(fecha), cta: 'Capturar'};
 }
-/** Las máquinas del turno elegido: las que lo tienen esperado y las que ya tienen reporte o marca. */
-function maquinasMT(){
-  const {fecha, turno} = turnoMT();
+/** Las máquinas de un turno (el elegido si no se dice): las que lo tienen esperado y las que ya tienen reporte o marca. */
+function maquinasMT(fecha, turno){
+  if(!fecha){ const s = turnoMT(); fecha = s.fecha; turno = s.turno; }
   const maqs = [].concat(...areasActivas().map(([aid]) => maquinasDe(aid).map(([k, m]) => [k, m, aid])));
   return maqs.map(([k, m, aid]) => {
     const e = estadoMaquinaMT(fecha, k, turno, esperadosDe(k, fecha, MT.resumen).includes(turno));
@@ -3881,42 +4295,70 @@ function maquinasMT(){
   }).filter(Boolean);
 }
 // Compatibilidad: un solo grupo, el del turno elegido
-function gruposMisTurnos(){ const ms = maquinasMT(); return ms.length ? [{fecha: MT.sel.fecha, turno: MT.sel.turno, ms, listos: ms.filter(x => x.listo).length}] : []; }
+function gruposMisTurnos(){ return gruposMT().map(g => { const ms = maquinasMT(g.fecha, g.turno); return Object.assign({ms, listos: ms.filter(x => x.listo).length}, g); }).filter(g => g.ms.length); }
 function pintarMisTurnos(){
   const el = $('cap-turnos'); if(!el) return;
-  const {fecha, turno} = turnoMT(), hoy = Calculo.turnoDeHora().fecha, h = Calculo.horarioDe(turno, 8).txt;
-  const empezo = Date.now() >= empiezaEn(fecha, turno), admin = sesion.rol === 'ADMIN';
+  const {fecha, turno} = turnoMT(), hoy = Calculo.turnoDeHora().fecha, admin = sesion.rol === 'ADMIN';
+  const jm = jornadaMia(), J = JORNADAS[jm], doce = !!J.turnos;
   const vencido = !admin && Date.now() >= limiteDe(fecha);
-  const ms = MT.error || !empezo ? [] : maquinasMT(), listos = ms.filter(x => x.listo).length;
   const fila = x => x.cerrado
     ? `<div class="mt-maq ${x.est}" data-area="${x.area}" data-area-nombre="${esc((CAT.areas[x.area] || {}).nombre || x.area)}" data-k="${esc(x.k)}"><span class="mt-clave">${esc(x.k)}</span><span class="mt-txt"><b>${esc(x.m.nombre || x.k)}</b><span>${esc(x.txt)}</span></span></div>`
     : `<button class="mt-maq ${x.est}" data-area="${x.area}" data-area-nombre="${esc((CAT.areas[x.area] || {}).nombre || x.area)}" data-k="${esc(x.k)}" onclick="abrirDeMisTurnos('${x.fecha}','${esc(x.k)}',${x.turno})">
       <span class="mt-clave">${esc(x.k)}</span><span class="mt-txt"><b>${esc(x.m.nombre || x.k)}</b><span>${esc(x.txt)}</span></span>
       ${x.cta ? `<span class="mt-cta">${x.cta}</span><span class="mt-flecha" aria-hidden="true">›</span>` : ''}</button>`;
-  // El turno y la fecha se cambian tocándolos
-  const elegir = `<span class="mt-elige">
-      <select id="mt-turno" class="mt-pick" aria-label="Turno" onchange="elegirTurnoMT(null, this.value)">${[1, 2, 3].map(t => `<option value="${t}" ${t === +turno ? 'selected' : ''}>Turno ${t}</option>`).join('')}</select>
-      <span class="mt-punto">·</span>
-      <span class="mt-pick mt-fecha" title="Cambiar la fecha"><span>${esc(fechaLarga(fecha))}</span><span class="mt-ico" aria-hidden="true">▾</span>
-        <input id="mt-fecha" type="date" aria-label="Fecha" value="${fecha}" max="${hoy}" ${admin ? '' : `min="${primerDiaEnPlazo()}"`}
-          onclick="try{ this.showPicker(); }catch(e){}" onchange="if(this.value) elegirTurnoMT(this.value, null)"></span>
-      <span class="mt-hor">${esc(h)}</span></span>`;
-  let cuerpo;
-  if(MT.error) cuerpo = `<div class="aviso aviso-red">No se pudieron leer los turnos: ${esc(MT.error)}</div>`;
-  else if(!empezo) cuerpo = `<div class="vacio">El turno ${turno} del ${esc(fechaLarga(fecha))} todavía no empieza.</div>`;
-  else {
-    const otra = !vencido ? '<button class="mt-maq mt-otra" id="mt-otra" onclick="modalOtraMaquina()"><span class="mt-mas" aria-hidden="true">+</span><span class="mt-txt"><b>Otra máquina</b><span>Una que no está en la lista y trabajó en este turno</span></span></button>' : '';
-    cuerpo = `${ms.length ? '' : `<div class="vacio">${MT.cargando ? 'Cargando…' : 'Ninguna máquina tiene este turno programado.'}</div>`}
-      <div class="mt-lista">${ms.map(fila).join('')}${otra}</div>
-      ${vencido ? '<p class="nota">Ya pasó el plazo de este turno (fin del día siguiente; lo del sábado, el lunes). Si falta algo, pídeselo a un administrador.</p>' : ''}`;
-  }
-  const cuenta = ms.length ? `${listos} de ${ms.length} listos` : '', clave = fecha + '_' + turno;
+  // Lo de cada turno que se ve: su lista, cuántas están listas y «Otra máquina»
+  const grupos = gruposMT().map(g => {
+    const empezo = Date.now() >= empiezaEn(g.fecha, g.turno), ms = MT.error || !empezo ? [] : maquinasMT(g.fecha, g.turno);
+    let cuerpo;
+    if(MT.error) cuerpo = `<div class="aviso aviso-red">No se pudieron leer los turnos: ${esc(MT.error)}</div>`;
+    else if(!empezo) cuerpo = `<div class="vacio">El turno ${g.turno} del ${esc(fechaLarga(g.fecha))} todavía no empieza.</div>`;
+    else {
+      const otra = !vencido ? `<button class="mt-maq mt-otra" ${doce ? '' : 'id="mt-otra"'} data-turno="${g.turno}" onclick="modalOtraMaquina('${g.fecha}',${g.turno})"><span class="mt-mas" aria-hidden="true">+</span><span class="mt-txt"><b>Otra máquina</b><span>Una que no está en la lista y trabajó en este turno</span></span></button>` : '';
+      cuerpo = `${ms.length ? '' : `<div class="vacio">${MT.cargando ? 'Cargando…' : 'Ninguna máquina tiene este turno programado.'}</div>`}
+        <div class="mt-lista">${ms.map(fila).join('')}${otra}</div>`;
+    }
+    return Object.assign({cuerpo, cuenta: ms.length ? `${ms.filter(x => x.listo).length} de ${ms.length} listos` : ''}, g);
+  });
+  const pie = vencido ? '<p class="nota">Ya pasó el plazo de este turno (fin del día siguiente; lo del sábado, el lunes). Si falta algo, pídeselo a un administrador.</p>' : '';
+  const clave = jm + '_' + fecha + '_' + (doce ? '' : turno);
   // Al llegar datos nuevos solo se repinta la lista: el turno o la fecha que se está eligiendo no se cierran
-  if(el.dataset.sel === clave && $('mt-cuerpo')){ $('mt-cuerpo').innerHTML = cuerpo; $('mt-cuenta').textContent = cuenta; pintarReab(); return; }
+  if(el.dataset.sel === clave && $('mt-cuerpo' + (doce ? '-' + grupos[0].turno : ''))){
+    grupos.forEach(g => { const suf = doce ? '-' + g.turno : ''; $('mt-cuerpo' + suf).innerHTML = g.cuerpo + (doce ? '' : pie); $('mt-cuenta' + suf).textContent = g.cuenta; });
+    if(doce && $('mt-pie')) $('mt-pie').innerHTML = pie;
+    pintarReab(); return;
+  }
   el.dataset.sel = clave;
-  el.innerHTML = `<div class="mt-cab"><h1>Turnos por capturar</h1><p>Toca la máquina que vas a capturar. Para otro turno u otro día, toca el turno o la fecha.</p></div>
+  const fechaSel = `<span class="mt-pick mt-fecha" title="Cambiar la fecha"><span>${esc(fechaLarga(fecha))}</span><span class="mt-ico" aria-hidden="true">▾</span>
+        <input id="mt-fecha" type="date" aria-label="Fecha" value="${fecha}" max="${hoy}" ${admin ? '' : `min="${primerDiaEnPlazo()}"`}
+          onclick="try{ this.showPicker(); }catch(e){}" onchange="if(this.value) elegirTurnoMT(this.value, null)"></span>`;
+  // SPEC-022: la jornada del supervisor (impresión); la app la recuerda en este equipo
+  const jornadaSel = conJornada12() ? `<div class="mt-jor"><label for="mt-jornada">Mi jornada</label>
+      <select id="mt-jornada" class="mt-pick" onchange="elegirJornada(this.value)">${Object.entries(JORNADAS).map(([k, x]) =>
+        `<option value="${k}" ${k === jm ? 'selected' : ''}>${esc(x.txt)}</option>`).join('')}</select>
+      ${doce ? `<span class="mt-punto">·</span>${fechaSel}<span class="mt-recuerda">La app recuerda tu jornada</span>` : ''}</div>` : '';
+  let lista;
+  if(!doce){
+    const g = grupos[0];
+    // El turno y la fecha se cambian tocándolos
+    const elegir = `<span class="mt-elige">
+      <select id="mt-turno" class="mt-pick" aria-label="Turno" onchange="elegirTurnoMT(null, this.value)">${[1, 2, 3].map(t => `<option value="${t}" ${t === +turno ? 'selected' : ''}>Turno ${t}</option>`).join('')}</select>
+      <span class="mt-punto">·</span>${fechaSel}
+      <span class="mt-hor">${esc(Calculo.horarioDe(turno, 8).txt)}</span></span>`;
+    lista = `<div class="mt-grupo"><div class="mt-gt">${elegir}<span class="mt-cuenta" id="mt-cuenta">${g.cuenta}</span></div><div id="mt-cuerpo">${g.cuerpo}${pie}</div></div>`;
+  } else lista = grupos.map(g => {
+    const nota = !g.parte ? '' : g.parte.sigue
+      ? `Capturas hasta las ${g.parte.fin} y lo dejas abierto; de ${g.parte.fin} a ${hhmm(Calculo.horarioDe(g.turno, 8).fin)} lo sigue el supervisor de noche, que es quien cierra el turno.`
+      : `El supervisor de día captura hasta las ${g.parte.ini} y te deja el turno abierto: tú agregas lo de ${g.parte.ini} a ${g.parte.fin} y lo cierras.`;
+    return `<div class="mt-grupo" data-turno="${g.turno}"><div class="mt-gt"><span class="mt-elige">Turno ${g.turno} · ${esc(fechaLarga(g.fecha))}
+        <span class="mt-hor">${esc(Calculo.horarioDe(g.turno, 8).txt)}</span>
+        ${g.parte ? `<span class="pill p-morado">Tu parte: ${g.parte.ini} a ${g.parte.fin}</span>` : '<span class="pill p-green">Completo</span>'}</span>
+      <span class="mt-cuenta" id="mt-cuenta-${g.turno}">${g.cuenta}</span></div>
+      ${nota ? `<p class="mt-nota">${esc(nota)}</p>` : ''}<div id="mt-cuerpo-${g.turno}">${g.cuerpo}</div></div>`;
+  }).join('') + `<div id="mt-pie">${pie}</div>`;
+  el.innerHTML = `<div class="mt-cab"><h1>Turnos por capturar</h1><p>Toca la máquina que vas a capturar. ${doce ? 'Para otro día, toca la fecha.' : 'Para otro turno u otro día, toca el turno o la fecha.'}</p></div>
+    ${jornadaSel}
     <div id="mt-reab">${htmlReab()}</div>
-    <div class="mt-grupo"><div class="mt-gt">${elegir}<span class="mt-cuenta" id="mt-cuenta">${cuenta}</span></div><div id="mt-cuerpo">${cuerpo}</div></div>`;
+    ${lista}`;
 }
 /* v1.19.0: los turnos reabiertos por un administrador, aunque sean de otro día.
    El supervisor ve los suyos; el administrador, todos los que esperan corrección. */
@@ -3962,8 +4404,9 @@ async function limpiarReabiertos(l){
 }
 
 /** «Otra máquina»: las de su departamento que no están en la lista del turno. */
-function modalOtraMaquina(){
-  const {fecha, turno} = turnoMT(), en = new Set(maquinasMT().map(x => x.k));
+function modalOtraMaquina(fecha, turno){
+  if(!fecha){ const s = turnoMT(); fecha = s.fecha; turno = s.turno; }
+  const en = new Set(maquinasMT(fecha, turno).map(x => x.k));
   const grupos = areasActivas().map(([aid, a]) => [a, maquinasDe(aid).filter(([k]) => !en.has(k)), aid]).filter(([, l]) => l.length);
   abrirModal(`<div class="modal-t">Otra máquina · Turno ${turno} · ${esc(fechaLarga(fecha))}</div>
     <p class="mini" style="margin-top:0">Las que no tienen este turno programado. Elige la que trabajó.</p>
@@ -3992,9 +4435,15 @@ async function abrirDeMisTurnos(fecha, maq, turno){
 }
 /** La siguiente máquina por capturar del mismo turno (para «Siguiente: …» al cerrar). */
 function siguientePendiente(excepto){
-  const [f, , t] = String(excepto || '').split('_'), s = turnoMT();
-  if(s.fecha !== f || String(s.turno) !== t) return null;
-  return maquinasMT().find(x => !x.listo && !x.cerrado && idReporte(x.fecha, x.k, x.turno) !== excepto && !(x.est === 'borr' && /Borrador de /.test(x.txt))) || null;
+  const [f, , t] = String(excepto || '').split('_'), gs = gruposMT();
+  if(!gs.some(g => g.fecha === f && String(g.turno) === t)) return null;
+  // Primero las del mismo turno; con jornada de 12 h, luego las del otro turno de la jornada
+  gs.sort((a, b) => (String(b.turno) === t) - (String(a.turno) === t));
+  for(const g of gs){
+    const x = maquinasMT(g.fecha, g.turno).find(y => !y.listo && !y.cerrado && idReporte(y.fecha, y.k, y.turno) !== excepto && !(y.est === 'borr' && /Borrador de /.test(y.txt)));
+    if(x) return x;
+  }
+  return null;
 }
 
 /* ═══════════════ PENDIENTES Y TURNOS NO TRABAJADOS (SPEC-010) ═══════════════ */
@@ -4491,7 +4940,9 @@ function mesesTablero(f){
 }
 async function leerMesTablero(mes){
   if(TB.cache[mes]) return;
-  TB.cache[mes] = {resumen: soloVisibles((await R('resumen/' + mes).once('value')).val())};   // SPEC-002
+  // SPEC-022: también los turnos no trabajados, para la falta de personal
+  const [r, n] = await Promise.all([R('resumen/' + mes).once('value'), R('noTrabajados/' + mes).once('value').catch(() => null)]);
+  TB.cache[mes] = {resumen: soloVisibles(r.val()), nt: soloVisibles(n ? n.val() : null)};   // SPEC-002
 }
 async function actualizarTablero(){
   const f = filtrosTablero();
@@ -4651,6 +5102,7 @@ function pintarTablero(){
   pintarTarjetas(agg, ant, cerrados, f);
   pintarTendencia(cerrados, f);
   pintarMaquinasTablero(cerrados, f);
+  pintarPerdidas(cerrados, f);
   pintarPareto(cerrados);
   pintarCausasTablero(cerrados);
   pintarCalidad(cerrados, f);
@@ -5259,9 +5711,75 @@ function barrasHorizontales(nombre, canvasId, altoId, filas, texto, tooltip, ent
                y: {grid: {display: false}, border: {color: TINTA.eje}, ticks: {color: TINTA.p, autoSkip: false,
                  callback: (v, i) => { const t = filas[i][0], max = corto ? 16 : 30; return t.length > max ? t.slice(0, max - 1) + '…' : t; }}}}}});
 }
+/* ── ¿Dónde se pierde la productividad? (SPEC-022, v1.20.0) ── */
+// Colores por grupo (validados con la paleta de dataviz contra el fondo claro); el texto va en tinta de texto
+const PERD = [['productivo', 'Productivo', '#1F7A54'], ['velocidad', 'Velocidad', '#C9821A'], ['fallas', 'Tiempo muerto por fallas', '#C2334B'],
+  ['personal', 'Falta de personal', '#6D4BC2'], ['normal', 'Operación normal', '#2F8FB5']];
+const NT_GRUPO = {falta_personal: ['personal'], sin_programa: ['programa'], sin_mp: ['fallas', 'suministro_mp'], mantenimiento: ['fallas', 'mantenimiento'], otra: ['fallas', 'otra']};
+const ctxPerdidas = () => ({
+  categoria: id => (CAT.conceptos[id] || {}).categoria || 'otra',
+  noResta: (id, area) => !!(((CAT.conceptos[id] || {}).noRestaDisp || {})[area]) && !!((CAT.reglas || {}).noImputables),
+  sinPrograma: id => id === 'p_falta_programa',
+  minutosNT: n => { const h = Calculo.horarioDe(n.turno, 8); return h ? h.fin - h.ini : 0; },
+  grupoNT: c => NT_GRUPO[c] || ((CAT.noTrabajado[c] || {}).cuentaEnContra ? ['fallas', 'otra'] : null)
+});
+/** Los turnos no trabajados del periodo y del filtro. */
+function ntTablero(desde, hasta, f){
+  const out = [];
+  Tablero.meses(desde, hasta).forEach(m => Object.values((TB.cache[m] || {}).nt || {}).forEach(n => {
+    if(!n || n.fecha < desde || n.fecha > hasta || (f.area && n.area !== f.area) || (f.maq && n.maquina !== f.maq)) return;
+    out.push(n);
+  }));
+  return out;
+}
+const horasTxt = m => { const h = m / 60; return (h >= 100 ? n0(h) : n1(h)) + ' h'; };
+function pintarPerdidas(cerrados, f){
+  const el = $('tb-perd-cuerpo'); if(!el) return;
+  $('tb-perd-nota').textContent = '';
+  if(f.op){ el.innerHTML = '<p class="mini">Es de las máquinas, no de cada operador: quita el filtro de operador para verla.</p>'; return; }
+  const r = Tablero.perdidas(cerrados, ntTablero(f.desde, f.hasta, f), ctxPerdidas()), tot = r.programado;
+  if(!(tot > 0)){ el.innerHTML = '<p class="mini">Sin turnos cerrados ni turnos no trabajados en el periodo.</p>'; return; }
+  const pc = m => pct(m / tot, 0), G = r.grupos;
+  const barras = (filas, color, total) => { const max = Math.max(1, ...filas.map(x => x[1]));
+    return filas.map(([n, m]) => `<div class="pp-fila"><div class="pp-ft"><span>${esc(n)}</span><b>${horasTxt(m)}</b></div>
+      <div class="pp-b"><i style="width:${Math.max(1, Math.round(100 * m / max))}%;background:${color}"></i></div></div>`).join('') || '<p class="mini">Nada en el periodo.</p>'; };
+  const orden = o => Object.entries(o).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const top = (filas, n) => filas.length > n ? filas.slice(0, n - 1).concat([['Otras', filas.slice(n - 1).reduce((a, x) => a + x[1], 0)]]) : filas;
+  const P = r.personal, mot = orden(P.motivos), motTot = mot.reduce((a, x) => a + x[1], 0);
+  const tarjeta = (id, color, titulo, m, sub, cuerpo, nota) => `<div class="pp-card" data-grupo="${id}">
+    <div class="pp-ct"><i style="background:${color}"></i>${titulo}</div><div class="pp-v">${horasTxt(m)}</div><div class="mini">${pc(m)} de lo programado · ${sub}</div>
+    <div class="pp-filas">${cuerpo}</div>${nota ? `<div class="nota">${nota}</div>` : ''}</div>`;
+  const maqs = Object.entries(r.maquinas).map(([k, x]) => [k, x, x.personal + x.fallas + x.velocidad]).filter(x => x[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 5);
+  $('tb-perd-nota').textContent = `${horasTxt(tot)} programadas${r.aparte.programa ? ` · aparte: ${horasTxt(r.aparte.programa)} sin programa, que no cuentan en contra` : ''}`;
+  el.innerHTML = `<div class="pp-barra" role="img" aria-label="Horas programadas por grupo">${PERD.filter(([k]) => G[k] > 0).map(([k, n, c]) =>
+      `<span style="flex:${G[k]};background:${c}" title="${esc(n)}: ${horasTxt(G[k])} · ${pc(G[k])}"></span>`).join('')}</div>
+    <div class="pp-ley">${PERD.map(([k, n, c]) => `<div data-grupo="${k}"><div class="pp-lt"><i style="background:${c}"></i>${esc(n)}</div><b>${pc(G[k])}</b><span class="mini">${horasTxt(G[k])}</span></div>`).join('')}</div>
+    <div class="pp-tres">
+      ${tarjeta('personal', '#6D4BC2', 'Falta de personal', G.personal, 'máquinas paradas',
+        barras([[`Turnos no trabajados (${P.ntTurnos})`, P.nt], ['Tiempo del turno sin OP', P.sinOP], ['Paros «Falta de operador»', P.paros]].filter(x => x[1] > 0), '#6D4BC2'),
+        motTot ? 'Por motivo: ' + esc(mot.slice(0, 4).map(([k, m]) => `${pct(m / motTot, 0)} ${k.toLowerCase()}`).join(', ')) + '.' : '')}
+      ${tarjeta('fallas', '#C2334B', 'Tiempo muerto por fallas', G.fallas, 'sin contar personal',
+        barras(top(orden(r.fallas).map(([k, m]) => [k === 'cambios' ? 'Cambios arriba de su objetivo' : nombreCausa(k), m]), 6), '#C2334B'))}
+      ${tarjeta('velocidad', '#C9821A', 'Velocidad', G.velocidad, `≈ ${n0(r.metrosVel)} m que faltaron`,
+        barras(top(orden(r.velocidad).map(([k, m]) => [k ? nombreSuceso(k) : 'Sin suceso registrado', m]), 6), '#C9821A'), 'Por tipo de suceso del análisis de cada turno.')}
+    </div>
+    ${maqs.length ? `<div class="card-t" style="margin-top:14px">Las máquinas que más pierden</div>
+    <div class="tabla-wrap"><table class="t" id="tb-perd-maq"><tr><th>Máquina</th><th class="num">Falta de personal</th><th class="num">Fallas</th><th class="num">Velocidad</th><th class="num">Total perdido</th></tr>
+      ${maqs.map(([k, x, t]) => `<tr><td><b>${esc(k)}</b> ${esc((CAT.maquinas[k] || {}).nombre || '')}</td><td class="num">${horasTxt(x.personal)}</td><td class="num">${horasTxt(x.fallas)}</td><td class="num">${horasTxt(x.velocidad)}</td><td class="num"><b>${horasTxt(t)}</b></td></tr>`).join('')}</table></div>` : ''}
+    <details class="tb-det"><summary>Cómo se calcula</summary><div class="tb-terminos" style="margin-top:8px">
+      <b>Falta de personal</b>: turnos marcados «No se trabajó · Falta de personal» + tiempo del turno sin OP por falta de personal + paros de ausentismo («Falta de operador»).<br>
+      <b>Tiempo muerto por fallas</b>: los paros que se le cuentan a la máquina, sin los de personal; el cambio hasta su objetivo no cuenta, lo que pasa del objetivo sí. Más el tiempo sin OP y los turnos no trabajados por mantenimiento, materia prima u otra causa.<br>
+      <b>Velocidad</b>: el tiempo que la máquina corrió de más por ir debajo de su velocidad objetivo, para los mismos metros. Se reparte por el tipo de suceso que el supervisor marcó con «Vel.».<br>
+      <b>Operación normal</b>: lo que no se le cuenta a la máquina (comedor, juntas, falla de energía, liberación del cliente) y el cambio hasta su objetivo.<br>
+      <b>Productivo</b>: lo que queda; equivale a los metros producidos a la velocidad objetivo.<br>
+      <b>Sin programa</b> (tiempo sin OP, paros «Falta de programa» y turnos sin programa) queda aparte: no es pérdida. Solo cuentan los turnos cerrados.</div></details>`;
+}
+
 function pintarPareto(cerrados){
   const porCat = TB.paretoPor === 'categoria';
-  const grupo = id => porCat ? nombreCausa((CAT.conceptos[id] || {}).categoria || 'otra') : ((CAT.conceptos[id] || {}).nombre || id);
+  // SPEC-022: el tiempo del turno sin OP entra como «Sin OP · <causa>»
+  const grupo = id => id.startsWith('sinop_') ? (porCat ? nombreCausa((CAUSAS_SIN_OP[id.slice(6)] || {}).categoria || 'otra') : 'Sin OP · ' + ((CAUSAS_SIN_OP[id.slice(6)] || {}).nombre || id.slice(6)))
+    : porCat ? nombreCausa((CAT.conceptos[id] || {}).categoria || 'otra') : ((CAT.conceptos[id] || {}).nombre || id);
   let filas = Tablero.pareto(cerrados, grupo);
   const total = filas.reduce((s, x) => s + x[1], 0);
   if(filas.length > 10){ const resto = filas.slice(9); filas = filas.slice(0, 9).concat([[`Resto (${resto.length})`, resto.reduce((s, x) => s + x[1], 0)]]); }
@@ -6145,7 +6663,7 @@ function recalculoDe(d){
     indTramo[tid] = JSON.parse(JSON.stringify({vel: c.vel, disp: c.disp, prod: c.prod, mermaPct: c.mermaPct, cumplimiento: c.cumplimiento,
       cambio: c.cambio, arrDesc: c.arrDesc, objVel: c.objVel, objDisp: c.objDisp, objProd: c.objProd, objMerma: c.objMerma, noImp: c.X || null}));
   });
-  const tr = Calculo.turno(lista.map(([tid]) => calcs[tid]), lista.map(([, t]) => t));
+  const tr = Calculo.turno(lista.map(([tid]) => calcs[tid]), lista.map(([, t]) => t), undefined, huecosCalculo(d));
   let ind = (CAT.areas[d.area] || {}).indicadores || {};
   if(sinMerma) ind = Object.assign({}, ind, {merma: false});
   const calc = {turno: tr, fuera: Calculo.incumplidos(tr, ind), porTramo: calcs, obj, ind};
@@ -6462,6 +6980,15 @@ function construirLibro(reps, nts, acc){
     Calculo.comoLista(x.indicadores).map(i => ({productividad: 'Productividad', velocidad: 'Velocidad', disponibilidad: 'Disponibilidad', merma: 'Merma', cambio: 'Tiempo de cambio'})[i] || i).join(', '),
     x.comentario || ''])));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Causa principal','Tipo de suceso','Indicadores a los que pegó','Comentario']].concat(suc)), 'SUCESOS');
+  // SPEC-022: un renglón por rato del turno sin OP, con su causa
+  const sinOP = [];
+  reps.forEach(([, d]) => Object.values(d.sinOP || {}).sort((a, b) => String(a.ini).localeCompare(String(b.ini))).forEach(x => {
+    const c = CAUSAS_SIN_OP[x.causa] || {};
+    sinOP.push([d.fecha, d.turno, d.maquina, d.supervisorNombre || '', x.ini || '', x.fin || '', Number(x.min) || 0, c.nombre || x.causa || '',
+      c.grupo === 'personal' ? 'Falta de personal' : c.grupo === 'programa' ? 'No cuenta en contra' : 'Tiempo muerto por fallas',
+      (x.det || {}).motivo_ausencia || '', (x.det || {}).persona || '', ['descripcion', 'ot', 'que_falto'].map(f => (x.det || {})[f]).filter(Boolean).join(' · ')]);
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Desde','Hasta','Minutos','Causa','Cuenta como','Motivo','Nómina de quien debía trabajar','Detalle']].concat(sinOP)), 'TIEMPO SIN OP');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Causa','Cuenta en contra','Detalle','Comentario','Registró']]
     .concat(nts.sort((a, b) => a.fecha < b.fecha ? -1 : 1).map(n => [n.fecha, n.turno, n.maquina, (CAT.noTrabajado[n.causa] || {}).nombre || n.causa, n.cuentaEnContra ? 'sí' : 'no',
       Object.entries(n.det || {}).map(([f, x]) => ((DETALLES[f] || {}).et || f) + ': ' + x).join(' | '), n.comentario || '', n.porNombre || n.porNomina]))), 'TURNOS NO TRABAJADOS');

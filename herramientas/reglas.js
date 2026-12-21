@@ -18,6 +18,8 @@ const ESCRIBE = `(${ADMIN} || ${SUP})`;
 const YO = `auth.token.nomina`;
 const PROD = `newData.parent().parent().parent()`;        // desde <colección>/$mes/$id
 const REP_NUEVO = `${PROD}.child('reportes/' + $mes + '/' + $id)`;
+// SPEC-022 (v1.20.0): quien continúa el turno de otro supervisor se anota en supervisores/n<nómina>
+const ANOTADO = r => `${r}.child('supervisores/n' + ${YO}).exists()`;
 
 const reglas = {
   rules: {
@@ -49,6 +51,13 @@ const reglas = {
           ` && newData.exists() && newData.child('limite').val() === data.child('limite').val()` +
           ` && newData.child('supervisorNomina').val() === ${YO} && newData.child('origen').val() === 'app'` +
           ` && !newData.child('anulado').exists())` +
+          // SPEC-022 (v1.20.0): otro supervisor continúa el borrador (jornadas de 12 h). No cambia
+          // quién lo abrió ni el plazo, se anota, y no toca uno reabierto para su supervisor.
+          ` || (data.exists() && data.child('origen').val() === 'app' && data.child('estado').val() === 'borrador'` +
+          ` && data.child('limite').val() > now && !data.child('anulado').exists() && !data.child('reabierto').exists()` +
+          ` && newData.exists() && newData.child('limite').val() === data.child('limite').val()` +
+          ` && newData.child('supervisorNomina').val() === data.child('supervisorNomina').val() && newData.child('origen').val() === 'app'` +
+          ` && ${ANOTADO('newData')} && !newData.child('anulado').exists() && !newData.child('reabierto').exists())` +
           // SPEC-004 (v1.15.0): borra su borrador para pasarlo a otro turno
           ` || (data.exists() && !newData.exists() && data.child('supervisorNomina').val() === ${YO} && data.child('origen').val() === 'app'` +
           ` && data.child('estado').val() === 'borrador' && data.child('limite').val() > now && !data.child('anulado').exists())))`,
@@ -63,7 +72,8 @@ const reglas = {
 
       // SPEC-018: el resumen se escribe junto con su reporte
       resumen: { '.read': V, $mes: { $id: {
-        '.write': `${ADMIN} || (${SUP} && ${REP_NUEVO}.child('supervisorNomina').val() === ${YO}` +
+        '.write': `${ADMIN} || (${SUP} && (${REP_NUEVO}.child('supervisorNomina').val() === ${YO}` +
+          ` || (${ANOTADO(REP_NUEVO)} && !${REP_NUEVO}.child('reabierto').exists()))` +
           ` && ${REP_NUEVO}.child('origen').val() === 'app' && ${REP_NUEVO}.child('limite').val() > now` +
           ` && root.child('prod/reportes/' + $mes + '/' + $id + '/estado').val() !== 'cerrado'` +
           ` && !${REP_NUEVO}.child('anulado').exists() && newData.exists() && !newData.child('anulado').exists())` +

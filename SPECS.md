@@ -6,8 +6,8 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.15.0
-**Fecha:** 8 de diciembre de 2026
+**Versión vigente:** 1.20.0
+**Fecha:** 21 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
 1.0.0 implementa todas las specs salvo SPEC-013 (en parte) y SPEC-014. La
@@ -1603,6 +1603,160 @@ concepto aparece al centro.
 
 ---
 
+# SPEC-022 — Jornadas de 12 horas y dónde se pierde la productividad
+
+**Estado:** implementado (v1.20.0).
+
+### Por qué
+Decisión del 21 de diciembre de 2026. Se dio de baja un supervisor de
+impresión y los supervisores quedaron en jornadas de 12 horas, mientras unas
+máquinas trabajan con operadores de 12 horas y otras en los turnos 1, 2 y 3.
+Un supervisor puede tener un turno completo y parte de otro. Es temporal, pero
+puede volver a pasar.
+
+Para subir la productividad en 2027, el gerente de operaciones divide lo que
+se pierde en tres:
+
+1. **Falta de personal**: máquinas paradas.
+2. **Tiempo muerto por fallas**, sin contar la falta de personal.
+3. **Velocidad**: no mantener o subir la velocidad contra el objetivo.
+
+### Los turnos siguen siendo de 8 horas
+Aunque el supervisor o el operador trabajen 12 horas, los reportes se siguen
+capturando por turno 1, 2 y 3. Así los objetivos y la estadística se comparan
+con lo de antes. Un operador de 12 horas queda en dos turnos. Cada OP ya lleva
+su operador y su horario.
+
+### Mi jornada (Turnos por capturar)
+- Arriba de la lista, **Mi jornada**: turno normal, 12 h de 06:00 a 18:00, o
+  12 h de 18:00 a 06:00. La app la recuerda en el equipo, por supervisor.
+  Quien solo ve acondicionado no la tiene: acondicionado tiene su propia
+  jornada de 12 horas (SPEC-020).
+- **Turno normal**: como antes, un turno a la vez; se cambia tocándolo.
+- **De día**: el turno 1 completo y el turno 2 con «Tu parte: 14:00 a 18:00».
+- **De noche**: el turno 2 con «Tu parte: 18:00 a 21:30» y el turno 3 completo.
+- Con 12 horas no se elige turno, solo la fecha de la jornada. La que va por la
+  hora: la de día empieza a las 06:00 y la de noche a las 18:00. A las 17:00,
+  la de noche es la de la noche anterior.
+- Cada turno tiene su «Otra máquina» y cuántas están listas.
+- Si el supervisor abre una máquina de su parte, la primera OP trae su horario:
+  14:00 a 18:00 de día, 18:00 a 21:30 de noche.
+- El de día ve: «Tu parte de este turno es de 14:00 a 18:00: guarda tus OP y
+  déjalo abierto. El supervisor de noche lo continúa desde las 18:00 y lo
+  cierra».
+
+### El turno que continúa otro supervisor
+- Un supervisor puede continuar el borrador de otro mientras siga en plazo.
+  Uno reabierto para corregir (SPEC-012) sigue siendo solo de su supervisor.
+- En Turnos por capturar, la tarjeta dice «Borrador de Ricardo · capturó hasta
+  las 18:00» y el botón dice **Continuar**.
+- Al abrirlo:
+  - Ve quién capturó y desde dónde sigue.
+  - Las OP del otro se ven cerradas («Capturó Ricardo · Ver o corregir»).
+  - Ya tiene su OP, desde la hora en que terminó la última hasta el fin del
+    turno, con «Sigue la OP de Ricardo» (misma OP y etiqueta, otro operador).
+    Esa OP se envía cuando escribe algo.
+- Cada OP guarda quién la capturó (`porNomina`, `porNombre`). El reporte sigue
+  siendo de quien lo abrió (`supervisorNomina`). En `supervisores` quedan
+  todos los que lo capturaron, y en `cerradoPor`, quien lo cerró.
+- Quien continúa no cambia el turno de lugar ni lo marca como no trabajado.
+  Eso queda para el que lo abrió.
+- **Reglas** (SPEC-017): otro supervisor escribe un borrador en plazo si se
+  anota en `supervisores/n<nómina>`. No puede cambiar quién lo abrió ni el
+  plazo, no puede borrarlo, no puede anularlo, y no toca uno reabierto. Su
+  resumen se escribe igual.
+
+### Tiempo del turno sin OP
+- Si las OP no cubren el turno completo, el paso 1 muestra **Cómo se cubrió el
+  turno**: una barra con cada OP y cada rato sin OP. Si capturaron dos
+  supervisores, también dice quién capturó cada OP.
+- Cada rato sin OP de 10 minutos o más pregunta **¿Por qué no trabajó?**:
+
+  | Causa | Pide | Cuenta como | Disponibilidad |
+  |---|---|---|---|
+  | Falta de personal | Qué pasó (Llegó tarde, Falta, Permiso, Incapacidad, Apoyo en otra máquina, Vacante sin cubrir, Otro) y, opcional, la nómina de quien debía trabajar | Falta de personal | No se le cuenta |
+  | Sin programa | — | No es pérdida | No se le cuenta |
+  | Mantenimiento | Folio de OT (opcional) | Tiempo muerto por fallas | Se le cuenta |
+  | Sin materia prima | Qué faltó (opcional) | Tiempo muerto por fallas | Se le cuenta |
+  | Otra | Qué pasó (10 letras o más) | Tiempo muerto por fallas | Se le cuenta |
+
+- Se puede pasar a Paros y merma sin explicarlo; **no se cierra el turno**
+  hasta explicar todos los ratos. Una corrección de un turno cerrado no lo pide.
+- Al de día, el rato después de su parte le dice: «Si la máquina siguió
+  trabajando después de las 18:00, déjalo así: lo captura el supervisor de
+  noche».
+- **Cálculo** (SPEC-008): el rato explicado es tiempo de la máquina parada.
+  Entra al tiempo del turno y a los paros del turno, no a los de una OP.
+  - Si no se le cuenta (falta de personal o sin programa), va en lo que no se
+    le cuenta a la máquina, como los paros «no resta disponibilidad».
+  - Si se le cuenta, baja la disponibilidad y entra en la producción esperada
+    (velocidad objetivo × minutos × disponibilidad objetivo).
+  - La velocidad no cambia.
+  - Ejemplo: RT7, OP de 08:00 a 14:00 sin paros. Con falta de personal de
+    06:00 a 08:00, la disponibilidad queda en 100%; con mantenimiento, en 75%.
+- El análisis lo suma en «¿Dónde se perdió el tiempo?» y en la causa sugerida.
+- Lo importado del Excel no lo trae.
+
+### Falta de programa y falta de operador
+Decisión del 21 de diciembre de 2026: no se le cuentan a la máquina. Los paros
+«Falta de programa» y «Falta de operador» ya estaban marcados «no resta
+disponibilidad» desde la v1.6.0 (SPEC-008). El tiempo sin OP por falta de
+personal o sin programa sigue la misma regla.
+
+### Motivo «Llegó tarde»
+Se agrega al motivo de la ausencia, en el paro «Falta de operador» y en el
+tiempo sin OP.
+
+### Tablero: ¿Dónde se pierde la productividad?
+Con los turnos cerrados del periodo y del filtro, más los turnos no
+trabajados. Cada minuto cae en un solo grupo:
+
+| Grupo | Qué suma |
+|---|---|
+| Productivo | Lo producido, en minutos a la velocidad objetivo (metros ÷ velocidad objetivo) |
+| Velocidad | Lo que la máquina corrió de más por ir debajo de su velocidad objetivo: tiempo corriendo − metros ÷ velocidad objetivo (si es positivo) |
+| Tiempo muerto por fallas | Los paros que se le cuentan a la máquina, sin los de ausentismo. Del cambio, solo lo que pasa de su objetivo. Más el tiempo sin OP y los turnos no trabajados por mantenimiento, materia prima u otra causa que cuenta en contra |
+| Falta de personal | Turnos no trabajados por falta de personal (los minutos del turno), tiempo sin OP por falta de personal y paros de ausentismo («Falta de operador») |
+| Operación normal | Lo demás que no se le cuenta a la máquina: comedor, juntas, falla de energía, liberación del cliente y el cambio hasta su objetivo |
+
+- **Sin programa** queda aparte y no cuenta en lo programado: paros «Falta de
+  programa», tiempo sin OP y turnos sin programa. Un paro programado o día
+  festivo no cuenta.
+- Debajo hay tres tarjetas:
+  - **Falta de personal**: turnos no trabajados, tiempo sin OP y paros, más el
+    reparto por motivo.
+  - **Fallas**: por categoría; el cambio sale como «Cambios arriba de su
+    objetivo».
+  - **Velocidad**: por tipo de suceso del análisis marcado con «Vel.». Si un
+    turno tiene varios, se reparte entre ellos; si no tiene, va a «Sin suceso
+    registrado». También dice cuántos metros faltaron.
+- También hay una tabla con las cinco máquinas que más pierden y una sección
+  «Cómo se calcula».
+- Es de las máquinas, no del operador: con el filtro de operador, la tarjeta
+  pide quitarlo.
+- El pareto «¿Dónde se pierde el tiempo?» suma el tiempo sin OP como «Sin OP ·
+  <causa>».
+- Los resúmenes de antes de esta versión no traen tiempo sin OP ni ausencias
+  por motivo. Sus paros y su velocidad sí cuentan.
+
+### Datos
+- **Reporte**:
+  - `sinOP: {<HHMM de inicio>: {causa, det, ini, fin, min}}`: solo los ratos
+    explicados que siguen existiendo.
+  - `supervisores: {n<nómina>: {nomina, nombre, en}}`.
+  - `cerradoPor: {nomina, nombre}`.
+- **Tramo**: `porNomina` y `porNombre`.
+- **Resumen** (SPEC-018):
+  - `sinOP: {<causa>: min}`.
+  - `ausencias: {<motivo>: min}`, del paro «Falta de operador» y del tiempo
+    sin OP.
+  - `sucesosVel: {<tipo de suceso>: n}`, los sucesos marcados con «Vel.».
+  - `hasta`: la hora de fin de la última OP.
+  - `M`, `P` y `noImp` incluyen el tiempo sin OP explicado.
+- **Exportación** (SPEC-015): hoja **TIEMPO SIN OP**, un renglón por rato.
+
+---
+
 # Anexo A — Modelo de datos
 
 Raíz `prod/` en `impredimex-produccion`.
@@ -1620,8 +1774,8 @@ Raíz `prod/` en `impredimex-produccion`.
 | `catalogos/migraciones/<nombre>` | Cuándo se hizo un ajuste de una sola vez a los catálogos (`esquemaLamDep`, v1.17.0) |
 | `catalogos/reabiertos/<fecha>_<máquina>_<turno>` | v1.19.0: turno reabierto para su supervisor (`mes`, `fecha`, `maquina`, `turno`, `supervisorNomina`, `motivo`, `limite`). Lo escribe el administrador; se quita al entrar un administrador cuando ya se volvió a cerrar |
 | `componentes/<máquina>/<id>` | Lista de «qué falló» que se va llenando con la captura: `nombre`, `porNomina`, `en`. Fuera de `catalogos` para que el supervisor pueda agregar |
-| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, sucesos, explicacion, acciones}` (`secundarias` hasta la v1.15), `analisis` (borrador del análisis, SPEC-021), `historial`, `anulado`, `origen`, `archivo`, `limite`, `reabierto: {en, porNomina, porNombre, motivo}` (v1.19.0, mientras siga en borrador) |
-| Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `guardada` (SPEC-021), `indicadores`, `excel` (valores del archivo, si se importó) |
+| `reportes/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Reporte de turno: área, máquina, fecha, turno, `supervisorNomina`, `supervisorNombre`, `estado`, `tramos: {<id>: {…}}`, `indicadores`, `objetivos` (copia), `noCumplimiento: {causaSugerida, causaPrincipal, sucesos, explicacion, acciones}` (`secundarias` hasta la v1.15), `analisis` (borrador del análisis, SPEC-021), `historial`, `anulado`, `origen`, `archivo`, `limite`, `reabierto: {en, porNomina, porNombre, motivo}` (v1.19.0, mientras siga en borrador), `sinOP`, `supervisores`, `cerradoPor` (SPEC-022) |
+| Tramo | `operadorNomina`, `operadorNombre`, `inicio`, `fin`, `minutos`, `op`, `etiqueta`, `etiquetaNombre`, `cliente`, `tipoEtiqueta`, `cantidad`, `extra: {…}`, `paros: {<concepto>: {min, detalle}}`, `merma: {<concepto>: {cant, detalle}}`, `comentarios`, `prueba`, `guardada` (SPEC-021), `porNomina`, `porNombre` (SPEC-022), `indicadores`, `excel` (valores del archivo, si se importó) |
 | `noTrabajados/<AAAA-MM>/<fecha>_<máquina>_<turno>` | Causa, detalle, quién y cuándo |
 | `resumen/<AAAA-MM>/<fecha>_<máquina>_<turno>` | SPEC-018 |
 | `ops/<OP>_<máquina>/t/<reporte>_<tramo>` | Por tramo: `cant`, `merma`, `arrTon` (merma que cuenta para el arranque), `ts`, `fecha` |

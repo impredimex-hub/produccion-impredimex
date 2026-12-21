@@ -7,6 +7,62 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.20.0] — 2026-12-21
+
+### Agregado (SPEC-022: jornadas de 12 horas)
+
+- **Mi jornada** en Turnos por capturar: turno normal, 12 h de 06:00 a 18:00
+  o 12 h de 18:00 a 06:00. La app la recuerda.
+  - Con 12 horas, el supervisor ve su turno completo y su parte del otro
+    («Tu parte: 14:00 a 18:00»), cada uno con su lista y su «Otra máquina».
+  - Su OP del turno compartido trae el horario de su parte.
+  - Los reportes siguen siendo por turno 1, 2 y 3 (8 horas), para comparar
+    con lo de antes.
+- **Turno que continúa otro supervisor**: el de noche continúa el borrador que
+  dejó el de día.
+  - La tarjeta dice «Borrador de… · capturó hasta las 18:00 · Continuar».
+  - Al abrirlo, las OP del otro se ven cerradas, con quién las capturó y «Ver
+    o corregir».
+  - Ya tiene su OP desde donde se quedó el otro, con «Sigue la OP de…».
+  - Cada OP guarda quién la capturó. El reporte guarda quiénes lo capturaron
+    y quién lo cerró.
+- **Tiempo del turno sin OP**: si las OP no cubren el turno, el paso 1 muestra
+  cómo se cubrió el turno y pregunta por qué no trabajó la máquina (de 10
+  minutos en adelante).
+  - Las causas son falta de personal (con qué pasó), sin programa,
+    mantenimiento, sin materia prima u otra.
+  - El turno no se cierra sin explicarlo.
+  - Falta de personal y sin programa no bajan la disponibilidad; las demás sí,
+    y entran en la producción esperada.
+- **Tablero → ¿Dónde se pierde la productividad?**: cada hora programada cae
+  en productivo, velocidad, tiempo muerto por fallas, falta de personal u
+  operación normal. Sin programa queda aparte.
+  - Tarjetas de falta de personal (incluye los turnos no trabajados), fallas
+    por categoría y velocidad por tipo de suceso.
+  - Las cinco máquinas que más pierden.
+- Motivo de ausencia **«Llegó tarde»**.
+- Exportación: hoja **TIEMPO SIN OP**.
+- El pareto «¿Dónde se pierde el tiempo?» incluye el tiempo sin OP.
+
+### Sin cambio
+
+- «Falta de programa» y «Falta de operador» ya no restaban disponibilidad
+  (desde la v1.6.0). El tiempo sin OP por esas causas sigue la misma regla.
+
+### Reglas
+
+- **Hay que publicarlas.** Otro supervisor puede escribir un borrador en
+  plazo si se anota en `supervisores/n<nómina>`. No cambia quién lo abrió ni
+  el plazo, no lo borra y no toca uno reabierto. Su resumen se escribe igual.
+
+### Pruebas
+
+- Nueva `jornada12` (51 casos).
+- `reglas` llega a 99 casos, `tablero` a 135 y `app` a 202 (hoja TIEMPO SIN OP).
+- Todas pasan; `importar` necesita los Excel reales.
+
+---
+
 ## [1.19.0] — 2026-12-17
 
 ### Agregado
