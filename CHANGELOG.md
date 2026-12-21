@@ -7,6 +7,24 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.21.4] — 2026-12-21
+
+### Agregado
+
+- **Capacidad → Desde (opcional)**, que se complementa con «Hasta», para
+  algo muy específico.
+  - Vacío, todo se ve como siempre.
+  - Con fecha, se ve del periodo donde cae «Desde» hasta «Hasta», aunque sea
+    más de un año. El periodo que corta «Desde» se ve más claro y no cuenta.
+  - Si es después de «Hasta», avisa y no se usa. «Quitar «Desde»» lo vacía.
+  - Es aparte del «Desde» del tablero de indicadores.
+
+### Pruebas
+
+- `capacidad` llega a 32 casos y `tablero` a 155. Todas pasan.
+
+---
+
 ## [1.21.3] — 2026-12-21
 
 ### Cambiado

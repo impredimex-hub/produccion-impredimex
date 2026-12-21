@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.21.3
+**Versión vigente:** 1.21.4
 **Fecha:** 21 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -1113,7 +1113,7 @@ cada máquina, según lo que ha producido.
   igual al de Paros y merma. Empieza en el tablero de indicadores.
 - En Capacidad se esconden los indicadores y los filtros que no usa: periodo,
   desde, operador, comparar con el año anterior y los reportes. Quedan
-  **Hasta**, Área, Máquina y Actualizar.
+  **Desde** (opcional, v1.21.4), **Hasta**, Área, Máquina y Actualizar.
 - **Semana | Mes | Año** elige la gráfica; empieza por semana. Cada una tiene
   su periodo, que termina en «Hasta» (sin pasar de hoy). Por día (v1.21.0) y
   por turno (v1.21.1) se quitaron en la v1.21.2:
@@ -1135,6 +1135,14 @@ cada máquina, según lo que ha producido.
     con los turnos por periodo.
 - El periodo en curso (o el que corta «Hasta») se ve más claro y no cuenta en
   el promedio, el mejor ni el último.
+- **Desde (opcional, v1.21.4)**: para algo muy específico. Vacío, todo es como
+  arriba. Con fecha, se ve del periodo donde cae «Desde» hasta «Hasta», aunque
+  sea más de un año.
+  - El periodo que corta «Desde» se ve más claro y no cuenta.
+  - Antes de 2024 no hay datos.
+  - Si «Desde» es después de «Hasta», se avisa y no se usa.
+  - «Quitar «Desde»» lo vacía.
+  - Es de Capacidad; el tablero de indicadores tiene su propio «Desde».
 - Al pasar el ratón o tocar una barra se ven el periodo, los metros y los
   turnos.
 - Solo cuentan los turnos cerrados, de las máquinas que el usuario ve por su
