@@ -7,6 +7,19 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.21.2] — 2026-12-21
+
+### Cambiado
+
+- **Capacidad: solo Semana | Mes | Año**, y empieza por semana. Se quita por
+  turno. Cada máquina sigue diciendo lo que da por turno.
+
+### Pruebas
+
+- `capacidad`: 22 casos. Todas pasan.
+
+---
+
 ## [1.21.1] — 2026-12-21
 
 ### Cambiado

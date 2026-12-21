@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.21.1';
+  const VERSION = '1.21.2';
 </script>
 
 <style>
@@ -214,12 +214,12 @@ textarea{min-height:64px;resize:vertical}
 /* v1.21.0: Tablero de indicadores | Capacidad */
 .tb-vista-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .tb-vista-fila .tabs2{margin-bottom:0;flex:0 1 460px}
-.tabs2.t4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs2.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #pg-tablero.vista-cap .tf-periodo,#pg-tablero.vista-cap .tf-desde,#pg-tablero.vista-cap .tf-op,#pg-tablero.vista-cap .tf-comp,
 #pg-tablero.vista-cap .tf-rep,#pg-tablero.vista-cap #tb-mio-caja,#pg-tablero.vista-cap #tb-op-nota,#pg-tablero.vista-cap .tb-cuerpo{display:none!important}
 #pg-tablero.cargando .tb-cap{opacity:.45;transition:opacity .2s}
 .tb-cap-cab{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
-.tb-cap-cab .tabs2{margin-bottom:0;flex:0 1 420px}
+.tb-cap-cab .tabs2{margin-bottom:0;flex:0 1 340px}
 .tb-cap-cab .mini{flex:1 1 280px;line-height:1.5}
 .cap-leyenda{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;background:var(--text3);opacity:.35}
 .cap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
@@ -831,8 +831,8 @@ ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
     <!-- v1.21.0: capacidad de producción de cada máquina, según lo producido -->
     <div class="tb-cap hide" id="tb-cap">
       <div class="card">
-        <div class="tb-cap-cab"><div class="tabs2 t4 tb-gran" role="tablist" id="tb-gran" aria-label="Producción por">
-            <button role="tab" data-gran="turno" class="on" aria-selected="true">Turno</button><button role="tab" data-gran="semana" aria-selected="false">Semana</button>
+        <div class="tb-cap-cab"><div class="tabs2 t3 tb-gran" role="tablist" id="tb-gran" aria-label="Producción por">
+            <button role="tab" data-gran="semana" class="on" aria-selected="true">Semana</button>
             <button role="tab" data-gran="mes" aria-selected="false">Mes</button><button role="tab" data-gran="anio" aria-selected="false">Año</button></div>
           <div class="mini" id="tb-cap-nota"></div></div>
       </div>
@@ -4981,7 +4981,7 @@ const SERIE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17',
 const ESTADO = {si: '#0aac23', no: '#dc3c3d'};
 const TINTA = {p: '#191919', s: '#666666', rejilla: '#e7e7e7', eje: '#c2c2c2'};
 const TB = {cal: {}, calError: null, cache: {}, graf: {}, ind: 'metros', paretoPor: 'concepto', listo: false, turno: 0, sinGraficas: null,
-  vista: 'ind', gran: 'turno'};    // v1.21.0: Tablero de indicadores | Capacidad (v1.21.1: por turno en lugar de por día)
+  vista: 'ind', gran: 'semana'};   // v1.21.0: Tablero de indicadores | Capacidad (v1.21.2: solo semana, mes y año)
 const TB_FMT = {prod: v => pct(v, 1), vel: v => n1(v) + ' m/min', disp: v => pct(v, 1), merma: v => pct(v, 2), cambio: v => n0(v) + ' min', cumpl: v => pct(v, 1)};
 const TB_ORDEN = ['prod', 'vel', 'disp', 'merma', 'cambio', 'cumpl'];
 // La tendencia y «por máquina» empiezan con los metros producidos (no tienen objetivo)
