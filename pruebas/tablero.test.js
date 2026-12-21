@@ -131,8 +131,10 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   const d = Tablero.periodosCap('2026-12-21', 'dia', '2026-12-21');
   ok(d.length === 31 && d[0].k === '2026-11-21' && d[30].k === '2026-12-21' && !d[30].completo && d[29].completo, 'día: 31 días; hoy está en curso');
   const s = Tablero.periodosCap('2026-12-21', 'semana', '2026-12-21');
-  ok(s.length === 26 && s[25].ini === '2026-12-21' && s[25].fin === '2026-12-27' && !s[25].completo && s[24].ini === '2026-12-14' && s[24].completo && s[0].ini === '2026-06-29',
-    'semana: 26 semanas de lunes a domingo; la de hoy en curso');
+  ok(s.length === 52 && s[51].ini === '2026-12-21' && s[51].fin === '2026-12-27' && !s[51].completo && s[50].ini === '2026-12-14' && s[50].completo && s[0].ini === '2025-12-29',
+    'semana: todas las del año (v1.21.3), de lunes a domingo, desde la que trae el 4 de enero; la de hoy en curso');
+  ok(Tablero.periodosCap('2027-01-10', 'semana', '2027-01-10')[0].ini === '2027-01-04' && Tablero.periodosCap('2025-12-31', 'semana', '2026-12-21')[0].ini === '2024-12-30'
+    && !Tablero.periodosCap('2025-12-31', 'semana', '2026-12-21').pop().completo, 'el año de «Hasta»; la última semana, si la corta «Hasta», no cuenta');
   const m = Tablero.periodosCap('2026-12-21', 'mes', '2026-12-21');
   ok(m.length === 12 && m[0].k === '2026-01' && m[11].k === '2026-12' && m[10].fin === '2026-11-30' && m[10].completo && !m[11].completo, 'mes: 12 meses; el de hoy en curso');
   const a = Tablero.periodosCap('2026-12-21', 'anio', '2026-12-21');
@@ -150,14 +152,14 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   ok(Tablero.periodosCap('2024-02-10', 'mes', '2026-12-21')[0].k === '2024-01', 'no antes de 2024');
   // Lo producido: domingo sin producción, hoy en curso
   const ts = [{maquina: 'FL1', fecha: '2026-12-19', L: 300}, {maquina: 'FL1', fecha: '2026-12-18', L: 100}, {maquina: 'FL1', fecha: '2026-12-18', L: 100},
-    {maquina: 'FL1', fecha: '2026-12-21', L: 999}, {maquina: 'RT6', fecha: '2026-12-14', L: 50}, {maquina: 'FL1', fecha: '2026-05-01', L: 7}];
+    {maquina: 'FL1', fecha: '2026-12-21', L: 999}, {maquina: 'RT6', fecha: '2026-12-14', L: 50}, {maquina: 'FL1', fecha: '2025-05-01', L: 7}];
   const c = Tablero.capacidad(ts, d, 'dia'), f = c.FL1;
   ok(f.trabajados === 2 && f.prom === 250 && f.mejor.k === '2026-12-19' && f.mejor.v === 300 && f.ultimo.k === '2026-12-19',
     'día: promedio por día trabajado, sin el domingo ni el día en curso; mejor y último');
   ok(f.porTurno === 500 / 3 && f.turnosProm === 1.5 && f.total === 1499 && f.serie[30].v === 999 && f.serie[30].turnos === 1, 'por turno y turnos por día; la serie trae el día en curso');
   ok(!c.FL1.serie.some(p => p.v === 7) && c.RT6.prom === 50, 'fuera del periodo no cuenta; cada máquina por su lado');
   const cs = Tablero.capacidad(ts, s, 'semana');
-  ok(cs.FL1.serie[24].v === 500 && cs.FL1.serie[25].v === 999 && cs.FL1.prom === 500 && cs.FL1.trabajados === 1 && cs.FL1.mejor.k === '2026-12-14', 'semana: se suma por semana de lunes');
+  ok(cs.FL1.serie[50].v === 500 && cs.FL1.serie[51].v === 999 && cs.FL1.prom === 500 && cs.FL1.trabajados === 1 && cs.FL1.mejor.k === '2026-12-14', 'semana: se suma por semana de lunes');
   const sol = Tablero.capacidad([{maquina: 'X', fecha: '2026-12-21', L: 10}], d, 'dia').X;
   ok(sol.prom === null && sol.mejor === null && sol.trabajados === 0 && sol.total === 10, 'solo el periodo en curso: sin promedio');
 }

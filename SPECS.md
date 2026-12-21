@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.21.2
+**Versión vigente:** 1.21.3
 **Fecha:** 21 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -1120,7 +1120,7 @@ cada máquina, según lo que ha producido.
 
   | Por | Se ve |
   |---|---|
-  | Semana | Las últimas 26 semanas, de lunes a domingo |
+  | Semana | Todas las semanas del año de «Hasta», de lunes a domingo, desde la que trae el 4 de enero (v1.21.3; antes, las últimas 26). El promedio es con todas las semanas completas del año. Abajo dice el mes |
   | Mes | Los últimos 12 meses |
   | Año | Desde 2024 |
 

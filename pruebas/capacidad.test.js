@@ -40,17 +40,19 @@ function base(){
   ok(await p.$$eval('#tb-gran [data-gran]', x => x.map(e => e.textContent.trim() + (e.classList.contains('on') ? '*' : '')).join('|')) === 'Semana*|Mes|Año',
     'solo Semana | Mes | Año, empieza por semana');
   const s = junto(await txt(p, '.cap-card[data-maq="FL1"]'));
-  ok(/1,700,000mporsemanatrabajada·promediode25/.test(s) && /Mejorsemana1,700,000msem\.delLun29jun/.test(s) && /Últimasemana1,700,000msem\.delLun14dic/.test(s)
+  ok(/1,700,000mporsemanatrabajada·promediode51/.test(s) && /Mejorsemana1,700,000msem\.delLun29dic/.test(s) && /Últimasemana1,700,000msem\.delLun14dic/.test(s)
     && /Porturno100,000m17turnosporsemana/.test(s), 'semana: promedio, mejor, último y por turno: ' + s.slice(0, 200));
-  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 26 && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col i.parcial', x => x.length) === 1,
-    '26 barras; la semana en curso, más clara');
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 52 && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col i.parcial', x => x.length) === 1,
+    'todas las semanas del año (52), v1.21.3; la semana en curso, más clara');
+  ok(/^Semanas de 2026 \(desde la del lun 29 dic\) al Lunes 21\/12\/2026/.test(await txt(p, '#tb-cap-nota')) && /todas las semanas completas del año/.test(await txt(p, '#tb-cap-nota')),
+    'la nota dice que el promedio es con todas las semanas del año: ' + (await txt(p, '#tb-cap-nota')).slice(0, 90));
   ok(!(await p.$('.cap-card[data-maq="LAM1"]')) && /LAM1/.test(await txt(p, '#tb-cap-sin')), 'solo turnos cerrados: LAM1 (borrador) no cuenta');
   // RT6 empezó el martes 1 de diciembre: 250,000 + 300,000 + 300,000
   ok(/^RT6Rotograbado6Rotograbado283,333mporsemanatrabajada·promediode3/.test(junto(await txt(p, '.cap-card[data-maq="RT6"]'))), 'RT6 por su lado: ' + junto(await txt(p, '.cap-card[data-maq="RT6"]')).slice(0, 70));
   // El dato de una barra
-  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="24"]'); await espera(p, 200);
+  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="50"]'); await espera(p, 200);
   ok(/FL1 · sem\. del Lun 14 dic/.test(await txt(p, '#cap-tip')) && /1,700,000 m · 17 turnos/.test(await txt(p, '#cap-tip')), 'al pasar el ratón dice la semana, los metros y los turnos: ' + await txt(p, '#cap-tip'));
-  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="25"]'); await espera(p, 200);
+  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="51"]'); await espera(p, 200);
   ok(/En curso: no cuenta en el promedio/.test(await txt(p, '#cap-tip')), 'y si está en curso');
   // Mes
   await p.click('#tb-gran [data-gran="mes"]'); await espera(p, 2000);

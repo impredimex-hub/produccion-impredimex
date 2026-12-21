@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.21.2';
+  const VERSION = '1.21.3';
 </script>
 
 <style>
@@ -223,7 +223,7 @@ textarea{min-height:64px;resize:vertical}
 .tb-cap-cab .mini{flex:1 1 280px;line-height:1.5}
 .cap-leyenda{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;background:var(--text3);opacity:.35}
 .cap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:12px}
-.cap-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;box-shadow:var(--shadow);min-width:0}
+.cap-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column}
 .cap-cab{display:flex;align-items:baseline;gap:8px;min-width:0}
 .cap-clave{font-weight:700;font-size:14px;color:var(--text);display:inline-flex;align-items:center;gap:6px}
 .cap-clave i{width:10px;height:10px;border-radius:3px;display:inline-block}
@@ -236,7 +236,8 @@ textarea{min-height:64px;resize:vertical}
 dl.cap-datos{display:grid;grid-template-columns:auto 1fr;gap:0 12px}
 .cap-datos dt{color:var(--text2)}.cap-datos dd{margin:0;color:var(--text2)}
 .cap-datos b{color:var(--text);font-weight:600;margin-right:4px}
-.cap-graf{position:relative;height:110px;margin-top:10px;border-bottom:1px solid #C9D1DD}
+.cap-graf{position:relative;flex:0 0 110px;height:110px;margin-top:auto;border-bottom:1px solid #C9D1DD}
+.cap-datos{margin-bottom:10px!important}
 .cap-barras{display:flex;align-items:flex-end;gap:2px;height:100%}
 .cap-col{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:flex-end;cursor:default}
 .cap-col i{display:block;width:100%;border-radius:3px 3px 0 0}
@@ -1520,7 +1521,8 @@ const Tablero = (() => {
   /**
    * Capacidad (v1.21.0): los periodos que se ven, terminando en `hasta`.
    * Turno: los de los últimos 14 días (v1.21.1, en lugar de por día); semana:
-   * 26 semanas (de lunes); mes: 12 meses; año: desde 2024.
+   * todas las del año de `hasta`, de lunes, desde la que trae el 4 de enero
+   * (v1.21.3; antes 26); mes: 12 meses; año: desde 2024.
    * Un periodo está completo si ya terminó (antes de hoy; un turno, a su hora de
    * salida, con `ahora`) y no lo corta `hasta`; el que no, es «en curso» y no
    * cuenta para el promedio ni para el mejor.
@@ -1539,7 +1541,7 @@ const Tablero = (() => {
       : gran === 'mes' ? Calculo.aFecha(new Date(+f.slice(0, 4), +f.slice(5, 7), 0)) : f.slice(0, 4) + '-12-31';
     let ini;
     if(gran === 'dia') ini = Calculo.sumarDias(hasta, -(CAP_N.dia - 1));
-    else if(gran === 'semana') ini = Calculo.sumarDias(lunes(hasta), -7 * (CAP_N.semana - 1));
+    else if(gran === 'semana') ini = lunes(hasta.slice(0, 4) + '-01-04');     // la primera semana del año (ISO)
     else if(gran === 'mes'){ const d = Calculo.deFecha(hasta.slice(0, 7) + '-01'); d.setMonth(d.getMonth() - (CAP_N.mes - 1)); ini = Calculo.aFecha(d); }
     else ini = '2024-01-01';
     if(ini < '2024-01-01') ini = gran === 'semana' ? lunes('2024-01-01') : '2024-01-01';
@@ -5113,7 +5115,7 @@ function prepararChart(){
    el mejor periodo, el último y lo que da por turno. El periodo en curso se ve
    más claro y no cuenta. */
 // [por, ventana, trabajado, plural]
-const CAP_TXT = {turno: ['turno', 'Turnos de los últimos 14 días', 'trabajado', 'Turnos trabajados'], semana: ['semana', 'Últimas 26 semanas', 'trabajada', 'Semanas trabajadas'],
+const CAP_TXT = {turno: ['turno', 'Turnos de los últimos 14 días', 'trabajado', 'Turnos trabajados'], semana: ['semana', 'Semanas del año', 'trabajada', 'Semanas trabajadas'],
   mes: ['mes', 'Últimos 12 meses', 'trabajado', 'Meses trabajados'], anio: ['año', 'Desde 2024', 'trabajado', 'Años trabajados']};
 function elegirVista(v){
   if(v === TB.vista) return;
@@ -5167,12 +5169,17 @@ function pintarCapacidad(){
   Object.keys(cap).filter(k => !CAT.maquinas[k]).forEach(k => maqs.push([k, {nombre: k, area: (ts.find(t => t.maquina === k) || {}).area}]));
   const con = maqs.filter(([k]) => cap[k] && cap[k].total > 0), sin = maqs.filter(([k]) => !(cap[k] && cap[k].total > 0));
   const parcial = ps.some(p => !p.completo);
-  $('tb-cap-nota').innerHTML = `${ventana} al ${esc(fechaLarga(hasta))} · solo turnos cerrados. La capacidad es el promedio por ${por} ${trab}.
+  const ventanaTxt = gran === 'semana' ? `Semanas de ${hasta.slice(0, 4)} (desde la del ${fechaCorta(ps[0].ini).toLowerCase()})` : ventana;
+  $('tb-cap-nota').innerHTML = `${esc(ventanaTxt)} al ${esc(fechaLarga(hasta))} · solo turnos cerrados. La capacidad es el promedio por ${por} ${trab}${gran === 'semana' ? ', con todas las semanas completas del año' : ''}.
     ${parcial ? `<span class="cap-leyenda" style="background:var(--navy)"></span> Más claro: ${gran === 'turno' ? 'el turno' : gran === 'dia' ? 'el día' : gran === 'semana' ? 'la semana' : gran === 'mes' ? 'el mes' : 'el año'} en curso, que no cuenta.` : ''} Cada máquina tiene su propia escala.`;
   $('tb-cap-aviso').innerHTML = con.length ? '' : '<div class="aviso">No hay turnos cerrados en este periodo con este filtro.</div>';
   const n = ps.length, paso = Math.max(1, Math.ceil(n / 5));
   // Por turno, las fechas van al inicio de cada día (uno de cada tres); si no, unas cinco etiquetas
+  // Por semana, el mes donde empieza cada uno (uno sí y uno no, si son muchos): «sem. 29 dic» ya no cabe con 52 semanas
+  const mesDe = p => Calculo.deFecha(Calculo.sumarDias(p.ini, 3)).getMonth();     // el mes de su jueves
+  const inicios = gran === 'semana' ? ps.map((p, i) => ({p, i, dia: true, mes: true})).filter(({p, i}) => i === 0 || mesDe(p) !== mesDe(ps[i - 1])) : [];
   const ejes = porTurno ? ps.map((p, i) => ({p, i, dia: true})).filter(({p, i}) => p.turno === 1 && (i / 3) % 3 === 0)
+    : gran === 'semana' ? inicios.filter((x, j) => inicios.length <= 7 || j % 2 === 0)
     : ps.map((p, i) => ({p, i})).filter(({i}) => gran === 'anio' || i % paso === 0 || i === n - 1)
       .filter(({i}, j, a) => !(i !== n - 1 && j === a.length - 2 && n - 1 - i < paso / 2));    // que la última no se encime
   const ult = gran === 'semana' ? 'Última' : 'Último';
@@ -5189,8 +5196,8 @@ function pintarCapacidad(){
         <dt>${ult} ${por}</dt><dd><b>${n0(c.ultimo.v)} m</b> ${esc(etiquetaCap(c.ultimo, gran))}</dd>
         ${porTurno ? '' : `<dt>Por turno</dt><dd><b>${n0(c.porTurno)} m</b> ${n1(c.turnosProm)} turnos por ${por}</dd>`}</dl>`
         : `<p class="cap-datos">Todavía sin ${gran === 'semana' ? 'una semana completa' : 'un ' + por + ' completo'} con producción: solo ${gran === 'semana' ? 'la' : 'el'} ${por} en curso.</p>`}
-      <div class="cap-graf" role="img" aria-label="${esc(k)}: metros producidos por ${por}">${prom}<div class="cap-barras">${cols}</div></div>
-      <div class="cap-ejes">${ejes.map(({p, i, dia}) => `<span style="left:${dia ? (100 * i / n).toFixed(2) : i === 0 ? 0 : i === n - 1 ? 100 : pos(i)}%" class="${i === 0 || dia ? 'pri' : i === n - 1 ? 'ult' : ''}">${esc(ejeCap(p, gran))}</span>`).join('')}</div>
+      <div class="cap-graf" role="img" aria-label="${esc(k)}: metros producidos por ${por}">${prom}<div class="cap-barras"${n > 40 ? ' style="gap:1px"' : ''}>${cols}</div></div>
+      <div class="cap-ejes">${ejes.map(({p, i, dia, mes}) => `<span style="left:${dia ? (100 * i / n).toFixed(2) : i === 0 ? 0 : i === n - 1 ? 100 : pos(i)}%" class="${i === 0 || dia ? 'pri' : i === n - 1 ? 'ult' : ''}">${esc(mes ? MESES[mesDe(p)].slice(0, 3) : ejeCap(p, gran))}</span>`).join('')}</div>
     </article>`;
   }).join('');
   TB.capDatos = {cap, gran};

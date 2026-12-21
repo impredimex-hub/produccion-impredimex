@@ -7,6 +7,24 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.21.3] — 2026-12-21
+
+### Cambiado
+
+- **Capacidad por semana: todas las semanas del año**, no solo las últimas
+  26. Se ven y se promedian todas las semanas del año de «Hasta», desde la
+  primera de enero (la que trae el 4 de enero, como en el calendario ISO).
+  - Abajo de la gráfica dice el mes.
+  - La nota dice que el promedio es con todas las semanas completas del año.
+- Las gráficas de las tarjetas quedan a la misma altura aunque el texto de
+  una ocupe más renglones.
+
+### Pruebas
+
+- `capacidad` llega a 23 casos y `tablero` a 150. Todas pasan.
+
+---
+
 ## [1.21.2] — 2026-12-21
 
 ### Cambiado
