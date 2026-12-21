@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.21.0
+**Versión vigente:** 1.21.1
 **Fecha:** 21 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -1114,12 +1114,13 @@ cada máquina, según lo que ha producido.
 - En Capacidad se esconden los indicadores y los filtros que no usa: periodo,
   desde, operador, comparar con el año anterior y los reportes. Quedan
   **Hasta**, Área, Máquina y Actualizar.
-- **Día | Semana | Mes | Año** elige la gráfica. Cada una tiene su periodo, que
-  termina en «Hasta» (sin pasar de hoy):
+- **Turno | Semana | Mes | Año** elige la gráfica. Cada una tiene su periodo,
+  que termina en «Hasta» (sin pasar de hoy). Por turno sustituyó a por día en
+  la v1.21.1:
 
   | Por | Se ve |
   |---|---|
-  | Día | Los últimos 31 días |
+  | Turno | Cada turno (1, 2 y 3) de los últimos 14 días. Las barras se agrupan por día |
   | Semana | Las últimas 26 semanas, de lunes a domingo |
   | Mes | Los últimos 12 meses |
   | Año | Desde 2024 |
@@ -1131,10 +1132,11 @@ cada máquina, según lo que ha producido.
   - La **capacidad**: el promedio por periodo trabajado. Solo cuentan los
     periodos completos y con producción; un domingo sin trabajo no baja el
     promedio por día.
-  - El **mejor** periodo, el **último** trabajado y lo que da **por turno**,
-    con los turnos por periodo.
+  - El **mejor** periodo, el **último** trabajado y, por semana, mes o año, lo
+    que da **por turno**, con los turnos por periodo.
 - El periodo en curso (o el que corta «Hasta») se ve más claro y no cuenta en
-  el promedio, el mejor ni el último.
+  el promedio, el mejor ni el último. Un turno cuenta cuando ya pasó su hora
+  de salida; el turno 3 sale a las 06:00 del día siguiente.
 - Al pasar el ratón o tocar una barra se ven el periodo, los metros y los
   turnos.
 - Solo cuentan los turnos cerrados, de las máquinas que el usuario ve por su

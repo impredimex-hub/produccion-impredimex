@@ -7,6 +7,23 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.21.1] — 2026-12-21
+
+### Cambiado
+
+- **Capacidad por turno en lugar de por día**: Turno | Semana | Mes | Año.
+  - Por turno se ven los turnos 1, 2 y 3 de los últimos 14 días, agrupados
+    por día. La capacidad es el promedio por turno trabajado, con el mejor y
+    el último turno.
+  - Un turno cuenta cuando ya pasó su hora de salida. El que está en curso se
+    ve más claro.
+
+### Pruebas
+
+- `capacidad` llega a 26 casos y `tablero` a 149. Todas pasan.
+
+---
+
 ## [1.21.0] — 2026-12-21
 
 ### Agregado

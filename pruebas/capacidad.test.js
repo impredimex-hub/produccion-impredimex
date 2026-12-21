@@ -1,5 +1,5 @@
-// Tablero → Capacidad (v1.21.0): lo producido por máquina por día, semana, mes
-// y año, con Firebase simulado y las reglas reales.
+// Tablero → Capacidad (v1.21.0): lo producido por máquina por turno (v1.21.1,
+// en lugar de por día), semana, mes y año, con Firebase simulado y las reglas reales.
 //   NODE_PATH=$(npm root -g) node pruebas/capacidad.test.js
 const {abrir, espera, txt, chromium, baseConCatalogos} = require('./arnes.js');
 let fallas = 0, total = 0;
@@ -36,18 +36,22 @@ function base(){
     'Capacidad esconde los indicadores y los filtros que no usa');
   ok(await vis('#tb-hasta') && await vis('#tb-area') && await vis('#tb-maq') && await vis('#tb-cap'), 'deja «Hasta», área y máquina');
   ok(await p.$eval('#tb-vista [data-vista="cap"]', e => e.classList.contains('on') && e.getAttribute('aria-selected') === 'true'), 'Capacidad queda marcada');
-  // Día: del sáb 21 nov al dom 20 dic FL1 trabajó 25 días completos (20 de 3 turnos y 5 sábados de 2); hoy no cuenta
+  // Turno: del mar 8 al lun 21 dic a las 17:00 FL1 trabajó 32 turnos ya terminados (sin domingos); el 2 y el 3 de hoy no cuentan
+  ok(await p.$$eval('#tb-gran [data-gran]', x => x.map(e => e.textContent.trim() + (e.classList.contains('on') ? '*' : '')).join('|')) === 'Turno*|Semana|Mes|Año',
+    'Turno | Semana | Mes | Año, empieza por turno (ya no por día)');
   const fl1 = junto(await txt(p, '.cap-card[data-maq="FL1"]'));
-  ok(/Mejordía300,000mLun23nov/.test(fl1) && /Últimodía200,000mSáb19dic/.test(fl1) && /Porturno100,000m2\.8turnospordía/.test(fl1), 'día: mejor, último y por turno: ' + fl1.slice(0, 160));
-  ok(/280,000mpordíatrabajado·promediode25/.test(fl1), 'día: promedio por día trabajado (20×300,000 + 5×200,000) ÷ 25 = 280,000');
-  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 31 && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col i.parcial', x => x.length) === 1,
-    '31 barras; la de hoy, más clara');
+  ok(/100,000mporturnotrabajado·promediode32/.test(fl1) && /Mejorturno100,000mMar8dic·turno1/.test(fl1) && /Últimoturno100,000mLun21dic·turno1/.test(fl1),
+    'turno: promedio por turno trabajado, mejor y último: ' + fl1.slice(0, 170));
+  ok(!/Porturno100/.test(fl1), 'por turno no repite «Por turno»');
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 42 && await p.$$eval('.cap-card[data-maq="FL1"] .cap-col i.parcial', x => x.length) === 2,
+    '42 barras (14 días × 3 turnos); el turno en curso y el que falta, más claros');
+  ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col.nd', x => x.length) === 13, 'los días se separan un poco');
   ok(!(await p.$('.cap-card[data-maq="LAM1"]')) && /LAM1/.test(await txt(p, '#tb-cap-sin')), 'solo turnos cerrados: LAM1 (borrador) no cuenta');
-  ok(/^RT6Rotograbado6Rotograbado50,000mpordíatrabajado·promediode17/.test(junto(await txt(p, '.cap-card[data-maq="RT6"]'))), 'RT6 por su lado: ' + junto(await txt(p, '.cap-card[data-maq="RT6"]')).slice(0, 70));
+  ok(/^RT6Rotograbado6Rotograbado50,000mporturnotrabajado·promediode12/.test(junto(await txt(p, '.cap-card[data-maq="RT6"]'))), 'RT6 por su lado: ' + junto(await txt(p, '.cap-card[data-maq="RT6"]')).slice(0, 70));
   // El dato de una barra
-  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="29"]'); await espera(p, 200);
-  ok(/FL1 · Dom 20 dic/.test(await txt(p, '#cap-tip')) && /0 m · 0 turnos/.test(await txt(p, '#cap-tip')), 'al pasar el ratón dice el día, los metros y los turnos: ' + await txt(p, '#cap-tip'));
-  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="30"]'); await espera(p, 200);
+  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="16"]'); await espera(p, 200);
+  ok(/FL1 · Dom 13 dic · turno 2/.test(await txt(p, '#cap-tip')) && /0 m · 0 turnos/.test(await txt(p, '#cap-tip')), 'al pasar el ratón dice el turno, los metros: ' + await txt(p, '#cap-tip'));
+  await p.hover('.cap-card[data-maq="FL1"] .cap-col[data-i="40"]'); await espera(p, 200);
   ok(/En curso: no cuenta en el promedio/.test(await txt(p, '#cap-tip')), 'y si está en curso');
   // Semana
   await p.click('#tb-gran [data-gran="semana"]'); await espera(p, 1500);
@@ -65,7 +69,7 @@ function base(){
   ok(await p.$$eval('.cap-card[data-maq="FL1"] .cap-col', x => x.length) === 3 && /Desde 2024/.test(await txt(p, '#tb-cap-nota')), 'año: 2024, 2025 y 2026');
   ok(/Mejoraño[0-9,]+m2025/.test(junto(await txt(p, '.cap-card[data-maq="FL1"]'))), 'el año completo es 2025');
   // Filtro de área y la tabla
-  await p.click('#tb-gran [data-gran="dia"]'); await espera(p, 800);
+  await p.click('#tb-gran [data-gran="turno"]'); await espera(p, 800);
   await p.selectOption('#tb-area', 'ROTO'); await espera(p, 800);
   ok(await p.$$eval('.cap-card', x => x.map(e => e.dataset.maq).join()) === 'RT6', 'el filtro de área');
   await p.click('#tb-cap-det summary'); await espera(p, 200);
@@ -73,7 +77,7 @@ function base(){
   // «Hasta» en el pasado
   await p.fill('#tb-hasta', '2026-12-12'); await p.dispatchEvent('#tb-hasta', 'change'); await espera(p, 1200);
   await p.selectOption('#tb-area', ''); await espera(p, 800);
-  ok(/al Sábado 12\/12\/2026/.test(await txt(p, '#tb-cap-nota')) && /Últimodía200,000mSáb12dic/.test(junto(await txt(p, '.cap-card[data-maq="FL1"]'))),
+  ok(/al Sábado 12\/12\/2026/.test(await txt(p, '#tb-cap-nota')) && /Últimoturno100,000mSáb12dic·turno2/.test(junto(await txt(p, '.cap-card[data-maq="FL1"]'))),
     'con «Hasta» se ve otro periodo');
   // De regreso al tablero de indicadores
   await p.click('#tb-vista [data-vista="ind"]'); await espera(p, 1500);

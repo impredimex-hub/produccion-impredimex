@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.21.0
+**Versión vigente:** 1.21.1
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -44,8 +44,8 @@ Mantenimiento.
   (con su reporte en hoja carta). **¿Dónde se pierde la productividad?**
   (v1.20.0) reparte las horas programadas en productivo, velocidad, tiempo
   muerto por fallas, falta de personal y operación normal. **Capacidad**
-  (v1.21.0): una gráfica por máquina con lo producido por día, semana, mes o
-  año, con su promedio por periodo trabajado, el mejor y lo que da por turno.
+  (v1.21.0): una gráfica por máquina con lo producido por turno, semana, mes
+  o año, con su promedio por periodo trabajado, el mejor y lo que da por turno.
 - **Catálogos** (administrador): áreas, objetivos y turnos esperados de cada
   máquina, conceptos, causas e importación del histórico (con «Deshacer», que
   quita solo lo importado de un archivo y nunca lo capturado en la app). Las máquinas salen

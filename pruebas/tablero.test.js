@@ -137,6 +137,14 @@ const cerca = (a, b, e) => a != null && b != null && Math.abs(a - b) < (e || 1e-
   ok(m.length === 12 && m[0].k === '2026-01' && m[11].k === '2026-12' && m[10].fin === '2026-11-30' && m[10].completo && !m[11].completo, 'mes: 12 meses; el de hoy en curso');
   const a = Tablero.periodosCap('2026-12-21', 'anio', '2026-12-21');
   ok(a.map(x => x.k).join() === '2024,2025,2026' && a[1].completo && !a[2].completo, 'año: desde 2024');
+  // v1.21.1: por turno, en lugar de por día; un turno cuenta cuando ya salió
+  const tu = Tablero.periodosCap('2026-12-21', 'turno', '2026-12-21', new Date(2026, 11, 21, 17, 0).getTime());
+  ok(tu.length === 42 && tu[0].k === '2026-12-08_1' && tu[41].k === '2026-12-21_3' && tu[39].completo && !tu[40].completo && !tu[41].completo,
+    'turno: 14 días × 3 turnos; a las 17:00 el turno 1 ya salió y el 2 está en curso');
+  ok(Tablero.periodosCap('2026-12-20', 'turno', '2026-12-21', new Date(2026, 11, 21, 5, 0).getTime())[41].completo === false
+    && Tablero.periodosCap('2026-12-20', 'turno', '2026-12-21', new Date(2026, 11, 21, 6, 0).getTime())[41].completo === true, 'el turno 3 sale a las 06:00 del día siguiente');
+  const ct = Tablero.capacidad([{maquina: 'FL1', fecha: '2026-12-21', turno: 1, L: 90}, {maquina: 'FL1', fecha: '2026-12-21', turno: 2, L: 40}, {maquina: 'FL1', fecha: '2026-12-19', turno: 2, L: 110}], tu, 'turno').FL1;
+  ok(ct.prom === 100 && ct.trabajados === 2 && ct.mejor.k === '2026-12-19_2' && ct.ultimo.k === '2026-12-21_1' && ct.serie[40].v === 40, 'turno: cada turno por su lado; el en curso no cuenta');
   const atras = Tablero.periodosCap('2026-11-15', 'mes', '2026-12-21');
   ok(atras[11].k === '2026-11' && !atras[11].completo && atras[10].completo, 'con «Hasta» en el pasado, el último mes lo corta «Hasta»');
   ok(Tablero.periodosCap('2024-02-10', 'mes', '2026-12-21')[0].k === '2024-01', 'no antes de 2024');
