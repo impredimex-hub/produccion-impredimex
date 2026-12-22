@@ -6,7 +6,7 @@ Este documento es la **fuente de verdad** del comportamiento de la aplicación.
 Cualquier cambio futuro debe partir de actualizar primero estas specs y luego
 implementar el código.
 
-**Versión vigente:** 1.21.4
+**Versión vigente:** 1.22.0
 **Fecha:** 21 de diciembre de 2026
 **Metodología:** Spec-Driven Development (SDD)
 **Estado del documento:** aprobado el 7 de diciembre de 2026. La versión
@@ -1691,6 +1691,49 @@ su operador y su horario.
   déjalo abierto. El supervisor de noche lo continúa desde las 18:00 y lo
   cierra».
 
+### Al cerrar: ¿lo que falta lo captura otro supervisor? (v1.22.0)
+Decisión del 21 de diciembre de 2026, para no depender de que el supervisor
+elija bien «Mi jornada». Los casos son:
+
+- **Caso 1**: tres supervisores; cada uno captura su turno completo.
+- **Caso 2**: dos supervisores en turnos de 12 horas. El supervisor 1 hace el
+  turno 1 completo y el turno 2 de 14:00 a 18:00. El supervisor 2 termina el
+  turno 2 de 18:00 a 21:30 y hace el turno 3 completo.
+
+Comportamiento:
+
+- **Turno completo**: se cierra como siempre.
+- **Las OP no llegan al inicio o al fin del turno** (por los horarios de cada
+  turno): al dar **Cerrar turno**, la app pregunta «¿Lo que falta del turno lo
+  captura otro supervisor?». Dice el horario del turno y lo que falta.
+  - **Sí, es turno de 12 horas**: se guarda **sin cerrar**, marcado en
+    `continua: {porNomina, porNombre, en}`. Lo que se haya elegido como causa
+    de ese rato se quita. Regresa a la lista con «Listo: queda abierto para
+    que otro supervisor capture de 18:00 a 21:30 y lo cierre». No pide el
+    análisis: lo hace quien cierre el turno completo.
+  - **No, completar el turno**: regresa al paso 1, al rato sin OP, para
+    corregir las horas de la OP o decir por qué estuvo parada la máquina.
+  - Si ya dijo por qué estuvo parada: **No, la máquina estuvo parada** cierra
+    con eso (se ve lo que puso).
+  - **Cancelar** no hace nada.
+- Se pregunta después de guardar todas las OP. Un rato en medio del turno se
+  explica antes. Uno reabierto (SPEC-012) es solo de su supervisor: no se
+  pregunta y todo rato se explica.
+- En la barra de abajo: «Las OP no cubren de 18:00 a 21:30. Al cerrar te
+  preguntamos si lo captura otro supervisor (turno de 12 horas)».
+- **En Turnos por capturar**:
+  - Quien lo dejó ve «Esperando a otro supervisor: falta de 18:00 a 21:30»,
+    y no se le propone como siguiente. Si lo abre, le recuerda que lo dejó
+    para otro, y que si lo va a completar él, lo capture y lo cierre.
+  - Los demás ven «Falta de 18:00 a 21:30 · lo dejó Ricardo · Continuar»
+    (en ámbar, como por capturar), sin importar su jornada.
+- Quien lo continúa tiene su OP con lo que falta y «Sigue la OP de…», captura
+  su información y lo cierra. Al cerrar se quita `continua`.
+- **Resumen**: `continua: {falta, porNomina, porNombre}` mientras falte algo.
+- **«Mi jornada»** ya no es necesaria para esto. Solo acomoda la lista de los
+  dos turnos y la hora de la OP de su parte.
+- **Reglas**: sin cambios (las de la v1.20.0).
+
 ### El turno que continúa otro supervisor
 - Un supervisor puede continuar el borrador de otro mientras siga en plazo.
   Uno reabierto para corregir (SPEC-012) sigue siendo solo de su supervisor.
@@ -1726,11 +1769,13 @@ su operador y su horario.
   | Sin materia prima | Qué faltó (opcional) | Tiempo muerto por fallas | Se le cuenta |
   | Otra | Qué pasó (10 letras o más) | Tiempo muerto por fallas | Se le cuenta |
 
-- Se puede pasar a Paros y merma sin explicarlo; **no se cierra el turno**
-  hasta explicar todos los ratos. Una corrección de un turno cerrado no lo pide.
-- Al de día, el rato después de su parte le dice: «Si la máquina siguió
-  trabajando después de las 18:00, déjalo así: lo captura el supervisor de
-  noche».
+- Se puede pasar a Paros y merma sin explicarlo. Una corrección de un turno
+  cerrado no lo pide.
+- **Un rato en medio del turno** se explica antes de cerrar.
+- **El del inicio o el final del turno** se pregunta al cerrar (v1.22.0, abajo).
+  Su panel dice: «Si lo captura otro supervisor (turno de 12 horas), déjalo
+  así: al cerrar te lo preguntamos. Si la máquina estuvo parada, elige por
+  qué».
 - **Cálculo** (SPEC-008): el rato explicado es tiempo de la máquina parada.
   Entra al tiempo del turno y a los paros del turno, no a los de una OP.
   - Si no se le cuenta (falta de personal o sin programa), va en lo que no se

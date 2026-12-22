@@ -7,6 +7,35 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.22.0] — 2026-12-21
+
+### Cambiado (SPEC-022: blindar la captura de los turnos de 12 horas)
+
+- **Al cerrar un turno que las OP no cubren al inicio o al final**, la app
+  pregunta: «¿Lo que falta del turno lo captura otro supervisor?».
+  - **Sí, es turno de 12 horas**: se guarda sin cerrar, marcado para que el
+    otro supervisor capture lo que falta con su información y cierre el turno.
+  - **No, completar el turno**: regresa a la OP a corregir las horas o a decir
+    por qué estuvo parada la máquina. Si ya lo dijo: «No, la máquina estuvo
+    parada» cierra con eso.
+  - Ya no depende de que el supervisor elija bien «Mi jornada».
+- **Turnos por capturar**:
+  - Quien lo dejó ve «Esperando a otro supervisor: falta de 18:00 a 21:30».
+  - Los demás ven «Falta de 18:00 a 21:30 · lo dejó… · Continuar».
+- Un rato sin OP en medio del turno se sigue explicando antes de cerrar.
+
+### Reglas
+
+- Sin cambios (las de la v1.20.0).
+
+### Pruebas
+
+- `jornada12` llega a 65 casos, con el caso 2 completo: el de día deja el
+  turno 2 desde las 18:00 y el de noche, con «Turno normal», lo continúa y
+  lo cierra. Todas pasan.
+
+---
+
 ## [1.21.4] — 2026-12-21
 
 ### Agregado

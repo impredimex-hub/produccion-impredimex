@@ -198,6 +198,8 @@ async function cerrarTurnoCon(p, op){
     await suceso(p, 0, op.tipo || 'falla_mp', op.comentario || 'Se registró lo que pasó en el turno con detalle suficiente', fuera);
   }
   await p.click('#b-paso'); await espera(p, 700);
+  // v1.22.0: si las OP no cubren el inicio o el final del turno, pregunta si lo captura otro supervisor
+  if(await p.$('#os-si')){ await p.click(op.otro ? '#os-si' : '#os-no'); await espera(p, 800); }
   return true;
 }
 const espera = (p, ms) => p.waitForTimeout(ms);

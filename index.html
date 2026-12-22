@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.21.4';
+  const VERSION = '1.22.0';
 </script>
 
 <style>
@@ -508,6 +508,12 @@ select.mt-pick{padding-right:30px}
 .hueco label{margin-top:10px}
 .causa.chica{min-height:38px;font-size:13px;padding:5px 12px}
 .hueco-cuenta{margin-top:10px;font-size:12.5px;color:var(--text2);line-height:1.5}
+/* v1.22.0: ¿lo que falta del turno lo captura otro supervisor? */
+.os-opc{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.os-b{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:var(--text)}
+.os-b:hover,.os-b:focus-visible{border-color:var(--navy);background:#F5F8FD}
+.os-b b{font-size:15px;color:var(--navy-dark)}
+.os-b span{font-size:12.5px;color:var(--text2);line-height:1.45}
 .mt-reab{margin:0 0 18px;padding:12px;border:1px solid #F0C36D;background:#FFF8E6;border-radius:14px}
 .mt-reab-t{font-size:14px;font-weight:700;color:#7A4B00;margin:0 0 10px}
 .mt-maq.reab .mt-txt span{color:#8A5300}
@@ -2795,7 +2801,17 @@ function faltaHueco(x){
 }
 const huecosCalculo = d => huecosReporte(d).filter(x => x.causa).map(x => ({min: x.min, noResta: CAUSAS_SIN_OP[x.causa].noResta}));
 /** Los ratos sin OP que faltan por explicar antes de cerrar (una corrección no los pide). */
-const huecosPendientes = d => REP && REP.estadoServidor === 'cerrado' ? [] : huecosReporte(d).filter(x => faltaHueco(x));
+/** v1.22.0: el rato sin OP al inicio o al final del turno (el que puede capturar otro supervisor en
+ *  turnos de 12 horas). Uno reabierto es solo de su supervisor: ahí todo rato se explica. */
+function esBorde(d, x){
+  const h = horarioTurno(d), m = v => ((Calculo.hm(v) % 1440) + 1440) % 1440;
+  return !d.reabierto && (m(x.ini) === ((h.ini % 1440) + 1440) % 1440 || m(x.fin) === ((h.fin % 1440) + 1440) % 1440);
+}
+const correccionDe = () => !!(REP && REP.estadoServidor === 'cerrado');
+const huecosBorde = d => correccionDe() ? [] : huecosReporte(d).filter(x => esBorde(d, x));
+/** Los ratos sin OP que hay que explicar sí o sí: los de en medio del turno (los del inicio o el
+ *  final se preguntan al cerrar: ¿los captura otro supervisor?). Una corrección no los pide. */
+const huecosPendientes = d => correccionDe() ? [] : huecosReporte(d).filter(x => faltaHueco(x) && !esBorde(d, x));
 const textoHueco = x => `${x.ini} a ${x.fin}`;
 /** Suma los ratos sin OP explicados a las categorías del análisis (¿Dónde se perdió el tiempo? y la causa sugerida). */
 function sumarHuecosCat(cat, d, conPartes){
@@ -2974,7 +2990,9 @@ function pintarBarra(e){
   if(REP.paso === 'prod'){
     txt = 'Siguiente: paros y merma';
     if(!e.prodOk){ listo = false; falta = primerError(e.v, true); }
-    else { const hp = huecosPendientes(d); if(hp.length) aviso = 'Antes de cerrar falta explicar por qué no trabajó de ' + listaY(hp.map(textoHueco)) + '.'; }
+    else { const hp = huecosPendientes(d), hb = huecosBorde(d);
+      if(hp.length) aviso = 'Antes de cerrar falta explicar por qué no trabajó de ' + listaY(hp.map(textoHueco)) + '.';
+      else if(hb.length) aviso = avisoBordes(hb); }
   } else if(REP.paso === 'paros'){
     const tid = REP.opSel, t = d.tramos[tid] || {};
     const pend = 'Falta guardar: ' + e.sinGuardar.map(k => etiquetaOP(k)).join(', ');
@@ -2989,8 +3007,10 @@ function pintarBarra(e){
     else txt = 'Siguiente: análisis';
   } else {
     txt = correccion ? 'Guardar corrección' : 'Cerrar turno';
-    const f = faltanParaCerrar(e);
-    if(f.length){ listo = false; falta = (correccion ? 'Para guardar falta: ' : 'Para cerrar falta: ') + f.join(', '); }
+    const f = faltanParaCerrar(e), hb = huecosBorde(d);
+    // v1.22.0: con un rato sin OP al inicio o al final, primero se pregunta si lo captura otro supervisor
+    if(hb.length && e.prodOk && !e.v.n && !e.sinGuardar.length && !huecosPendientes(d).length) aviso = avisoBordes(hb);
+    else if(f.length){ listo = false; falta = (correccion ? 'Para guardar falta: ' : 'Para cerrar falta: ') + f.join(', '); }
     else if(correccion && !REP.sucio){ listo = false; falta = 'Sin cambios que guardar.'; }
   }
   $('b-paso').textContent = txt;
@@ -2998,6 +3018,7 @@ function pintarBarra(e){
   $('b-anterior').classList.toggle('hide', REP.paso === 'prod');
   $('barra-falta').textContent = falta || aviso;
 }
+const avisoBordes = hb => `Las OP no cubren de ${listaY(hb.map(textoHueco))}. Al cerrar te preguntamos si lo captura otro supervisor (turno de 12 horas).`;
 function faltanParaCerrar(e){
   const f = [];
   if(!e.prodOk) f.push('completar la producción');
@@ -3085,8 +3106,13 @@ function htmlCompartido(){
     html += `<div class="aviso" id="cap-compartido"><b>${esc(listaY(nombres))} ${nombres.length > 1 ? 'capturaron' : 'capturó'}${de} y te ${nombres.length > 1 ? 'dejaron' : 'dejó'} el turno.</b>
       Agrega tus OP${h.length ? ' desde las ' + esc(h[h.length - 1][1].fin) : ''}. Cada OP guarda quién la capturó; el turno lo cierra quien lo termina.</div>`;
   }
+  if(d.continua && d.continua.porNomina === sesion.nomina){
+    const hb = huecosBorde(d);
+    if(hb.length) html += `<div class="aviso aviso-amber" id="cap-continua">Lo dejaste para que otro supervisor capture de <b>${esc(listaY(hb.map(textoHueco)))}</b> y cierre el turno.
+      Si al final lo vas a completar tú, captúralo y ciérralo.</div>`;
+  }
   const parte = parteDe(d);
-  if(parte && parte.sigue) html += `<div class="aviso aviso-amber" id="cap-parte">Tu parte de este turno es de <b>${parte.ini} a ${parte.fin}</b>: guarda tus OP y déjalo abierto.
+  if(parte && parte.sigue && !d.continua) html += `<div class="aviso aviso-amber" id="cap-parte">Tu parte de este turno es de <b>${parte.ini} a ${parte.fin}</b>: guarda tus OP y déjalo abierto.
     El supervisor de noche lo continúa desde las ${parte.fin} y lo cierra.</div>`;
   return html;
 }
@@ -3132,8 +3158,9 @@ function htmlHuecos(){
     else if(x.causa === 'mantenimiento') extra = inp('ot', 'Folio de OT de Mantenimiento <span class="mini">(opcional)</span>');
     else if(x.causa === 'mp') extra = inp('que_falto', 'Qué material faltó <span class="mini">(opcional)</span>');
     const [pc, pt] = c ? PILL_CUENTA[c.grupo] : [];
-    const sigue = parte && parte.sigue && Calculo.hm(x.ini) >= Calculo.hm(parte.fin)
-      ? `<div class="nota">Si la máquina siguió trabajando después de las ${parte.fin}, déjalo así: lo captura el supervisor de noche.</div>` : '';
+    // v1.22.0: el rato del inicio o del final lo puede capturar otro supervisor (turno de 12 horas)
+    const sigue = esBorde(d, x) && !correccionDe()
+      ? `<div class="nota">Si lo captura otro supervisor (turno de 12 horas), déjalo así: al cerrar te lo preguntamos. Si la máquina estuvo parada, elige por qué.</div>` : '';
     return `<section class="hueco ${faltaHueco(x) ? '' : 'listo'}" id="hu-${k}">
       <div class="hueco-t">La máquina no tiene OP de ${textoHueco(x)} (${n0(x.min)} min). ¿Por qué no trabajó?</div>
       <div class="mini">Se cuenta en la estadística según lo que elijas. Si sí trabajó, corrige las horas de las OP.</div>${sigue}
@@ -3967,7 +3994,10 @@ function perdidasDe(d){
     if(x && x.tipo && Calculo.comoLista(x.indicadores).includes('velocidad')) vel[x.tipo] = (vel[x.tipo] || 0) + 1; });
   const l = tramosOrdenados(d).filter(([, t]) => t.fin), hasta = l.length ? l[l.length - 1][1].fin : null;
   const o = x => Object.keys(x).length ? x : null;
-  return {sinOP: o(sinOP), ausencias: o(ausencias), sucesosVel: o(vel), hasta};
+  // v1.22.0: lo dejaron para que otro supervisor capture lo que falta (lo que todavía falta)
+  const falta = d.continua && d.estado !== 'cerrado' ? huecosReporte(d).filter(x => esBorde(d, x)).map(textoHueco) : [];
+  return {sinOP: o(sinOP), ausencias: o(ausencias), sucesosVel: o(vel), hasta,
+    continua: falta.length ? {falta: listaY(falta), porNomina: d.continua.porNomina, porNombre: d.continua.porNombre} : null};
 }
 /** SPEC-020: lo propio de acondicionado en el resumen (tablero, Pendientes, fase 3). */
 function resumenAcond(d){
@@ -4040,7 +4070,7 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','analisis'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','continua','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','analisis'].includes(k) && !p.includes('.det')) return;
       if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
@@ -4087,7 +4117,7 @@ async function guardar(estado, op){
   // SPEC-022: quiénes capturaron el turno (las reglas piden que quien lo continúa esté aquí)
   if(sesion.rol === 'SUPERVISOR'){ d.supervisores = d.supervisores || {};
     if(!d.supervisores['n' + sesion.nomina]) d.supervisores['n' + sesion.nomina] = {nomina: sesion.nomina, nombre: sesion.nombre, en: Date.now()}; }
-  if(estado === 'cerrado') delete d.reabierto;              // v1.19.0: ya se corrigió; queda en el historial
+  if(estado === 'cerrado'){ delete d.reabierto; delete d.continua; }   // v1.19.0 / v1.22.0: ya se corrigió o ya se completó
   const calc = calcularReporte(d, rep.id);
   d.ind = JSON.parse(JSON.stringify(Object.assign({}, calc.turno, {porTramo: undefined})));
   d.obj = calc.obj ? JSON.parse(JSON.stringify(calc.obj)) : null;
@@ -4186,15 +4216,19 @@ async function cerrarTurno(){
     toast('Falta corregir ' + primerError(e.v), true);
     REP.paso = 'paros'; if(REP.data.tramos[tid]) REP.opSel = tid; pintarPaso(); irArriba(); return;
   }
-  // SPEC-022: el tiempo del turno sin OP se explica antes de cerrar
+  // SPEC-022: el tiempo del turno sin OP en medio del turno se explica antes de cerrar
   const hp = huecosPendientes(REP.data);
-  if(hp.length){
-    toast(`Falta explicar por qué no trabajó la máquina de ${listaY(hp.map(textoHueco))}.`, true);
-    if(REP.paso !== 'prod'){ REP.paso = 'prod'; pintarPaso(); }
-    const el = $('hu-' + hp[0].k); if(el) el.scrollIntoView({behavior: 'smooth', block: 'center'});
-    return;
-  }
+  if(hp.length) return irAHueco(hp, `Falta explicar por qué no trabajó la máquina de ${listaY(hp.map(textoHueco))}.`);
   if(e.sinGuardar.length) return irPaso('analisis', true);
+  // v1.22.0: el del inicio o el final: ¿lo captura otro supervisor (turno de 12 horas)?
+  const hb = huecosBorde(REP.data);
+  if(hb.length){
+    const r = await preguntarOtroSupervisor(hb);
+    if(!r) return;
+    if(r === 'otro') return dejarParaOtroSupervisor(hb);
+    if(r === 'completar') return irAHueco(hb, '');
+    // 'cerrar': la máquina estuvo parada y ya se dijo por qué
+  }
   if(REP.paso !== 'analisis'){ REP.paso = 'analisis'; pintarPaso(); }
   const calc = e.calc, altas = prodAltas(calc);
   if(altas.length){
@@ -4245,6 +4279,48 @@ async function cerrarTurno(){
     if(correccion){ pintarReporte(); return; }
     despuesDeCerrar();
   } finally { rep.cerrando = false; }
+}
+/** Lleva al paso 1, al rato sin OP. */
+function irAHueco(hs, msg){
+  if(msg) toast(msg, true);
+  if(REP.paso !== 'prod'){ REP.paso = 'prod'; pintarPaso(); }
+  const el = $('hu-' + hs[0].k); if(el) el.scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+/**
+ * v1.22.0: al cerrar un turno que las OP no cubren al inicio o al final, se
+ * pregunta si lo captura otro supervisor (turnos de 12 horas). Sí: se guarda
+ * sin cerrar para que el otro lo continúe. No: se regresa a completar el turno
+ * (horas de la OP o por qué estuvo parada); si ya se dijo por qué, se cierra.
+ */
+function preguntarOtroSupervisor(hb){
+  return new Promise(res => {
+    const d = REP.data, h = horarioTurno(d), min = hb.reduce((a, x) => a + x.min, 0), rat = listaY(hb.map(textoHueco));
+    const listos = hb.every(x => !faltaHueco(x));
+    const porque = hb.map(x => `${textoHueco(x)}: ${(CAUSAS_SIN_OP[x.causa] || {}).nombre || ''}${x.det && x.det.motivo_ausencia ? ' (' + x.det.motivo_ausencia.toLowerCase() + ')' : ''}`).join('; ');
+    abrirModal(`<div class="modal-t">¿Lo que falta del turno lo captura otro supervisor?</div>
+      <div class="mini" style="margin-top:6px">El turno ${esc(d.turno)} es de ${hhmm(h.ini)} a ${hhmm(h.fin)} y las OP no cubren de <b>${esc(rat)}</b> (${n0(min)} min).</div>
+      <div class="os-opc">
+        <button class="os-b" id="os-si"><b>Sí, es turno de 12 horas</b><span>Se guarda sin cerrar. El otro supervisor captura de ${esc(rat)} con su información y cierra el turno.</span></button>
+        <button class="os-b" id="os-no"><b>${listos ? 'No, la máquina estuvo parada' : 'No, completar el turno'}</b><span>${listos
+          ? 'Se cierra con lo que pusiste: ' + esc(porque) + '.'
+          : 'Regresa a la producción: corrige las horas de la OP o di por qué estuvo parada la máquina.'}</span></button>
+      </div>
+      <div class="modal-pie"><button class="btn btn-2" id="os-x">Cancelar</button></div>`, {fijo: true});
+    $('os-si').onclick = () => { cerrarModal(); res('otro'); };
+    $('os-no').onclick = () => { cerrarModal(); res(listos ? 'cerrar' : 'completar'); };
+    $('os-x').onclick = () => { cerrarModal(); res(null); };
+  });
+}
+/** Sí: queda en borrador, marcado para que otro supervisor capture lo que falta. */
+async function dejarParaOtroSupervisor(hb){
+  const rep = REP, d = rep.data;
+  hb.forEach(x => { if(d.sinOP) delete d.sinOP[x.k]; });       // lo que se haya elegido ahí ya no aplica
+  d.continua = {porNomina: sesion.nomina, porNombre: sesion.nombre, en: Date.now()};
+  marcarCambio();
+  const ok = await guardar('borrador', {silencioso: true});
+  if(!ok || REP !== rep) return;
+  toast(`Listo: queda abierto para que otro supervisor capture de ${listaY(hb.map(textoHueco))} y lo cierre.`);
+  volverATurnos();
 }
 function despuesDeCerrar(){
   const d = REP.data, nc = d.noCumplimiento, sig = siguientePendiente(REP.id);
@@ -4405,6 +4481,13 @@ function estadoMaquinaMT(fecha, k, turno, esperado){
   const lim = (r && r.limite) || limiteDe(fecha), vencido = sesion.rol !== 'ADMIN' && ahora >= lim;
   // SPEC-022: el borrador de otro supervisor se continúa (jornadas de 12 h)
   const deOtro = r && r.supervisorNomina && r.supervisorNomina !== sesion.nomina, sigue = deOtro && sesion.rol === 'SUPERVISOR' && !r.reabierto;
+  // v1.22.0: lo dejaron para que otro supervisor capture lo que falta (turnos de 12 horas)
+  if(r && r.continua && !r.reabierto){
+    const dejo = r.continua.porNomina === sesion.nomina;
+    if(dejo) return {est: 'borr', espera: true, txt: `Esperando a otro supervisor: falta de ${r.continua.falta}` + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha, lim)), cta: vencido ? '' : 'Seguir'};
+    return {est: 'pend', txt: `Falta de ${r.continua.falta} · lo dejó ${r.continua.porNombre || r.supervisorNombre || ''}` + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha, lim)),
+      cta: vencido ? '' : sesion.rol === 'SUPERVISOR' ? 'Continuar' : 'Seguir'};
+  }
   if(r) return {est: 'borr', txt: (r.reabierto ? 'Reabierto para corregir' : 'Borrador') + (deOtro ? ' de ' + (r.supervisorNombre || r.supervisorNomina) : '')
     + (sigue && r.hasta ? ' · capturó hasta las ' + r.hasta : '')
     + (vencido ? ' · ya venció' : ' · ' + textoVence(fecha, lim)), cta: vencido ? '' : r.reabierto ? 'Corregir' : sigue ? 'Continuar' : 'Seguir'};
@@ -4570,7 +4653,7 @@ function siguientePendiente(excepto){
   // Primero las del mismo turno; con jornada de 12 h, luego las del otro turno de la jornada
   gs.sort((a, b) => (String(b.turno) === t) - (String(a.turno) === t));
   for(const g of gs){
-    const x = maquinasMT(g.fecha, g.turno).find(y => !y.listo && !y.cerrado && idReporte(y.fecha, y.k, y.turno) !== excepto && !(y.est === 'borr' && /Borrador de /.test(y.txt)));
+    const x = maquinasMT(g.fecha, g.turno).find(y => !y.listo && !y.cerrado && !y.espera && idReporte(y.fecha, y.k, y.turno) !== excepto && !(y.est === 'borr' && /Borrador de /.test(y.txt)));
     if(x) return x;
   }
   return null;

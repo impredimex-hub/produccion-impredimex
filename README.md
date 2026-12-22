@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.21.4
+**Versión vigente:** 1.22.0
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -21,6 +21,8 @@ Mantenimiento.
   Para otro turno u otro día se toca el turno o la fecha (v1.17.0). Con
   **Mi jornada** de 12 horas, el supervisor ve su turno completo y su parte
   del otro; el de noche continúa el turno que dejó abierto el de día (v1.20.0).
+  Si las OP no cubren el inicio o el final del turno, al cerrar pregunta si
+  lo que falta lo captura otro supervisor (v1.22.0).
   Luego, por máquina:
   1. **Producción**: los datos de cada OP. El horario del turno ya viene, y
      se puede seguir con la OP del turno anterior. Si las OP no cubren el

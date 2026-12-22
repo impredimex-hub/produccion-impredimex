@@ -28,11 +28,16 @@ const DATOS = {operadorNomina: 489, op: 56702, etiqueta: 30120, cantidad: 30000}
     ok(/Cómo se cubrió el turno/.test(await txt(p, '#cap-cobertura') || '') && /con OP 360 min · sin OP 120 min · turno 480 min/.test(await txt(p, '#cap-cobertura')),
       'se ve cómo se cubrió el turno');
     ok(await p.$$eval('#cap-cobertura .cob-seg.sin', x => x.length) === 1 && await p.$$eval('#cap-cobertura .cob-seg.op', x => x.length) === 1, 'una OP y un rato sin OP en la barra');
-    ok(/Antes de cerrar falta explicar por qué no trabajó de 06:00 a 08:00/.test(await txt(p, '#barra-falta')), 'la barra avisa, sin impedir pasar a paros');
-    // Sin explicarlo no se cierra
-    await cerrarTurnoCon(p);
+    ok(/Las OP no cubren de 06:00 a 08:00\. Al cerrar te preguntamos si lo captura otro supervisor \(turno de 12 horas\)/.test(await txt(p, '#barra-falta')), 'la barra avisa, sin impedir pasar a paros');
+    ok(/Si lo captura otro supervisor \(turno de 12 horas\), déjalo así: al cerrar te lo preguntamos/.test(await txt(p, '#hu-0600')), 'el rato del inicio dice que al cerrar se pregunta');
+    // v1.22.0: al cerrar pregunta si lo captura otro supervisor; «No» sin explicar regresa al paso 1
+    await aAnalisis(p); await p.click('#b-paso'); await espera(p, 500);
+    ok(/¿Lo que falta del turno lo captura otro supervisor\?/.test(await txt(p, '#modal-box') || '') && /El turno 1 es de 06:00 a 14:00 y las OP no cubren de 06:00 a 08:00 \(120 min\)/.test((await txt(p, '#modal-box')).replace(/\s+/g, ' ')),
+      'al cerrar pregunta si lo que falta lo captura otro supervisor');
+    ok(/Sí, es turno de 12 horas/.test(await txt(p, '#os-si')) && /No, completar el turno/.test(await txt(p, '#os-no')), 'sí (turno de 12 horas) o no (completar el turno)');
+    await p.click('#os-no'); await espera(p, 600);
     let a = await arbol(p);
-    ok(repDe(a, '2026-12-21_RT7_1').estado === 'borrador' && await pasoActual(p) === 'prod', 'sin explicar el rato sin OP no se cierra: vuelve al paso 1');
+    ok(repDe(a, '2026-12-21_RT7_1').estado === 'borrador' && await pasoActual(p) === 'prod', '«No»: no se cierra, regresa al paso 1 a completar el turno');
     // Mantenimiento: baja la disponibilidad
     await p.click('[data-c="hcausa"][data-h="0600"][data-causa="mantenimiento"]'); await espera(p, 200);
     const dispMtto = await p.evaluate(() => REP.calc.turno.disp);
@@ -46,8 +51,13 @@ const DATOS = {operadorNomina: 489, op: 56702, etiqueta: 30120, cantidad: 30000}
     await p.fill('#hu-persona-0600', '841a'); await espera(p, 150);
     ok(await p.inputValue('#hu-persona-0600') === '841' && await p.$eval('#hu-0600', e => e.classList.contains('listo')), 'con el motivo queda explicado; la nómina lleva solo números');
     ok(await p.evaluate(() => REP.calc.turno.disp) === 1 && /Falta de personal/.test(await txt(p, '#hu-0600 .hueco-cuenta')), 'falta de personal: no baja la disponibilidad (100%)');
-    ok(await txt(p, '#barra-falta') === '', 'ya no falta nada en el paso 1');
-    ok(await cerrarTurnoCon(p), 'se cierra');
+    ok(/Las OP no cubren de 06:00 a 08:00/.test(await txt(p, '#barra-falta')), 'en el paso 1 solo queda el aviso');
+    await aAnalisis(p); await p.click('#b-paso'); await espera(p, 500);
+    ok(/No, la máquina estuvo parada/.test(await txt(p, '#os-no')) && /Se cierra con lo que pusiste: 06:00 a 08:00: Falta de personal \(llegó tarde\)/.test(await txt(p, '#os-no')),
+      'ya explicado, «No» dice que se cierra con lo que puso');
+    await p.click('#os-x'); await espera(p, 300);
+    ok(!(await p.$('#os-si')) && repDe(await arbol(p), '2026-12-21_RT7_1').estado === 'borrador', '«Cancelar» no hace nada');
+    ok(await cerrarTurnoCon(p), 'se cierra: «No, la máquina estuvo parada»');
     a = await arbol(p);
     const r = repDe(a, '2026-12-21_RT7_1'), rs = resDe(a, '2026-12-21_RT7_1');
     const h = (r.sinOP || {})['0600'] || {};
@@ -82,11 +92,17 @@ const DATOS = {operadorNomina: 489, op: 56702, etiqueta: 30120, cantidad: 30000}
     ok(await p.inputValue(`[data-t="${tid}"][data-f="inicio"]`) === '14:00' && await p.inputValue(`[data-t="${tid}"][data-f="fin"]`) === '18:00', 'su OP del turno 2 trae su parte: 14:00 a 18:00');
     ok(/Tu parte de este turno es de 14:00 a 18:00/.test(await txt(p, '#cap-parte') || ''), 'avisa que lo deja abierto para el de noche');
     await llenarOP(p, tid, Object.assign({op: 56658}, DATOS, {op: 56658}));
-    ok(/Si la máquina siguió trabajando después de las 18:00, déjalo así/.test(await txt(p, '#hu-1800') || ''), 'el rato después de su parte: lo captura el de noche');
-    await p.click('#b-paso'); await espera(p, 300); await p.click('#b-paso'); await espera(p, 600);
+    ok(/Si lo captura otro supervisor \(turno de 12 horas\), déjalo así/.test(await txt(p, '#hu-1800') || ''), 'el rato después de su parte: al cerrar se pregunta');
+    // v1.22.0: «Cerrar turno» → «Sí, es turno de 12 horas»: queda en borrador para el de noche
+    await aAnalisis(p); await p.click('#b-paso'); await espera(p, 500);
+    ok(/las OP no cubren de 18:00 a 21:30 \(210 min\)/.test((await txt(p, '#modal-box')).replace(/\s+/g, ' ')), 'al cerrar pregunta por lo de 18:00 a 21:30');
+    await p.click('#os-si'); await espera(p, 900);
     let a = await arbol(p);
-    ok(repDe(a, '2026-12-21_FL1_2').estado === 'borrador' && repDe(a, '2026-12-21_FL1_2').tramos[tid].guardada, 'guarda su OP y el turno queda en borrador');
-    ok(resDe(a, '2026-12-21_FL1_2').hasta === '18:00', 'el resumen dice hasta qué hora va capturado');
+    const fl = repDe(a, '2026-12-21_FL1_2');
+    ok(fl.estado === 'borrador' && fl.tramos[tid].guardada && fl.continua && fl.continua.porNomina === '1237', 'queda en borrador, marcado para que otro supervisor lo continúe');
+    ok(resDe(a, '2026-12-21_FL1_2').hasta === '18:00' && resDe(a, '2026-12-21_FL1_2').continua.falta === '18:00 a 21:30', 'el resumen dice hasta qué hora va y qué falta');
+    ok(await p.$('#cap-turnos:not(.hide)') && /Esperando a otro supervisor: falta de 18:00 a 21:30/.test(await txt(p, '#mt-cuerpo-2 .mt-maq[data-k="FL1"]') || ''), 'regresa a la lista: «Esperando a otro supervisor»');
+    const db2 = await arbol(p);
     // La de noche: de 18:00 a 06:00 (a las 17:00 todavía es la del día anterior)
     await p.evaluate(() => volverATurnos()); await espera(p, 300);
     await p.selectOption('#mt-jornada', 'noche'); await espera(p, 400);
@@ -94,6 +110,23 @@ const DATOS = {operadorNomina: 489, op: 56702, etiqueta: 30120, cantidad: 30000}
       'con jornada de noche: turno 2 (su parte) y turno 3; a las 17:00 es la jornada de anoche');
     ok(p.errores.length === 0, 'sin errores: ' + p.errores.join(' | '));
     await p.close();
+    // El de noche (con «Turno normal») lo encuentra, lo continúa con su información y lo cierra
+    const q = await abrir(b, '2432', {fecha: LUNES_20, db: db2});
+    await espera(q, 500);
+    const tj = (await txt(q, '#mt-cuerpo .mt-maq[data-k="FL1"]') || '').replace(/\s+/g, ' ');
+    ok(/Falta de 18:00 a 21:30 · lo dejó CABRERA MARTINEZ RICARDO/.test(tj) && /Continuar/.test(tj), 'el de noche ve qué falta y quién lo dejó: ' + tj);
+    await q.click('#mt-cuerpo .mt-maq[data-k="FL1"]'); await espera(q, 800);
+    const suya = await q.evaluate(() => tramosOrdenados(REP.data)[1] && tramosOrdenados(REP.data)[1][0]);
+    ok(suya && await q.inputValue(`[data-t="${suya}"][data-f="inicio"]`) === '18:00' && await q.inputValue(`[data-t="${suya}"][data-f="fin"]`) === '21:30', 'su OP ya viene de 18:00 a 21:30');
+    await q.click(`[data-c="copiarPrev"][data-t="${suya}"]`); await espera(q, 300);
+    await llenarOP(q, suya, {operadorNomina: 1502, cantidad: 15000});
+    ok(!(await q.$('.hueco')), 'ya no queda nada sin OP');
+    ok(await cerrarTurnoCon(q) && !(await q.$('#os-si')), 'lo cierra sin que le pregunte nada');
+    const f2 = repDe(await arbol(q), '2026-12-21_FL1_2');
+    ok(f2.estado === 'cerrado' && !f2.continua && f2.tramos[suya].porNomina === '2432' && f2.cerradoPor.nomina === '2432', 'cerrado por el de noche; ya no espera a nadie');
+    ok(!resDe(await arbol(q), '2026-12-21_FL1_2').continua, 'su resumen tampoco');
+    ok(q.errores.length === 0, 'sin errores (noche): ' + q.errores.join(' | '));
+    await q.close();
   }
 
   // ── 3. El supervisor de noche continúa el turno ──

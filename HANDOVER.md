@@ -2,7 +2,7 @@
 
 Guía técnica para quien mantenga la aplicación.
 
-**Versión de la aplicación:** 1.21.4
+**Versión de la aplicación:** 1.22.0
 **Última actualización de este documento:** 16 de diciembre de 2026
 **Desarrollo original:** Victor Moreno
 
@@ -189,7 +189,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/captura.test.js` | Captura en tres pasos (SPEC-021): Turnos por capturar (un turno a la vez, turno y fecha que se tocan, estados, plazo, «Otra máquina», LAM1 y DEP1 programadas una sola vez), análisis a medias en el borrador, quitar sucesos, casillas discretas, lo escrito mientras se envía, turno en objetivo, explicación de antes como primer suceso, catálogo de tipos de suceso y hoja SUCESOS, el plazo que no cuenta el domingo y reabrir un turno cerrado para su supervisor (74 casos) | `NODE_PATH=$(npm root -g) node pruebas/captura.test.js` |
 | `pruebas/tablero.test.js` | Suma de indicadores del tablero (contra el reporte de un turno, resúmenes viejos, ponderación, periodos) y la pantalla: tarjetas, gráficas, filtros, papeles con las reglas reales, sin librería de gráficas, teléfono, cómo se calcula cada indicador, objetivo de productividad de 95%, tiempo disponible, filtro de operador, metros producidos, reporte del operador en hoja carta y desglose por operador de lo guardado antes sin cobertura ni columna «Debajo», metros producidos de inicio supervisores con «Mi reporte», gráficas de merma y cambio y firma de enterado, tarjetas en un bloque, sin «cumple» ni productividad, paro y acciones, las cuentas de «¿Dónde se pierde la productividad?» y de la capacidad (155 casos) | `NODE_PATH=$(npm root -g) node pruebas/tablero.test.js` |
 | `pruebas/capacidad.test.js` | Tablero → Capacidad (v1.21.0): el selector junto a «Tablero de indicadores», los filtros que esconde, por semana (todas las del año), mes y año (promedio por periodo trabajado, mejor, último, por turno), el periodo en curso más claro, solo turnos cerrados, el dato de cada barra, filtro de área, tabla, «Hasta» en el pasado, «Desde» opcional (semana y mes, más de 12 meses, después de «Hasta», quitarlo), regreso al tablero y teléfono (32 casos) | `NODE_PATH=$(npm root -g) node pruebas/capacidad.test.js` |
-| `pruebas/jornada12.test.js` | Jornadas de 12 horas (SPEC-022): tiempo del turno sin OP (barra, causas, «Llegó tarde», disponibilidad, no se cierra sin explicarlo, resumen y detalle), «Mi jornada» (de día y de noche, la recuerda, horario de su parte), el turno que continúa otro supervisor con las reglas reales (Continuar, OP del otro cerrada, «Sigue la OP de…», quién capturó y quién cerró), uno reabierto que no se toca y la tarjeta del tablero (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/jornada12.test.js` |
+| `pruebas/jornada12.test.js` | Jornadas de 12 horas (SPEC-022): tiempo del turno sin OP (barra, causas, «Llegó tarde», disponibilidad, la pregunta al cerrar: sí/no/cancelar, resumen y detalle), el caso 2 completo (el de día lo deja desde las 18:00 y el de noche lo continúa y lo cierra; v1.22.0), «Mi jornada» (de día y de noche, la recuerda, horario de su parte), el turno que continúa otro supervisor con las reglas reales (Continuar, OP del otro cerrada, «Sigue la OP de…», quién capturó y quién cerró), uno reabierto que no se toca y la tarjeta del tablero (65 casos) | `NODE_PATH=$(npm root -g) node pruebas/jornada12.test.js` |
 | `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, Pendientes del sábado, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (53 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/importar-acond.test.js` | Importación del Excel de acondicionado (SPEC-020): sin catálogo no importa, encabezados en otros renglones, máquinas mal escritas, avisos, jornada de 12 horas, columnas que se suman, BASE DE DATOS, merma de otro proceso, corte en metros, no duplica, Recalcular y Deshacer (22 casos; 27 con `EXCEL_ACOND`, el archivo real) | `NODE_PATH=$(npm root -g) node pruebas/importar-acond.test.js` |
 | `pruebas/reportes.test.js` | La lista de Reportes (SPEC-012, v1.12.0): columna Operador (padrón, dos operadores, sin desglose de antes de la v1.7.0 que se arma y guarda el administrador), filtros de lista de Fecha, Supervisor, Operador y Causa principal que se acotan entre sí, «(vacías)» y «Sin explicar», «Quitar filtros», ordenar de mayor a menor y regresar al orden original, cambio de mes, anulados, «Ver reportes» del tablero, supervisor y teléfono (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/reportes.test.js` |
@@ -261,9 +261,15 @@ administrador, con motivo, o lo reabre para que su supervisor lo corrija (SPEC-0
 Desde la v1.20.0 un supervisor sí puede continuar el borrador de otro (SPEC-022);
 si dice «Firebase negó el permiso», faltan publicar las reglas de la v1.20.0.
 
-**El turno no se cierra: «Falta explicar por qué no trabajó…»** — Las OP no
-cubren todo el turno (SPEC-022). Se elige la causa en el paso 1 o se corrigen
-las horas de las OP. Un rato de menos de 10 minutos no se pregunta.
+**El turno no se cierra: «Falta explicar por qué no trabajó…»** — Hay un rato
+sin OP en medio del turno (SPEC-022). Se elige la causa en el paso 1 o se
+corrigen las horas de las OP. Un rato de menos de 10 minutos no se pregunta.
+
+**Al cerrar pregunta «¿Lo que falta del turno lo captura otro supervisor?»** —
+Las OP no llegan al inicio o al fin del turno (v1.22.0). «Sí» lo deja en
+borrador para el siguiente supervisor; «No» regresa a completar el turno.
+Si alguien dijo «Sí» por error, abre el turno, captura lo que falta (o di por
+qué estuvo parada) y ciérralo.
 
 **Un operador no aparece en el filtro del tablero** — No tiene turnos
 cerrados en el periodo, área y máquina elegidos. Lo guardado antes de la
