@@ -261,6 +261,14 @@ administrador, con motivo, o lo reabre para que su supervisor lo corrija (SPEC-0
 Desde la v1.20.0 un supervisor sí puede continuar el borrador de otro (SPEC-022);
 si dice «Firebase negó el permiso», faltan publicar las reglas de la v1.20.0.
 
+**Versión de prueba (sin tocar la base real)** — `NODE_PATH=$(npm root -g) node herramientas/demo.js`
+genera `demo/produccion-prueba.html`: la app de siempre con Firebase simulado (las reglas
+reales), usuarios de prueba, hora simulada y reportes de ejemplo (7 al 20 de diciembre de
+2026, hechos con las funciones de la app; de enero a noviembre solo resúmenes, para el
+tablero y la capacidad). Lo capturado se guarda en ese navegador; «Borrar lo capturado»
+regresa a los datos de ejemplo. Regenérala después de cada cambio. La carpeta `demo/`
+no se sube al repositorio.
+
 **El turno no se cierra: «Falta explicar por qué no trabajó…»** — Hay un rato
 sin OP en medio del turno (SPEC-022). Se elige la causa en el paso 1 o se
 corrigen las horas de las OP. Un rato de menos de 10 minutos no se pregunta.

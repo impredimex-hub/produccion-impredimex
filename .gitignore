@@ -3,3 +3,6 @@ node_modules/
 *.xlsm
 *.json.local
 excel*.json
+
+# Versión de prueba generada (herramientas/demo.js)
+demo/
