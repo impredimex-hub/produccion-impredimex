@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.24.0
+**Versión vigente:** 1.24.1
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -38,9 +38,9 @@ Mantenimiento.
      (v1.23.0). Cada suceso lleva su tipo, un comentario de al menos 35
      caracteres y a qué indicador le pegó. Todo indicador debajo del objetivo
      debe quedar explicado.
-- **Reportes**: consulta por periodo (Inicio y Fin, v1.24.0), detalle,
-  correcciones con historial y exportación al Excel «Base de datos» con las
-  mismas columnas de siempre.
+- **Reportes**: consulta por mes, detalle, correcciones con historial y
+  exportación al Excel «Base de datos» (de un mes a otro) con las mismas
+  columnas de siempre.
 - Lo que falta por registrar y los turnos no trabajados se ven y se marcan en
   Captura → Turnos por capturar. La pestaña Pendientes se quitó en la v1.24.0.
 - **Acciones**: lo que se va a hacer con una causa, con responsable y fecha.

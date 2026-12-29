@@ -865,16 +865,9 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
 
 Decisión del 13 de diciembre de 2026.
 
-- **Periodo: Inicio y Fin** (v1.24.0, decisión del 29 de diciembre de 2026).
-  En lugar del mes, dos fechas. Al entrar: del primer día del mes a hoy.
-  - Se leen los resúmenes de cada mes que toca el periodo, solo los días del
-    periodo. Un periodo puede cruzar meses o años, de **12 meses o menos**;
-    si es más largo, la app lo dice y no lee nada.
-  - Si «Inicio» es después de «Fin», lo dice y no muestra nada.
-  - La cuenta dice el periodo: «6 reportes del 01/12/2026 al 10/12/2026».
-  - «Mostrar: Anulados» trae los anulados del periodo.
-  - «Ver reportes» del tablero pone el mes completo de ese tablero.
-  - Exportar propone los meses del periodo (sigue exportando por meses).
+- **Se consulta por mes.** La v1.24.0 lo cambió a Inicio y Fin y la v1.24.1 lo
+  regresó al mes (decisión del 29 de diciembre de 2026): para sacar varios
+  meses está **Exportar a Excel**, que pide Desde y Hasta.
 
 - **Columnas:** Fecha, T, Máquina, Supervisor, **Operador**, Producido, Paros,
   Velocidad, Disp., Product., Merma, Causa principal y Estado.
@@ -893,8 +886,8 @@ Decisión del 13 de diciembre de 2026.
   - Un turno con dos operadores aparece con cualquiera de los dos.
   - El filtro activo se marca en azul y la cuenta dice «N de M reportes».
     «Quitar filtros» los limpia.
-  - Al cambiar el periodo se limpia el de Fecha si esa fecha ya no está en
-    él; los demás se quedan. «Ver reportes» del tablero los limpia todos.
+  - Al cambiar de mes se limpia el de Fecha; los demás se quedan. «Ver
+    reportes» del tablero los limpia todos.
 - **Ordenar** Producido, Paros, Velocidad, Disp., Product. y Merma:
   - El primer clic en el encabezado pone el dato mayor arriba.
   - El segundo clic regresa al orden original (lo más reciente arriba).
@@ -1286,8 +1279,8 @@ Reglas:
 
 Medido al importar 2025 y 2026 completos: 17.4 MB los dos años (reportes 12.4,
 resúmenes 3.8, acumulados de OP 1.1). El plan gratuito da 1 GB.
-El tablero lee los resúmenes de un mes (unos 150 KB) y Reportes los del
-periodo elegido (12 meses o menos, v1.24.0), no los reportes.
+El tablero y Reportes leen los resúmenes de un mes (unos 150 KB), no los
+reportes.
 
 En las pruebas con esos dos archivos, la productividad que calcula la app
 coincidió con la del Excel en 4,752 de 4,756 renglones de 2025.

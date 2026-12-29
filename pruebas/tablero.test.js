@@ -276,7 +276,7 @@ const grafica = (p, c) => p.evaluate(c => { const g = window.Chart && Chart.getC
     // Ver reportes
     await p.selectOption('#tb-maq', ''); await p.selectOption('#tb-area', ''); await p.dispatchEvent('#tb-area', 'change'); await espera(p, 150);
     await p.click('#tb-maq-tabla [data-rep="RT7"]'); await espera(p, 400);
-    ok(!(await p.$eval('#pg-reportes', e => e.classList.contains('hide'))) && await p.inputValue('#rp-maq') === 'RT7' && await p.inputValue('#rp-desde') === '2026-12-01' && await p.inputValue('#rp-hasta') === '2026-12-31', '«Ver reportes» abre los reportes de esa máquina, del mes completo');
+    ok(!(await p.$eval('#pg-reportes', e => e.classList.contains('hide'))) && await p.inputValue('#rp-maq') === 'RT7' && await p.inputValue('#rp-mes') === '2026-12', '«Ver reportes» abre los reportes de esa máquina');
     // Periodo sin datos
     await p.click('#nav button:has-text("Tablero")'); await listo(p);
     await p.selectOption('#tb-periodo', 'anio_ant'); await listo(p); await espera(p, 200);

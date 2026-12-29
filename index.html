@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.0';
+  const VERSION = '1.24.1';
 </script>
 
 <style>
@@ -846,8 +846,7 @@ ul.sucesos-l{margin:8px 0 0;padding-left:18px}ul.sucesos-l li{margin-bottom:6px}
     <div class="card">
       <div class="card-t">Reportes</div>
       <div class="row c4">
-        <div><label for="rp-desde">Inicio</label><input id="rp-desde" type="date" min="2024-01-01" onchange="cargarReportes()"></div>
-        <div><label for="rp-hasta">Fin</label><input id="rp-hasta" type="date" min="2024-01-01" onchange="cargarReportes()"></div>
+        <div><label for="rp-mes">Mes</label><select id="rp-mes" onchange="cargarReportesMes()"></select></div>
         <div><label for="rp-area">Área</label><select id="rp-area" onchange="pintarReportes()"></select></div>
         <div><label for="rp-maq">Máquina</label><select id="rp-maq" onchange="pintarReportes()"></select></div>
         <div><label for="rp-estado">Mostrar</label>
@@ -4867,19 +4866,7 @@ function modalNoTrabajado(fecha, maq, turno, existente, alGuardar){
 
 /* ═══════════════ REPORTES (SPEC-012, SPEC-015) ═══════════════ */
 // f: filtros de lista del encabezado; orden: columna ordenada de mayor a menor (null = original)
-// v1.24.0: periodo de Inicio a Fin (fechas) en lugar de un mes; desde/hasta y los meses que abarca
-let RP = {desde:null, hasta:null, meses:[], carga:0, lista:{}, f:{}, orden:null, etq:{}};
-const RP_MAX_MESES = 12;
-const hoyFecha = () => { const d = new Date(); return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()); };
-const ultimoDiaMes = mes => mes + '-' + dos(new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate());
-const fechaNum = f => f ? f.split('-').reverse().join('/') : '';
-const textoPeriodo = () => RP.desde === RP.hasta ? 'del ' + fechaNum(RP.desde) : `del ${fechaNum(RP.desde)} al ${fechaNum(RP.hasta)}`;
-function mesesEntre(desde, hasta){
-  const out = []; let [y, m] = desde.slice(0, 7).split('-').map(Number);
-  const fin = hasta.slice(0, 7);
-  for(let k = 0; k < 400; k++){ const mes = y + '-' + dos(m); if(mes > fin) break; out.push(mes); m++; if(m > 12){ m = 1; y++; } }
-  return out;
-}
+let RP = {mes:null, lista:{}, f:{}, orden:null, etq:{}};
 function mesesDisponibles(){
   const hoy = new Date(), out = [];
   for(let d = new Date(hoy.getFullYear(), hoy.getMonth(), 1); d >= new Date(2024, 0, 1); d.setMonth(d.getMonth() - 1))
@@ -4888,14 +4875,12 @@ function mesesDisponibles(){
 }
 function prepararReportes(){
   filtrosReportes();
-  cargarReportes();
+  cargarReportesMes();
 }
 function filtrosReportes(){
   if(sesion.rol !== 'ADMIN'){ const o = $('rp-estado').querySelector('option[value="anulado"]'); if(o) o.remove(); }
-  // Al entrar: del primer día del mes a hoy
-  if(!$('rp-desde').value) $('rp-desde').value = hoyFecha().slice(0, 8) + '01';
-  if(!$('rp-hasta').value) $('rp-hasta').value = hoyFecha();
-  if(!$('rp-area').options.length){
+  if(!$('rp-mes').options.length){
+    $('rp-mes').innerHTML = mesesDisponibles().map(m => `<option value="${m}">${nombreMes(m)}</option>`).join('');
     $('rp-area').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.areas).filter(([id]) => veArea(id)).sort(porOrden)
       .map(([id, a]) => `<option value="${id}">${esc(a.nombre)}</option>`).join('');
     $('rp-area').onchange = () => { llenarMaqReportes(); pintarReportes(); };
@@ -4907,58 +4892,38 @@ function llenarMaqReportes(){
   $('rp-maq').innerHTML = '<option value="">Todas</option>' + Object.entries(CAT.maquinas).filter(([k, m]) => (!a || m.area === a) && veMaquina(k, m.area)).sort(porOrden)
     .map(([k]) => `<option value="${k}">${esc(k)}</option>`).join('');
 }
-/** Lee los resúmenes del periodo (Inicio a Fin), mes por mes, solo los días del periodo. */
-async function cargarReportes(){
-  let desde = $('rp-desde').value, hasta = $('rp-hasta').value;
-  if(!desde){ desde = hoyFecha().slice(0, 8) + '01'; $('rp-desde').value = desde; }
-  if(!hasta){ hasta = hoyFecha(); $('rp-hasta').value = hasta; }
-  const parar = msg => { RP.carga++; Object.assign(RP, {desde: null, hasta: null, meses: [], lista: {}, anulados: null});
-    $('rp-cuenta').textContent = ''; $('rp-quitar').classList.add('hide'); $('rp-lista').innerHTML = `<div class="aviso aviso-amber" id="rp-aviso">${msg}</div>`; };
-  if(desde > hasta) return parar('«Inicio» es después de «Fin». Corrige una de las dos fechas.');
-  const meses = mesesEntre(desde, hasta);
-  if(meses.length > RP_MAX_MESES) return parar(`Elige un periodo de ${RP_MAX_MESES} meses o menos (son ${meses.length}).`);
-  const carga = ++RP.carga;
+async function cargarReportesMes(){
+  const mes = $('rp-mes').value;
   $('rp-lista').innerHTML = '<div class="vacio">Cargando…</div>';
   try{
-    const partes = await Promise.all(meses.map(mes => R('resumen/' + mes).orderByKey().startAt(desde).endAt(hasta + '~').once('value')));
-    if(carga !== RP.carga) return;                             // ya se pidió otro periodo
-    const todo = {};
-    partes.forEach(sn => Object.entries(sn.val() || {}).forEach(([id, r]) => { if(r && (!r.fecha || (r.fecha >= desde && r.fecha <= hasta))) todo[id] = r; }));
-    if(RP.f.fecha && (RP.f.fecha < desde || RP.f.fecha > hasta)) delete RP.f.fecha;   // esa fecha ya no está; los demás filtros se quedan
-    Object.assign(RP, {desde, hasta, meses, lista: soloVisibles(todo), anulados: null});   // SPEC-002: lo de su departamento
+    const s = await R('resumen/' + mes).once('value');
+    if(RP.mes !== mes) delete RP.f.fecha;                      // la fecha es de otro mes; los demás filtros se quedan
+    Object.assign(RP, {mes, lista: soloVisibles(s.val()), anulados: null});   // SPEC-002: lo de su departamento
     const viejos = Object.entries(RP.lista).filter(([, r]) => r.anulado).map(([id]) => id);
     viejos.forEach(id => delete RP.lista[id]);                 // nunca se muestran
     pintarReportes();
-    meses.forEach(mes => completarOperadoresRP(mes, carga));
-    let movidos = 0, error = null;
-    for(const mes of meses){
-      const mv = await moverAnuladosViejos(mes, viejos.filter(id => id.slice(0, 7) === mes));
-      movidos += mv.movidos; error = error || mv.error;
-    }
-    if(movidos && carga === RP.carga) pintarReportes();
-    if(error) toast('No se pudieron quitar los anulados anteriores. ' + textoError(error), true);
+    completarOperadoresRP(mes);
+    const mv = await moverAnuladosViejos(mes, viejos);
+    if(mv.movidos) pintarReportes();
+    if(mv.error) toast('No se pudieron quitar los anulados anteriores. ' + textoError(mv.error), true);
   }
-  catch(e){ if(carga === RP.carga) $('rp-lista').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; }
+  catch(e){ $('rp-lista').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; }
 }
 async function pintarAnulados(){
   $('rp-quitar').classList.add('hide');                      // los filtros de columna no aplican aquí
-  if(sesion.rol !== 'ADMIN' || !RP.desde){ if(sesion.rol !== 'ADMIN') $('rp-lista').innerHTML = ''; return; }
-  const carga = RP.carga, {desde, hasta} = RP;
+  if(sesion.rol !== 'ADMIN'){ $('rp-lista').innerHTML = ''; return; }
+  const mes = RP.mes;
   if(!RP.anulados){
     $('rp-lista').innerHTML = '<div class="vacio">Cargando…</div>';
-    try{
-      const partes = await Promise.all(RP.meses.map(mes => R('anulados/' + mes).once('value')));
-      if(carga !== RP.carga) return;
-      RP.anulados = {}; partes.forEach(sn => Object.assign(RP.anulados, sn.val() || {}));
-    }
+    try{ RP.anulados = (await R('anulados/' + mes).once('value')).val() || {}; }
     catch(e){ $('rp-lista').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; return; }
-    if($('rp-estado').value !== 'anulado') return;
+    if(RP.mes !== mes || $('rp-estado').value !== 'anulado') return;
   }
   const a = $('rp-area').value, m = $('rp-maq').value;
-  const filas = Object.entries(RP.anulados).filter(([, d]) => d && d.anulado && (!d.fecha || (d.fecha >= desde && d.fecha <= hasta)) && (!a || d.area === a) && (!m || d.maquina === m))
+  const filas = Object.entries(RP.anulados).filter(([, d]) => (!a || d.area === a) && (!m || d.maquina === m))
     .sort((x, y) => (y[1].anulado.en || 0) - (x[1].anulado.en || 0));
-  $('rp-cuenta').textContent = `${filas.length} anulado${filas.length === 1 ? '' : 's'} ${textoPeriodo()} · solo los ve el administrador`;
-  if(!filas.length){ $('rp-lista').innerHTML = '<div class="vacio">No hay reportes anulados en este periodo.</div>'; return; }
+  $('rp-cuenta').textContent = `${filas.length} anulado${filas.length === 1 ? '' : 's'} en ${nombreMes(mes)} · solo los ve el administrador`;
+  if(!filas.length){ $('rp-lista').innerHTML = '<div class="vacio">No hay reportes anulados en este mes.</div>'; return; }
   $('rp-lista').innerHTML = `<div class="tabla-wrap"><table class="t">
     <tr><th>Fecha</th><th>T</th><th>Máquina</th><th>Supervisor</th><th>Anulado por</th><th>Cuándo</th><th>Motivo</th></tr>
     ${filas.map(([k, d]) => `<tr class="clic" onclick="verAnulado('${k}')"><td>${esc(fechaCorta(d.fecha))}</td><td>${d.turno}</td><td><b>${esc(d.maquina)}</b></td>
@@ -5022,8 +4987,8 @@ function rpQuitarFiltros(){ RP.f = {}; pintarReportes(); }
  * se arma una vez con los reportes del mes (como el tablero, SPEC-014) y el
  * administrador lo deja guardado en el resumen.
  */
-async function completarOperadoresRP(mes, carga){
-  const ids = Object.entries(RP.lista).filter(([id, r]) => id.slice(0, 7) === mes && r && r.tramos && !r.operadores).map(([id]) => id);
+async function completarOperadoresRP(mes){
+  const ids = Object.entries(RP.lista).filter(([, r]) => r && r.tramos && !r.operadores).map(([id]) => id);
   if(!ids.length) return;
   RP.leidos = RP.leidos || {};
   const marcar = () => { ids.forEach(id => { if(RP.lista[id] && !RP.lista[id].operadores) RP.lista[id]._sinReporte = true; }); };
@@ -5031,7 +4996,7 @@ async function completarOperadoresRP(mes, carga){
   RP.leidos[mes] = true;
   try{
     const reps = (await R('reportes/' + mes).once('value')).val() || {}, up = {};
-    if(RP.carga !== carga) return;
+    if(RP.mes !== mes) return;
     ids.forEach(id => {
       const r = RP.lista[id], d = reps[id]; if(!r) return;
       try{
@@ -5043,13 +5008,12 @@ async function completarOperadoresRP(mes, carga){
     });
     if(sesion.rol === 'ADMIN' && Object.keys(up).length) R('').update(JSON.parse(JSON.stringify(up))).catch(e => console.warn('Desglose por operador:', e));
   }catch(e){ console.warn('Operadores en Reportes:', e); }
-  if(RP.carga !== carga) return;
+  if(RP.mes !== mes) return;
   marcar();
   if(!$('pg-reportes').classList.contains('hide') && $('rp-estado').value !== 'anulado') pintarReportes();
 }
 function pintarReportes(){
   const a = $('rp-area').value, m = $('rp-maq').value, est = $('rp-estado').value;
-  if(!RP.desde) return;                                        // periodo sin leer (Inicio después de Fin, muy largo)
   if(est === 'anulado') return pintarAnulados();
   const base = Object.entries(RP.lista).filter(([, r]) =>
     (!a || r.area === a) && (!m || r.maquina === m) &&
@@ -5063,8 +5027,8 @@ function pintarReportes(){
     return x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0;                // original: lo más reciente arriba
   });
   const hayF = Object.values(RP.f).some(Boolean), s = n => n === 1 ? '' : 's';
-  $('rp-cuenta').textContent = hayF ? `${filas.length} de ${base.length} reporte${s(base.length)} ${textoPeriodo()}`
-    : `${filas.length} reporte${s(filas.length)} ${textoPeriodo()}`;
+  $('rp-cuenta').textContent = hayF ? `${filas.length} de ${base.length} reporte${s(base.length)} en ${nombreMes(RP.mes)}`
+    : `${filas.length} reporte${s(filas.length)} en ${nombreMes(RP.mes)}`;
   $('rp-quitar').classList.toggle('hide', !hayF);
   if(!base.length){ $('rp-lista').innerHTML = '<div class="vacio">No hay reportes con esos filtros.</div>'; return; }
   nombresDelPadron([...new Set(base.flatMap(([, r]) => opsDeResumen(r)))]);
@@ -5081,7 +5045,7 @@ function pintarReportes(){
       ${thO('vel', 'Velocidad')}${thO('disp', 'Disp.')}${thO('prod', 'Product.')}${thO('merma', 'Merma')}${thF('causa')}<th>Estado</th></tr>
     ${filas.length ? '' : '<tr><td colspan="13" style="text-align:center;color:var(--text2);padding:18px">No hay reportes con esos filtros.</td></tr>'}
     ${filas.map(([id, r]) => { const i = r.ind || {};
-      return `<tr class="clic" onclick="verDetalle('${id}','${id.slice(0, 7)}')"><td>${esc(fechaCorta(r.fecha))}</td><td>${r.turno}</td><td><b>${esc(r.maquina)}</b></td>
+      return `<tr class="clic" onclick="verDetalle('${id}','${RP.mes}')"><td>${esc(fechaCorta(r.fecha))}</td><td>${r.turno}</td><td><b>${esc(r.maquina)}</b></td>
         <td>${esc(r.supervisorNombre || '')}</td><td>${opsCel(r)}</td>
         <td class="num">${n0((r.L || 0) + (r.prueba ? r.prueba.L || 0 : 0))}${r.prueba ? '<div class="mini">incl. prueba</div>' : ''}</td>
         <td class="num">${n0((r.P || 0) + (r.prueba ? r.prueba.P || 0 : 0))}</td>
@@ -5482,7 +5446,7 @@ function nombresDelPadron(claves){
   Promise.all(faltan.map(k => personaDe(k).then(p => { TB.padron[k] = p ? p.nombre : ''; })))
     .then(() => {
       if(TB.listo && !$('pg-tablero').classList.contains('hide')) pintarTablero();
-      if(RP.desde && !$('pg-reportes').classList.contains('hide') && $('rp-estado').value !== 'anulado') pintarReportes();
+      if(RP.mes && !$('pg-reportes').classList.contains('hide') && $('rp-estado').value !== 'anulado') pintarReportes();
     });
 }
 /**
@@ -6147,7 +6111,7 @@ function pintarMaquinasTablero(cerrados, f){
 }
 function irAReportes(maq, mes){
   filtrosReportes();
-  if(mes){ $('rp-desde').value = mes + '-01'; $('rp-hasta').value = ultimoDiaMes(mes); }    // v1.24.0: el mes completo
+  if([...$('rp-mes').options].some(o => o.value === mes)) $('rp-mes').value = mes;
   const m = CAT.maquinas[maq];
   $('rp-area').value = m ? m.area : ''; llenarMaqReportes(); $('rp-maq').value = maq; $('rp-estado').value = '';
   RP.f = {}; RP.orden = null;                                // SPEC-012: se ve todo lo de esa máquina
@@ -7306,8 +7270,8 @@ function abrirExportar(){
   abrirModal(`<div class="modal-t">Exportar a Excel</div>
     <div class="mini">Formato «Base de datos»: una hoja por área con las mismas columnas y el mismo orden que el Excel 2026, un renglón por OP.
       Al final van las columnas nuevas (detalle de paros y merma, causa y explicación del turno) y hojas con turnos no trabajados, explicaciones y acciones.</div>
-    <div class="row"><div><label>Desde</label><select id="ex-desde">${meses.map(m => `<option value="${m}" ${m === (RP.desde || '').slice(0, 7) ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
-      <div><label>Hasta</label><select id="ex-hasta">${meses.map(m => `<option value="${m}" ${m === (RP.hasta || '').slice(0, 7) ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div></div>
+    <div class="row"><div><label>Desde</label><select id="ex-desde">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
+      <div><label>Hasta</label><select id="ex-hasta">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div></div>
     ${sesion.rol === 'ADMIN' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ex-anul"> Incluir anulados</label>' : ''}
     <div class="mini" id="ex-estado"></div>
     <div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cancelar</button><button class="btn" id="ex-ok">Exportar</button></div>`);

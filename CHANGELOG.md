@@ -7,6 +7,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.1] — 2026-12-29
+
+### Cambiado
+
+- **Reportes regresa al filtro de un mes** (se quitan Inicio y Fin de la
+  v1.24.0). Para sacar varios meses se usa «Exportar a Excel», que pide Desde
+  y Hasta; esa ventana no cambia.
+- Pendientes sigue quitada.
+
+### Pruebas
+
+- `reportes` vuelve a 51 casos. Todas pasan.
+
+---
+
 ## [1.24.0] — 2026-12-29
 
 ### Quitado

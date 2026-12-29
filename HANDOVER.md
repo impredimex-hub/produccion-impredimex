@@ -2,7 +2,7 @@
 
 Guía técnica para quien mantenga la aplicación.
 
-**Versión de la aplicación:** 1.24.0
+**Versión de la aplicación:** 1.24.1
 **Última actualización de este documento:** 29 de diciembre de 2026
 **Desarrollo original:** Victor Moreno
 
@@ -193,7 +193,7 @@ Si cambian las reglas: editar `herramientas/reglas.js`, regenerar
 | `pruebas/analisis-op.test.js` | Captura v1.23.0: pestañas de indicadores por OP, «¿Por qué no se cumplió?» por OP (pestañas, qué falta por OP, causa del turno, borrador, detalle, cierre y Excel), turno que cumple con una OP debajo, «Turno completo» por el tiempo sin OP, el rato de en medio al dar «Siguiente», la ventana que no pierde lo capturado si se guarda abierta, Comedor 15/30/45, merma en 0 y un borrador con el análisis de antes (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/analisis-op.test.js` |
 | `pruebas/acondicionado.test.js` | Acondicionado (SPEC-020): cumplimiento sin merma en kg, turnos de 12 horas, gramaje y metros por kg, piezas a metros, merma estimada, merma de otro proceso, propuesta de jornada, el sábado en Turnos por capturar, «Cargar catálogo de acondicionado» sin pisar lo editado, unidad de merma con fecha, materiales y tablero (53 casos) | `NODE_PATH=$(npm root -g) node pruebas/acondicionado.test.js` |
 | `pruebas/importar-acond.test.js` | Importación del Excel de acondicionado (SPEC-020): sin catálogo no importa, encabezados en otros renglones, máquinas mal escritas, avisos, jornada de 12 horas, columnas que se suman, BASE DE DATOS, merma de otro proceso, corte en metros, no duplica, Recalcular y Deshacer (22 casos; 27 con `EXCEL_ACOND`, el archivo real) | `NODE_PATH=$(npm root -g) node pruebas/importar-acond.test.js` |
-| `pruebas/reportes.test.js` | La lista de Reportes (SPEC-012, v1.12.0): columna Operador (padrón, dos operadores, sin desglose de antes de la v1.7.0 que se arma y guarda el administrador), filtros de lista de Fecha, Supervisor, Operador y Causa principal que se acotan entre sí, «(vacías)» y «Sin explicar», «Quitar filtros», ordenar de mayor a menor y regresar al orden original, cambio de mes, anulados, «Ver reportes» del tablero, supervisor y teléfono, y el periodo de Inicio a Fin (v1.24.0) (59 casos) | `NODE_PATH=$(npm root -g) node pruebas/reportes.test.js` |
+| `pruebas/reportes.test.js` | La lista de Reportes (SPEC-012, v1.12.0): columna Operador (padrón, dos operadores, sin desglose de antes de la v1.7.0 que se arma y guarda el administrador), filtros de lista de Fecha, Supervisor, Operador y Causa principal que se acotan entre sí, «(vacías)» y «Sin explicar», «Quitar filtros», ordenar de mayor a menor y regresar al orden original, cambio de mes, anulados, «Ver reportes» del tablero, supervisor y teléfono (51 casos) | `NODE_PATH=$(npm root -g) node pruebas/reportes.test.js` |
 | `pruebas/departamentos.test.js` | Lo que ve cada supervisor según su departamento (SPEC-002): Acondicionado, Operaciones (escrito en minúsculas), sin departamento, Consulta y administrador; Captura, sin Pendientes (v1.24.0), Reportes, exportación, Tablero, rechazos de Calidad y Acciones; Catálogos cambia el departamento de un área y de una máquina, y solo guarda lo que se aparta de lo de inicio (46 casos) | `NODE_PATH=$(npm root -g) node pruebas/departamentos.test.js` |
 | `pruebas/cambiar-turno.test.js` | Pasar el reporte a otro turno (SPEC-004): aviso de qué turno son las horas, «Pasar al turno», «Cambiar turno» a mano, el turno anterior queda libre (reporte, resumen y acumulado de la OP) con las reglas reales, destino ocupado, no trabajado, plazo, turno que no empieza, falla de envío, borrador sin enviar y la fecha del turno 3 (35 casos) | `NODE_PATH=$(npm root -g) node pruebas/cambiar-turno.test.js` |
 | `pruebas/calidad.test.js` | Rechazos de Calidad en el tablero (SPEC-014): máquina que genera, nómina limpia, solo el rechazo, registros viejos de un solo defecto, máquinas que no son de Producción, tarjetas, tendencia, por máquina, filtros, reporte del operador y «Mi reporte», Calidad caída, consulta y cómo se calcula (35 casos) | `NODE_PATH=$(npm root -g) node pruebas/calidad.test.js` |
@@ -219,9 +219,8 @@ El modelo está en el Anexo A de `SPECS.md`. Lo esencial:
   (`prod/resumen/…`), los acumulados de cada OP (`prod/ops/…`) y, si hubo
   falla, la lista de componentes de la máquina.
 - La app nunca descarga el historial completo (R5). Turnos por capturar
-  escucha los resúmenes del turno; Reportes lee los resúmenes del periodo
-  (Inicio a Fin, 12 meses o menos, solo esos días); solo Exportar e Importar
-  leen reportes completos, mes por mes.
+  escucha los resúmenes del turno; Reportes lee los resúmenes de un mes; solo
+  Exportar e Importar leen reportes completos, mes por mes.
 - Con 2025 y 2026 importados la base pesa unos 17 MB. El plan gratuito da 1 GB
   de almacenamiento y 10 GB de descarga al mes.
 
