@@ -32,7 +32,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok((await txt(p, '#login-err')) === 'Esta cuenta está dada de baja.', 'dado de baja: ' + await txt(p, '#login-err'));
     await p.fill('#in-nom', '900'); await p.fill('#in-pwd', 'clave900'); await p.click('#btn-entrar'); await espera(p, 800);
     const nav = await p.$$eval('#nav button', x => x.map(e => e.textContent));
-    ok(JSON.stringify(nav) === JSON.stringify(['Tablero','Pendientes','Reportes','Acciones']), 'sin papel entra como Consulta: ' + nav);
+    ok(JSON.stringify(nav) === JSON.stringify(['Tablero','Reportes','Acciones']), 'sin papel entra como Consulta: ' + nav);
     ok((await txt(p, '#b-rol')) === 'Consulta', 'papel en el panel');
     ok(p.errores.length === 0, 'sin errores de JavaScript ' + p.errores);
     await p.close();
@@ -54,7 +54,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(claves.join() === 'FL1,FL2,FL3,FL4,RT6,RT7,LAM1,DEP1' && /Turno 2/.test(await p.$eval('#mt-turno', e => e.selectedOptions[0].textContent)) && /Martes 08\/12\/2026/.test(await txt(p, '.mt-fecha')),
       'las máquinas del turno, con Laminadora 1 y Depuradora 1 y sin RT5, que no lo tiene: ' + claves);
     await p.fill('#mt-fecha', '2026-12-07'); await espera(p, 400);
-    ok(/Atrasado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-07','FL1',2"]`, e => e.textContent)), 'tocando la fecha, otro día: el turno que ya venció en Pendientes sale atrasado');
+    ok(/Atrasado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-07','FL1',2"]`, e => e.textContent)), 'tocando la fecha, otro día: el turno que ya venció sale atrasado');
     await p.fill('#mt-fecha', '2026-12-08'); await p.selectOption('#mt-turno', '1'); await espera(p, 400);
     ok(/Por capturar · vence el 09\/12 a las 23:59/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`, e => e.textContent)), 'tocando el turno, otro turno: cada máquina dice en qué va y cuándo vence');
     await p.click(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`); await espera(p, 700);
@@ -263,28 +263,19 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await tarde.close();
   }
 
-  // ── 4. Pendientes y no trabajados (SPEC-010) ──
+  // ── 4. Turnos no trabajados (SPEC-010), desde Captura: v1.24.0 quitó la pestaña Pendientes ──
   {
     const p = sup;
-    await p.click('#nav button:has-text("Pendientes")'); await espera(p, 500);
-    const celda = (m, t) => p.$eval(`.celda[onclick="clicCelda('2026-12-08','${m}',${t})"]`, e => e.className + '|' + e.textContent).catch(() => null);
-    ok(/debajo/.test(await celda('FL1', 1)), 'FL1 turno 1: debajo del objetivo');
-    ok(/espera\|por capturar/.test(await celda('FL2', 2)), 'turno en curso: por capturar');
-    ok(/espera\|por venir/.test(await celda('FL2', 3)), 'turno que no empieza: por venir');
-    ok(/falta/.test(await p.$eval(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`, e => e.className)), 'turno vencido sin registro: rojo');
-    ok(/na/.test(await celda('RT5', 1)), 'RT5 no tiene turnos esperados');
-    await p.click(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`); await espera(p, 200);
-    await p.click('text=No se trabajó'); await espera(p, 200);
-    await p.selectOption('#nt-causa', 'falta_personal'); await espera(p, 100);
-    await p.fill('.nt-det[data-d="persona_cubrir"]', 'Prensista de FL2'); await p.click('#nt-ok'); await espera(p, 500);
-    ok(/nt\|no trabajado/.test(await p.$eval(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`, e => e.className + '|' + e.textContent)), 'se marca no trabajado y la cuadrícula se actualiza');
-    const res = await txt(p, '#pend-resumen');
-    ok(/no trabajados/.test(res), 'resumen de pendientes: ' + res);
-    // Capturar un turno marcado como no trabajado quita la marca
-    await p.click(`.celda[onclick="clicCelda('2026-12-07','FL2',1)"]`); await espera(p, 200);
-    await p.click('#modal .btn-2:has-text("Cancelar")'); await espera(p, 100);
+    ok(!(await p.$('#nav button:has-text("Pendientes")')) && !(await p.$('#pg-pendientes')), 'ya no hay pestaña Pendientes');
     await p.click('#nav button:has-text("Captura")'); await espera(p, 200);
     await p.fill('#mt-fecha', '2026-12-07'); await p.selectOption('#mt-turno', '1'); await espera(p, 400);
+    ok(/Atrasado/.test(await p.$eval('.mt-maq[data-k="FL2"]', e => e.textContent)), 'el turno vencido sin registro sale atrasado en Turnos por capturar');
+    await p.click(`.mt-maq[onclick*="'2026-12-07','FL2',1"]`); await espera(p, 600);
+    await p.click('[data-c="noTrabajado"]'); await espera(p, 200);
+    await p.selectOption('#nt-causa', 'falta_personal'); await espera(p, 100);
+    await p.fill('.nt-det[data-d="persona_cubrir"]', 'Prensista de FL2'); await p.click('#nt-ok'); await espera(p, 600);
+    ok(/No se trabajó · falta de personal/.test(await p.$eval('.mt-maq[data-k="FL2"]', e => e.textContent)), 'se marca no trabajado desde la captura y la lista se actualiza');
+    // Capturar un turno marcado como no trabajado quita la marca
     await p.click(`.mt-maq[onclick*="'2026-12-07','FL2',1"]`); await espera(p, 200);
     ok(/No se trabajó · falta de personal/.test(await p.$eval('.mt-maq[data-k="FL2"]', e => e.textContent)) && !!(await p.$('#nt-capturar')), 'en la lista abre su registro, con «Sí se trabajó: capturar el reporte»');
     await p.click('#nt-capturar'); await espera(p, 500);
@@ -538,8 +529,6 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const s1 = await abrir(b, '1237', {fecha: HOY, db: viejo});
     await s1.click('#nav button:has-text("Reportes")'); await espera(s1, 400);
     ok(!(await s1.$('#rp-estado option[value="anulado"]')) && !(await s1.$$eval('#rp-lista tr.clic', x => x.length)), 'el supervisor no ve anulados ni la opción');
-    await s1.click('#nav button:has-text("Pendientes")'); await espera(s1, 300);
-    ok(!/anulado/.test(await txt(s1, '#pg-pendientes') || ''), 'Pendientes no muestra el anulado');
     await s1.click('#nav button:has-text("Captura")'); await espera(s1, 200);
     await abrirReporte(s1, 'FLEXO', 'FL2', '2026-12-08', 2);
     ok(/reporte anulado con la versión anterior/.test(await txt(s1, '#cap-reporte') || ''), 'supervisor: el anulado viejo no se abre');
@@ -697,8 +686,8 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     anchos.push(await p.evaluate(() => document.documentElement.scrollWidth));
     ok(anchos.every(x => x <= 392), 'en el teléfono no hay desplazamiento lateral en ningún paso: ' + anchos);
     await p.screenshot({path: '/tmp/p-telefono-nuevo.png', fullPage: true});
-    await p.click('#nav button:has-text("Pendientes")'); await espera(p, 500);
-    await p.screenshot({path: '/tmp/p-pendientes-tel.png', fullPage: true});
+    await p.click('#nav button:has-text("Reportes")').catch(() => {}); await espera(p, 500);
+    await p.screenshot({path: '/tmp/p-reportes-tel.png', fullPage: true});
     ok(p.errores.length === 0, 'teléfono sin errores ' + p.errores);
     await p.close();
   }

@@ -87,9 +87,7 @@ const rechazos = p => p.evaluate(() => {
     ok(igual(c.maqs.DEPURADO, ['DEP2']), 'en Depurado, solo DEP2: ' + c.maqs.DEPURADO);
     ok(igual(c.maqs.PEGADO, ['PEG1']) && igual(c.maqs.CORTE, ['COR1']) && igual(c.maqs.REFILADO, ['REF1']), 'sus máquinas de acondicionado');
     ok(c.mtSuyas && !c.mt.some(k => /^(FL|RT|LAM|DEP1|OME)/.test(k)), 'Mis turnos: solo sus máquinas: ' + c.mt.join(', '));
-    await ir(p, 'Pendientes');
-    const pend = await txt(p, '#pg-pendientes');
-    ok(/DEP2/.test(pend) && /PEG1/.test(pend) && !/FL1|RT7|LAM1|DEP1|OME1/.test(pend), 'Pendientes: solo sus máquinas');
+    ok(!(await p.$('#nav button:has-text("Pendientes")')), 'ya no hay pestaña Pendientes (v1.24.0)');
     ok(igual(await reportesMaq(p), ['DEP2', 'PEG1', 'REF1']), 'Reportes: solo sus turnos');
     ok(igual(await opciones(p, '#rp-area'), ['Todas', 'Depurado', 'Refilado', 'Pegado', 'Revisado', 'Corte']), 'Reportes: el filtro de área trae solo las suyas');
     ok(igual(await valores(p, '#rp-maq'), ['REF1', 'REV5', 'DEP2', 'PEG1', 'COR1']), 'y el de máquina (también las inactivas, por lo histórico): ' + (await valores(p, '#rp-maq')).join(', '));

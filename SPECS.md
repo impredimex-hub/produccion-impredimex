@@ -257,7 +257,6 @@ Decisión del 14 de diciembre de 2026: el supervisor ve según el campo
   ven los dos, cada uno con su máquina.
 - **Dónde aplica:**
   - Captura: áreas y máquinas.
-  - Pendientes.
   - Reportes: la lista, sus filtros y la exportación a Excel.
   - Tablero: indicadores, gráficas, operadores, rechazos de Calidad y «Mi
     reporte».
@@ -746,7 +745,14 @@ El supervisor, al cerrar el turno.
 
 # SPEC-010 — Pendientes y turnos no trabajados
 
-**Estado:** implementado (v1.0.0)
+**Estado:** implementado (v1.0.0). **La pestaña Pendientes se quitó en la
+v1.24.0** (decisión del 29 de diciembre de 2026: ya no era funcional). Lo que
+falta por capturar se ve en Captura → Turnos por capturar (SPEC-021), con sus
+estados (por capturar, en borrador, atrasado, no trabajado), y ahí se marca un
+turno como no trabajado: al abrir una máquina sin datos, «Este turno no se
+trabajó». Las reglas de abajo siguen: los turnos esperados, las causas, el
+plazo. El papel Consulta ya no tiene esa cuadrícula; ve Tablero, Reportes y
+Acciones.
 
 ### Por qué
 Hoy un turno que no se trabajó simplemente no aparece. El diagnóstico tuvo que
@@ -754,7 +760,7 @@ deducir que ROTO 6 cubrió 58% de sus turnos. Meta del plan: 100% de turnos
 programados con registro.
 
 ### Flujo principal
-1. La pantalla **Pendientes** muestra una cuadrícula del día y del anterior:
+1. (Hasta la v1.23.0) La pantalla **Pendientes** mostraba una cuadrícula del día y del anterior:
    máquinas por turno esperado según su esquema (SPEC-004).
 2. Cada casilla dice: capturado, en borrador, cerrado debajo del objetivo, no
    trabajado (con causa) o **sin registro**.
@@ -859,6 +865,17 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
 
 Decisión del 13 de diciembre de 2026.
 
+- **Periodo: Inicio y Fin** (v1.24.0, decisión del 29 de diciembre de 2026).
+  En lugar del mes, dos fechas. Al entrar: del primer día del mes a hoy.
+  - Se leen los resúmenes de cada mes que toca el periodo, solo los días del
+    periodo. Un periodo puede cruzar meses o años, de **12 meses o menos**;
+    si es más largo, la app lo dice y no lee nada.
+  - Si «Inicio» es después de «Fin», lo dice y no muestra nada.
+  - La cuenta dice el periodo: «6 reportes del 01/12/2026 al 10/12/2026».
+  - «Mostrar: Anulados» trae los anulados del periodo.
+  - «Ver reportes» del tablero pone el mes completo de ese tablero.
+  - Exportar propone los meses del periodo (sigue exportando por meses).
+
 - **Columnas:** Fecha, T, Máquina, Supervisor, **Operador**, Producido, Paros,
   Velocidad, Disp., Product., Merma, Causa principal y Estado.
 - **Operador:** los operadores del turno, uno por renglón, sin las corridas de
@@ -876,8 +893,8 @@ Decisión del 13 de diciembre de 2026.
   - Un turno con dos operadores aparece con cualquiera de los dos.
   - El filtro activo se marca en azul y la cuenta dice «N de M reportes».
     «Quitar filtros» los limpia.
-  - Al cambiar de mes se limpia el de Fecha; los demás se quedan. «Ver
-    reportes» del tablero los limpia todos.
+  - Al cambiar el periodo se limpia el de Fecha si esa fecha ya no está en
+    él; los demás se quedan. «Ver reportes» del tablero los limpia todos.
 - **Ordenar** Producido, Paros, Velocidad, Disp., Product. y Merma:
   - El primer clic en el encabezado pone el dato mayor arriba.
   - El segundo clic regresa al orden original (lo más reciente arriba).
@@ -1269,8 +1286,8 @@ Reglas:
 
 Medido al importar 2025 y 2026 completos: 17.4 MB los dos años (reportes 12.4,
 resúmenes 3.8, acumulados de OP 1.1). El plan gratuito da 1 GB.
-El tablero y Reportes leen los resúmenes de un mes (unos 150 KB), no los
-reportes.
+El tablero lee los resúmenes de un mes (unos 150 KB) y Reportes los del
+periodo elegido (12 meses o menos, v1.24.0), no los reportes.
 
 En las pruebas con esos dos archivos, la productividad que calcula la app
 coincidió con la del Excel en 4,752 de 4,756 renglones de 2025.
@@ -1453,8 +1470,8 @@ en cada reporte** (`jornada`: 8 o 12):
   (`fueraDeTurno` con jornada). Dentro del reporte se puede cambiar.
 - La producción esperada sale de los minutos capturados; la disponibilidad
   objetivo es la del turno 1 o 2.
-- Pendientes: si el viernes la máquina trabajó de 12 horas, el sábado solo
-  espera el turno 1.
+- Turnos por capturar (antes Pendientes): si el viernes la máquina trabajó
+  de 12 horas, el sábado solo espera el turno 1.
 - Impresión no cambia: un turno de 12 horas se captura como dos reportes.
 
 ### Catálogo

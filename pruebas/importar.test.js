@@ -67,7 +67,7 @@ const contar = (a, filtro) => { let n = 0; Object.values((a.prod || {}).reportes
 
   // Reportes de un mes importado y exportación
   await p.click('#nav button:has-text("Reportes")'); await espera(p, 300);
-  await p.selectOption('#rp-mes', '2026-03'); await espera(p, 800);
+  await p.fill('#rp-desde', '2026-03-01'); await p.fill('#rp-hasta', '2026-03-31'); await p.dispatchEvent('#rp-hasta', 'change'); await espera(p, 800);
   const nFilas = await p.$$eval('#rp-lista tr.clic', x => x.length);
   ok(nFilas > 300, 'marzo 2026 se ve en Reportes: ' + nFilas + ' turnos');
   await p.click('#rp-lista tr.clic >> nth=0'); await espera(p, 600);

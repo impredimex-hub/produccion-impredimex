@@ -188,18 +188,18 @@ const analisis = async p => { await aAnalisis(p); return solo(await txt(p, '.an-
     await p.close();
   }
 
-  // ── 6. Pendientes: sábado de una semana de 12 horas ──
+  // ── 6. Turnos por capturar: sábado de una semana de 12 horas (v1.24.0: antes en Pendientes) ──
   {
     const db = base({resumen: {'2026-12': {
       '2026-12-11_PEG1_1': {area: 'PEGADO', maquina: 'PEG1', fecha: '2026-12-11', turno: 1, estado: 'cerrado', origen: 'app', jornada: 12, tramos: 1, L: 1, M: 720, P: 0, ind: {}},
       '2026-12-11_PEG2_1': {area: 'PEGADO', maquina: 'PEG2', fecha: '2026-12-11', turno: 1, estado: 'cerrado', origen: 'app', jornada: 8, tramos: 1, L: 1, M: 480, P: 0, ind: {}}}}});
     const p = await abrir(b, '1237', opciones(db, new Date(2026, 11, 13, 10).getTime()));
-    await p.click('#nav button:has-text("Pendientes")'); await espera(p, 300);
-    await p.fill('#pend-fecha', '2026-12-12'); await p.dispatchEvent('#pend-fecha', 'change'); await espera(p, 600);
-    const fila = k => p.$$eval('.cuad tr', (trs, k) => { const tr = trs.find(x => x.querySelector('td.maq') && x.querySelector('td.maq').textContent === k); return tr ? [...tr.querySelectorAll('button')].map(b => b.textContent) : null; }, k);
-    const p1 = await fila('PEG1'), p2 = await fila('PEG2');
-    ok(p1 && p2 && /sin registro/.test(p1[0]) && p1[1] === '—' && /sin registro/.test(p2[1]),
-      'el sábado después de un viernes de 12 horas solo espera el turno 1: ' + JSON.stringify([p1, p2]));
+    await p.click('#nav button:has-text("Captura")'); await espera(p, 300);
+    const lista = async t => { await p.fill('#mt-fecha', '2026-12-12'); await p.dispatchEvent('#mt-fecha', 'change'); await p.selectOption('#mt-turno', String(t)); await espera(p, 600);
+      return p.$$eval('#cap-turnos .mt-maq', x => x.map(e => e.dataset.k)); };
+    const t1 = await lista(1), t2 = await lista(2);
+    ok(t1.includes('PEG1') && t1.includes('PEG2') && !t2.includes('PEG1') && t2.includes('PEG2'),
+      'el sábado después de un viernes de 12 horas solo espera el turno 1: ' + JSON.stringify({t1: t1.filter(k => /PEG/.test(k)), t2: t2.filter(k => /PEG/.test(k))}));
     await p.close();
   }
 

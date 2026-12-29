@@ -7,6 +7,38 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.0] — 2026-12-29
+
+### Quitado
+
+- **La pestaña Pendientes** (ya no era funcional). Lo que falta por capturar
+  se ve en Captura → Turnos por capturar, con sus estados, y ahí se marca un
+  turno como no trabajado («Este turno no se trabajó»). El papel Consulta ve
+  Tablero, Reportes y Acciones.
+
+### Cambiado
+
+- **Reportes: Inicio y Fin en lugar del mes.** Dos fechas; al entrar, del
+  primer día del mes a hoy. Un periodo puede cruzar meses (12 meses o menos)
+  y se leen solo esos días. Si «Inicio» es después de «Fin», lo dice. La
+  cuenta dice el periodo; «Mostrar: Anulados» trae los del periodo; «Ver
+  reportes» del tablero pone el mes completo; Exportar propone los meses del
+  periodo.
+
+### Reglas
+
+- Sin cambios.
+
+### Pruebas
+
+- `reportes` llega a 59 casos (periodo de dos meses, fecha que se queda o se
+  quita, Inicio después de Fin, más de 12 meses, exportar). `app` (203),
+  `departamentos` y `acondicionado` ya no usan Pendientes: el turno no
+  trabajado y el sábado de 12 horas se prueban en Turnos por capturar. Todas
+  pasan.
+
+---
+
 ## [1.23.0] — 2026-12-29
 
 Cambios en Captura pedidos al probar la versión de prueba (29 de diciembre de

@@ -57,6 +57,12 @@ const filtrar = async (p, c, etiqueta) => {
   await p.selectOption(`#rp-lista select[data-filtro="${c}"]`, v); await espera(p, 150);
 };
 const ordenar = async (p, k) => { await p.click(`#rp-lista button[data-orden="${k}"]`); await espera(p, 150); };
+// v1.24.0: el periodo de Inicio a Fin (lo último que se pidió es lo que se ve)
+const periodo = async (p, desde, hasta) => {
+  await p.fill('#rp-desde', desde); await p.fill('#rp-hasta', hasta); await p.dispatchEvent('#rp-hasta', 'change');
+  await p.waitForFunction(([d, h]) => (RP.desde === d && RP.hasta === h && !/Cargando/.test(document.getElementById('rp-lista').textContent)) || !!document.getElementById('rp-aviso'), [desde, hasta]);
+  await espera(p, 200);
+};
 const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2026-12-08_FL2_1', '2026-12-07_FL1_2', '2026-12-07_FL1_1'];
 
 (async () => {
@@ -83,7 +89,9 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
     const a = await arbol(p);
     ok(a.prod.resumen['2026-12']['2026-12-09_FL1_1'].operadores['1502'].L === 10000, 'y el administrador lo deja guardado en el resumen');
     ok(f['2026-12-07_FL1_1'][3] === 'CABRERA MARTINEZ RICARDO' && f['2026-12-07_FL1_1'][5] === '20,000', 'Supervisor y Producido siguen en su lugar');
-    ok(/6 reportes en/.test(await txt(p, '#rp-cuenta')) && await p.$eval('#rp-quitar', e => e.classList.contains('hide')), 'cuenta sin filtros y sin «Quitar filtros»');
+    ok(await p.inputValue('#rp-desde') === '2026-12-01' && await p.inputValue('#rp-hasta') === '2026-12-10' && !(await p.$('#rp-mes')),
+      'v1.24.0: en lugar del mes, Inicio y Fin; al entrar, del primer día del mes a hoy');
+    ok(/^6 reportes del 01\/12\/2026 al 10\/12\/2026$/.test(await txt(p, '#rp-cuenta')) && await p.$eval('#rp-quitar', e => e.classList.contains('hide')), 'cuenta sin filtros y sin «Quitar filtros»: ' + await txt(p, '#rp-cuenta'));
 
     // ── Listas del encabezado ──
     ok(JSON.stringify(await opciones(p, 'fecha')) === JSON.stringify(['Todas', 'Mié 9 dic', 'Mar 8 dic', 'Lun 7 dic']), 'Fecha: las del mes, la más reciente primero');
@@ -97,7 +105,7 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
     // ── Filtrar ──
     await filtrar(p, 'op', 'ADRIAN GUADALUPE SOSA BAUTISTA');
     ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-08_RT7_1', '2026-12-07_FL1_1']), 'por operador: también el turno donde fue uno de dos');
-    ok(/^2 de 6 reportes en/.test(await txt(p, '#rp-cuenta')) && !(await p.$eval('#rp-quitar', e => e.classList.contains('hide'))), '«2 de 6» y aparece «Quitar filtros»');
+    ok(/^2 de 6 reportes del /.test(await txt(p, '#rp-cuenta')) && !(await p.$eval('#rp-quitar', e => e.classList.contains('hide'))), '«2 de 6» y aparece «Quitar filtros»');
     ok(await p.$eval('#rp-lista select[data-filtro="op"]', e => e.classList.contains('activo')) && !(await p.$eval('#rp-lista select[data-filtro="sup"]', e => e.classList.contains('activo'))),
       'el filtro activo se marca');
     ok(JSON.stringify(await opciones(p, 'fecha')) === JSON.stringify(['Todas', 'Mar 8 dic', 'Lun 7 dic']) && JSON.stringify(await opciones(p, 'causa')) === JSON.stringify(['Todas', 'Sin explicar', '(vacías)']),
@@ -159,16 +167,28 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
     ok(/ERICK/.test(await txt(p, '#modal-box') || ''), 'el renglón abre su reporte');
     await p.click('#modal-box button:has-text("Cerrar")'); await espera(p, 150);
 
-    // ── Cambiar de mes: la fecha se limpia, lo demás se queda ──
+    // ── Cambiar el periodo (v1.24.0): la fecha que ya no está se limpia, lo demás se queda ──
     await filtrar(p, 'sup', null);
     await filtrar(p, 'op', 'ADRIAN GUADALUPE SOSA BAUTISTA');
     await filtrar(p, 'fecha', 'Lun 7 dic');
-    await p.selectOption('#rp-mes', '2026-11'); await p.waitForFunction(() => /noviembre/i.test(document.getElementById('rp-cuenta').textContent));
-    await espera(p, 200);
-    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-11-30_FL1_1']) && await p.$eval('#rp-lista select[data-filtro="fecha"]', s => s.value === ''),
-      'otro mes: se quita el filtro de fecha y se queda el de operador');
-    await p.selectOption('#rp-mes', '2026-12'); await p.waitForFunction(() => /diciembre/i.test(document.getElementById('rp-cuenta').textContent));
-    await espera(p, 200);
+    await periodo(p, '2026-11-01', '2026-11-30');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-11-30_FL1_1']) && await p.$eval('#rp-lista select[data-filtro="fecha"]', s => s.value === '')
+      && /^1 de 1 reporte del 01\/11\/2026 al 30\/11\/2026$/.test(await txt(p, '#rp-cuenta')), 'otro periodo: se quita el filtro de fecha y se queda el de operador: ' + await txt(p, '#rp-cuenta'));
+    await filtrar(p, 'fecha', 'Lun 30 nov');
+    await periodo(p, '2026-11-30', '2026-12-07');
+    ok(await p.$eval('#rp-lista select[data-filtro="fecha"]', s => s.value) === '2026-11-30', 'una fecha que sigue en el periodo se queda');
+    await filtrar(p, 'fecha', null);
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-07_FL1_1', '2026-11-30_FL1_1']) && JSON.stringify(await opciones(p, 'fecha')) === JSON.stringify(['Todas', 'Lun 7 dic', 'Lun 30 nov']),
+      'un periodo de dos meses junta los dos, solo con los días del periodo');
+    ok(/verDetalle\('2026-11-30_FL1_1','2026-11'\)/.test(await p.$eval('#rp-lista tr[onclick*="2026-11-30_FL1_1"]', e => e.getAttribute('onclick'))), 'cada renglón abre su reporte en su mes');
+    await p.click('button:has-text("Exportar a Excel")'); await espera(p, 200);
+    ok(await p.inputValue('#ex-desde') === '2026-11' && await p.inputValue('#ex-hasta') === '2026-12', 'exportar propone los meses del periodo');
+    await p.click('#modal-box button:has-text("Cancelar")'); await espera(p, 150);
+    await periodo(p, '2026-12-09', '2026-12-01');
+    ok(/«Inicio» es después de «Fin»/.test(await txt(p, '#rp-aviso') || '') && !(await p.$('#rp-lista tr.clic')) && await txt(p, '#rp-cuenta') === '', 'si «Inicio» es después de «Fin», lo dice y no muestra nada');
+    await periodo(p, '2025-01-01', '2026-12-10');
+    ok(/Elige un periodo de 12 meses o menos \(son 24\)/.test(await txt(p, '#rp-aviso') || ''), 'más de 12 meses: lo dice');
+    await periodo(p, '2026-12-01', '2026-12-10');
 
     // ── Anulados: sin filtros de columna ──
     await p.selectOption('#rp-estado', 'anulado'); await espera(p, 300);
@@ -181,6 +201,7 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
     await p.evaluate(() => irAReportes('FL1', '2026-12')); await espera(p, 400);
     ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-09_FL1_1', '2026-12-07_FL1_2', '2026-12-07_FL1_1'])
       && !(await p.$('#rp-lista select.th-filtro.activo')) && !(await p.$('#rp-lista button.th-orden.activo')), '«Ver reportes» del tablero: toda la máquina, en su orden');
+    ok(await p.inputValue('#rp-desde') === '2026-12-01' && await p.inputValue('#rp-hasta') === '2026-12-31', 'y el periodo es el mes completo');
     ok(JSON.stringify(await p.evaluate(() => window.__rechazos)) === '[]', 'ninguna escritura rechazada por las reglas');
     ok(p.errores.length === 0, 'sin errores ' + p.errores);
     await p.close();
