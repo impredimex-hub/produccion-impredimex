@@ -1524,7 +1524,8 @@ minutos. La merma de refilado de 2026 da 0.25%, contra 0.8% de objetivo.
 
 # SPEC-021 — Captura en tres pasos
 
-**Estado:** implementado (v1.16.0). Sustituye la pantalla de captura de
+**Estado:** implementado (v1.16.0; indicadores y análisis por OP, merma en 0
+y Comedor en v1.23.0). Sustituye la pantalla de captura de
 SPEC-006 y SPEC-007, y la ventana de SPEC-009. Lo que se guarda, las fórmulas,
 las reglas de la empresa, el tablero y los reportes no cambian.
 
@@ -1592,17 +1593,60 @@ Cada concepto se agrega en una ventana que pide la cantidad y, en ese momento,
 el detalle que exige (SPEC-005, con su mínimo): el botón no deja agregarlo
 hasta tenerlo y dice qué falta. Tocar un concepto de la lista lo corrige o lo
 quita.
+- **La ventana siempre agrega lo capturado** (v1.23.0). La app guarda sola
+  unos 4 segundos después de cada cambio y, al terminar, cambia los datos del
+  reporte por los que se enviaron. Antes, si eso pasaba con la ventana abierta,
+  «Agregar» anotaba en la copia vieja y el paro o la merma se perdía. Ahora la
+  ventana busca la OP en los datos vigentes al dar «Agregar» o «Quitar de la
+  lista». Lo mismo al poner el nombre del operador y lo que dice la galería de
+  etiquetas.
+- **Comedor** (v1.23.0, decisión del 29 de diciembre de 2026): los botones
+  rápidos son 15, 30 y 45 minutos. La caja para escribir otro tiempo se queda
+  para casos especiales. Los demás paros siguen con 5, 10, 15, 20, 30, 45, 60
+  y 90.
 - **Guardar OP.** Cada OP se guarda con el botón de abajo cuando no le falta
   nada (producción, detalle de cada concepto, paros dentro de su tiempo); la
   app pasa a la siguiente sin guardar. En la última, el botón guarda y pasa al
   análisis. Una OP guardada lleva `guardada: true`; **cualquier cambio en ella
   la deja sin guardar**, y el análisis se vuelve a cerrar hasta guardarla.
+- **Merma en 0** (v1.23.0): al guardar una OP sin merma, la app pregunta «La OP
+  no tiene merma. ¿Es correcto que la merma quede en 0?». **Sí, no hubo
+  merma** la guarda y anota `mermaCero: true` en la OP, para no volver a
+  preguntar aunque se guarde otra vez. **No, capturar merma** no la guarda y
+  abre la pestaña Merma de esa OP. Agregar merma quita la marca; si después se
+  quita toda, vuelve a preguntar. En todas las áreas.
 - En acondicionado la merma se captura igual, con lo propio del área y lo que
   viene de otro proceso por separado, en kg o metros según el área (SPEC-020).
 
 **3. Análisis y cierre.** El resultado del turno contra el objetivo (solo los
 indicadores que el área usa) y dónde se perdió el tiempo, por categoría y con
-la OP de cada paro. Si algo quedó debajo del objetivo:
+la OP de cada paro.
+- **Pestañas por OP** (v1.23.0): con dos o más OP que cuentan, la tarjeta de
+  indicadores tiene «Turno completo» (abierta al entrar) y una pestaña por OP
+  («OP 1 · 8», «OP 2 · 6»), con ✓ o ✗. Cada OP muestra sus indicadores contra
+  su objetivo, con «Cumple / Debajo». Es solo para verlas por separado: el
+  turno se evalúa completo. Cuenta solo lo que esa OP hizo en este turno; el
+  tiempo sin OP no es de ninguna OP y solo está en «Turno completo». Las
+  corridas de prueba no tienen pestaña. «¿Dónde se perdió el tiempo?» muestra
+  lo de la pestaña que se ve.
+
+Si el turno quedó debajo del objetivo, **«¿Por qué no se cumplió?» se explica
+por OP** (v1.23.0, decisión del 29 de diciembre de 2026):
+- Cada OP con algún indicador debajo (los suyos, en este turno) es un
+  apartado, aunque el turno cumpla ese indicador. Si el turno cumple, no se
+  pide nada, aunque una OP haya quedado debajo.
+- Lo que el turno tiene debajo y ninguna OP (lo bajó el tiempo sin OP) va en
+  un apartado **Turno completo**.
+- Con dos o más apartados, van en pestañas con • (falta) o ✓ (listo). Elegir
+  una OP en la tarjeta de indicadores abre su apartado, y al revés.
+- Cada apartado lleva su causa principal, sus sucesos y sus indicadores, con
+  las mismas reglas de abajo. La causa sugerida es la de esa OP.
+- Al intentar cerrar, la barra dice qué falta en cada OP («OP 2 · 6:
+  registrar al menos un suceso») y abre la primera a la que le falta.
+- **La causa del turno**, la que usa el tablero, es la del apartado donde se
+  perdió más tiempo: los paros de la OP; en «Turno completo», el tiempo sin OP.
+
+En cada apartado:
 - **Causa principal**: la sugerida (SPEC-009) y las categorías con tiempo en el
   turno como botones; las demás en «Otra causa…».
 - **Sucesos.** Cada cosa que pasó se registra por separado: **tipo de suceso**
@@ -1641,6 +1685,19 @@ mientras el turno está en borrador. Un reporte de antes de esta versión se
 corrige con el formato nuevo: su explicación entra como primer suceso. La
 exportación agrega la hoja **SUCESOS**, un renglón por suceso.
 
+Desde la v1.23.0 (por OP):
+- `noCumplimiento.secciones: {<OP o 'turno'>: {titulo, orden, op,
+  indicadores, causaPrincipal, causaSugerida}}`.
+- Cada suceso lleva `seccion` (la OP o `turno`) y `de` («OP 1 · 8»).
+- `causaPrincipal` y `causaSugerida` de arriba siguen siendo las del turno,
+  para el tablero y los reportes. Con varias OP, `explicacion` dice de qué OP
+  es cada parte.
+- El borrador es `analisis: {sec: {<OP o 'turno'>: {causa, sucesos}}}`. Uno de
+  antes (un solo análisis del turno) pasa al primer apartado.
+- La exportación: NO CUMPLIMIENTO lleva un renglón por OP explicada y SUCESOS
+  dice de qué OP es cada suceso. La columna **OP** va al final de las dos,
+  para no mover las de antes.
+
 ### Pantalla
 Misma captura en teléfono, tableta y computadora. En computadora cada OP va en
 una fila (se pasa de campo con Tab), la lista de paros y los botones para
@@ -1651,7 +1708,8 @@ concepto aparece al centro.
 
 # SPEC-022 — Jornadas de 12 horas y dónde se pierde la productividad
 
-**Estado:** implementado (v1.20.0).
+**Estado:** implementado (v1.20.0; turno de 12 horas en v1.22.0; el tiempo sin
+OP se pregunta al dar «Siguiente» desde v1.23.0).
 
 ### Por qué
 Decisión del 21 de diciembre de 2026. Se dio de baja un supervisor de
@@ -1691,7 +1749,7 @@ su operador y su horario.
   déjalo abierto. El supervisor de noche lo continúa desde las 18:00 y lo
   cierra».
 
-### Al cerrar: ¿lo que falta lo captura otro supervisor? (v1.22.0)
+### Lo que falta lo captura otro supervisor (v1.22.0; desde v1.23.0 en el paso 1)
 Decisión del 21 de diciembre de 2026, para no depender de que el supervisor
 elija bien «Mi jornada». Los casos son:
 
@@ -1704,23 +1762,21 @@ Comportamiento:
 
 - **Turno completo**: se cierra como siempre.
 - **Las OP no llegan al inicio o al fin del turno** (por los horarios de cada
-  turno): al dar **Cerrar turno**, la app pregunta «¿Lo que falta del turno lo
-  captura otro supervisor?». Dice el horario del turno y lo que falta.
-  - **Sí, es turno de 12 horas**: se guarda **sin cerrar**, marcado en
-    `continua: {porNomina, porNombre, en}`. Lo que se haya elegido como causa
-    de ese rato se quita. Regresa a la lista con «Listo: queda abierto para
-    que otro supervisor capture de 18:00 a 21:30 y lo cierre». No pide el
-    análisis: lo hace quien cierre el turno completo.
-  - **No, completar el turno**: regresa al paso 1, al rato sin OP, para
-    corregir las horas de la OP o decir por qué estuvo parada la máquina.
-  - Si ya dijo por qué estuvo parada: **No, la máquina estuvo parada** cierra
-    con eso (se ve lo que puso).
-  - **Cancelar** no hace nada.
-- Se pregunta después de guardar todas las OP. Un rato en medio del turno se
-  explica antes. Uno reabierto (SPEC-012) es solo de su supervisor: no se
-  pregunta y todo rato se explica.
-- En la barra de abajo: «Las OP no cubren de 18:00 a 21:30. Al cerrar te
-  preguntamos si lo captura otro supervisor (turno de 12 horas)».
+  turno). Desde la v1.23.0 se contesta en el paso 1, al dar «Siguiente», en el
+  rato sin OP. Antes se preguntaba con una ventana al cerrar.
+  - **Lo captura otro supervisor (turno de 12 horas)**: el supervisor guarda
+    sus OP y, en el análisis, el botón dice **Dejar el turno al otro
+    supervisor**. La tarjeta «Lo cierra el otro supervisor» reemplaza a
+    «¿Por qué no se cumplió?», y los indicadores dicen «Así va el turno». Al
+    darlo, se guarda **sin cerrar**, marcado en
+    `continua: {porNomina, porNombre, en}`, sin volver a preguntar. Regresa a
+    la lista con «Listo: queda abierto para que otro supervisor capture de
+    18:00 a 21:30 y lo cierre». El análisis lo hace quien cierre el turno
+    completo.
+  - **La máquina estuvo parada**: se elige la causa, como en cualquier rato
+    sin OP, y se cierra con eso.
+- Uno reabierto (SPEC-012) es solo de su supervisor: no tiene esa opción y
+  todo rato se explica.
 - **En Turnos por capturar**:
   - Quien lo dejó ve «Esperando a otro supervisor: falta de 18:00 a 21:30»,
     y no se le propone como siguiente. Si lo abre, le recuerda que lo dejó
@@ -1756,9 +1812,15 @@ Comportamiento:
   resumen se escribe igual.
 
 ### Tiempo del turno sin OP
-- Si las OP no cubren el turno completo, el paso 1 muestra **Cómo se cubrió el
-  turno**: una barra con cada OP y cada rato sin OP. Si capturaron dos
-  supervisores, también dice quién capturó cada OP.
+- **Se pregunta al dar «Siguiente: paros y merma»** (v1.23.0, decisión del 29
+  de diciembre de 2026). Mientras se captura no sale nada: antes, la barra y
+  las causas salían mientras se escribían las horas. Al dar «Siguiente» (o un
+  paso de arriba) con un rato sin explicar, la app no avanza: muestra la barra
+  y las preguntas, lleva al primer rato y la barra de abajo dice «Falta decir
+  por qué no trabajó la máquina de 13:00 a 14:00». Un rato ya explicado se
+  sigue viendo.
+- La barra **Cómo se cubrió el turno** muestra cada OP y cada rato sin OP. Si
+  capturaron dos supervisores, también dice quién capturó cada OP.
 - Cada rato sin OP de 10 minutos o más pregunta **¿Por qué no trabajó?**:
 
   | Causa | Pide | Cuenta como | Disponibilidad |
@@ -1769,13 +1831,13 @@ Comportamiento:
   | Sin materia prima | Qué faltó (opcional) | Tiempo muerto por fallas | Se le cuenta |
   | Otra | Qué pasó (10 letras o más) | Tiempo muerto por fallas | Se le cuenta |
 
-- Se puede pasar a Paros y merma sin explicarlo. Una corrección de un turno
-  cerrado no lo pide.
-- **Un rato en medio del turno** se explica antes de cerrar.
-- **El del inicio o el final del turno** se pregunta al cerrar (v1.22.0, abajo).
-  Su panel dice: «Si lo captura otro supervisor (turno de 12 horas), déjalo
-  así: al cerrar te lo preguntamos. Si la máquina estuvo parada, elige por
-  qué».
+- **El del inicio o el final del turno** pregunta «¿Lo captura otro supervisor
+  o por qué no trabajó?» y tiene una opción más: **Lo captura otro supervisor
+  (turno de 12 horas)** (v1.23.0, abajo). Se guarda como `otro: true`, no se
+  cuenta en los indicadores ni en la estadística, y deja avanzar.
+- Un turno cerrado no guarda esa marca. Una corrección de un turno cerrado no
+  pide los ratos sin OP. Si un borrador abre directo en paros o en el análisis
+  con un rato sin explicar, se pide al cerrar.
 - **Cálculo** (SPEC-008): el rato explicado es tiempo de la máquina parada.
   Entra al tiempo del turno y a los paros del turno, no a los de una OP.
   - Si no se le cuenta (falta de personal o sin programa), va en lo que no se

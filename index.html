@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.22.0';
+  const VERSION = '1.23.0';
 </script>
 
 <style>
@@ -508,12 +508,6 @@ select.mt-pick{padding-right:30px}
 .hueco label{margin-top:10px}
 .causa.chica{min-height:38px;font-size:13px;padding:5px 12px}
 .hueco-cuenta{margin-top:10px;font-size:12.5px;color:var(--text2);line-height:1.5}
-/* v1.22.0: ¿lo que falta del turno lo captura otro supervisor? */
-.os-opc{display:flex;flex-direction:column;gap:10px;margin-top:14px}
-.os-b{display:flex;flex-direction:column;gap:3px;text-align:left;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:var(--text)}
-.os-b:hover,.os-b:focus-visible{border-color:var(--navy);background:#F5F8FD}
-.os-b b{font-size:15px;color:var(--navy-dark)}
-.os-b span{font-size:12.5px;color:var(--text2);line-height:1.45}
 .mt-reab{margin:0 0 18px;padding:12px;border:1px solid #F0C36D;background:#FFF8E6;border-radius:14px}
 .mt-reab-t{font-size:14px;font-weight:700;color:#7A4B00;margin:0 0 10px}
 .mt-maq.reab .mt-txt span{color:#8A5300}
@@ -608,6 +602,15 @@ select.mt-pick{padding-right:30px}
 .ind-est{flex:0 0 auto;width:82px;height:28px;border-radius:14px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;background:#EEF1F6;color:#3D4B60}
 .ind-est.bien{background:#E3F2EB;color:#0B5E41}.ind-est.mal{background:#FCE8EB;color:#A50D25}
 .an-tot{padding:10px 14px;border-top:1px solid #EEF1F6;font-size:12.5px;color:var(--text2)}
+/* v1.23.0: pestañas por OP en el análisis (indicadores y «¿Por qué no se cumplió?») */
+.an-tabs{display:flex;gap:4px;background:#E3E8F0;border-radius:12px;padding:4px;margin-bottom:14px;overflow-x:auto}
+.an-res .an-tabs{margin:10px 10px 10px}
+.an-tabs button{flex:1 0 auto;min-height:40px;border:0;border-radius:9px;background:transparent;color:#3D4B60;font-weight:600;font-size:13.5px;cursor:pointer;padding:4px 12px;white-space:nowrap}
+.an-tabs button.on{background:#fff;color:var(--navy-dark)}
+.an-tabs .mal{color:#A50D25}.an-tabs .bien{color:#0B5E41}
+.an-nota{padding:8px 14px;font-size:12.5px;color:var(--text2);background:#F7F9FC;border-top:1px solid #EEF1F6}
+.an-sec-t{padding:10px 12px;border-radius:10px;background:#F7F9FC;border:1px solid #EEF1F6}
+.an-sec-t b{font-size:14.5px}
 .perd{margin-top:12px}.perd .t{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:700}
 .perd .b{height:10px;border-radius:5px;background:#EEF1F6;overflow:hidden;margin:4px 0}.perd .b i{display:block;height:100%;background:#D9822B}
 .perd small{font-size:12.5px;color:var(--text2)}.perd.gris .t{color:var(--text2)}.perd.gris .b i{background:#AEB9C9}
@@ -2773,7 +2776,12 @@ function calcularReporte(data, repId){
   let ind = (CAT.areas[area] || {}).indicadores || {};
   if(sinMerma) ind = Object.assign({}, ind, {merma: false});      // SPEC-020: en kg no se evalúa
   const fuera = Calculo.incumplidos(turno, ind);
-  return { porTramo, turno, fuera, obj, ind };
+  // v1.23.0: cada OP en este turno, con sus objetivos (las pestañas del análisis y su «¿Por qué no se cumplió?»).
+  // Solo lo de este turno; el tiempo sin OP no es de ninguna OP. Las corridas de prueba no cuentan.
+  const porOP = {};
+  lista.forEach(([tid, t]) => { if(t.prueba) return;
+    const r1 = Calculo.turno([porTramo[tid]], [t]); porOP[tid] = {turno: r1, fuera: Calculo.incumplidos(r1, ind)}; });
+  return { porTramo, turno, fuera, obj, ind, porOP };
 }
 
 /* ── Tiempo del turno sin OP (SPEC-022, v1.20.0) ──
@@ -2788,12 +2796,14 @@ function huecosReporte(d){
   const rangos = Object.values(d.tramos || {}).filter(t => t.inicio && t.fin).map(t => [t.inicio, t.fin]);
   if(!rangos.length) return [];
   return Calculo.huecosDe(horarioTurno(d), rangos, MIN_SIN_OP).map(x => {
-    const k = claveHueco(x.ini), e = (d.sinOP || {})[k] || {};
-    return Object.assign({k, causa: CAUSAS_SIN_OP[e.causa] ? e.causa : null, det: e.det || {}}, x);
+    const k = claveHueco(x.ini), e = (d.sinOP || {})[k] || {}, causa = CAUSAS_SIN_OP[e.causa] ? e.causa : null;
+    // v1.23.0: «Lo captura otro supervisor (turno de 12 horas)»: solo al inicio o al final del turno
+    return Object.assign({k, causa, det: e.det || {}, otro: !causa && !!e.otro && esBorde(d, x)}, x);
   });
 }
 /** Lo que falta para que un rato sin OP quede explicado ('' si ya está). */
 function faltaHueco(x){
+  if(x.otro) return '';
   if(!x.causa) return 'por qué no trabajó';
   if(x.causa === 'personal' && !(x.det || {}).motivo_ausencia) return 'qué pasó con el personal';
   if(x.causa === 'otra' && String((x.det || {}).descripcion || '').trim().length < 10) return 'describir qué pasó (al menos 10 letras)';
@@ -2809,9 +2819,13 @@ function esBorde(d, x){
 }
 const correccionDe = () => !!(REP && REP.estadoServidor === 'cerrado');
 const huecosBorde = d => correccionDe() ? [] : huecosReporte(d).filter(x => esBorde(d, x));
-/** Los ratos sin OP que hay que explicar sí o sí: los de en medio del turno (los del inicio o el
- *  final se preguntan al cerrar: ¿los captura otro supervisor?). Una corrección no los pide. */
-const huecosPendientes = d => correccionDe() ? [] : huecosReporte(d).filter(x => faltaHueco(x) && !esBorde(d, x));
+/** v1.23.0: los ratos sin OP que faltan por explicar, en medio o en los bordes del turno (en los
+ *  bordes cuenta «Lo captura otro supervisor»). Se piden al dar «Siguiente». Una corrección no los pide. */
+const huecosPendientes = d => correccionDe() ? [] : huecosReporte(d).filter(x => faltaHueco(x));
+/** v1.23.0: los ratos que el supervisor dijo que captura otro supervisor (turno de 12 horas). */
+const huecosOtro = d => correccionDe() ? [] : huecosReporte(d).filter(x => x.otro);
+const textoPendientes = hp => 'Falta decir por qué no trabajó la máquina de ' + listaY(hp.map(textoHueco))
+  + (hp.some(x => esBorde(REP.data, x)) ? ' (o si lo captura otro supervisor)' : '') + '.';
 const textoHueco = x => `${x.ini} a ${x.fin}`;
 /** Suma los ratos sin OP explicados a las categorías del análisis (¿Dónde se perdió el tiempo? y la causa sugerida). */
 function sumarHuecosCat(cat, d, conPartes){
@@ -2952,6 +2966,12 @@ function irPaso(p, intento){
     const pri = Object.keys(e.v.erroresProd)[0], el = pri && $('tr-' + pri); if(el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
     return;
   }
+  // v1.23.0: al salir del paso 1 (con «Siguiente» o con los pasos de arriba) se pide el tiempo sin OP
+  if(p !== 'prod' && REP.paso === 'prod'){
+    const hp = huecosPendientes(REP.data);
+    if(hp.length) return irAHueco(hp, textoPendientes(hp));
+    REP.verHuecos = false;
+  }
   if(p === 'analisis' && !e.todas){
     toast(`Primero guarda ${listaY(e.sinGuardar.map(k => etiquetaOP(k)))}.`, true);
     if(REP.paso !== 'paros'){ REP.paso = 'paros'; REP.opSel = e.sinGuardar[0]; pintarPaso(); irArriba(); }
@@ -2990,9 +3010,9 @@ function pintarBarra(e){
   if(REP.paso === 'prod'){
     txt = 'Siguiente: paros y merma';
     if(!e.prodOk){ listo = false; falta = primerError(e.v, true); }
-    else { const hp = huecosPendientes(d), hb = huecosBorde(d);
-      if(hp.length) aviso = 'Antes de cerrar falta explicar por qué no trabajó de ' + listaY(hp.map(textoHueco)) + '.';
-      else if(hb.length) aviso = avisoBordes(hb); }
+    else { const hp = huecosPendientes(d), ho = huecosOtro(d);           // v1.23.0: se dice hasta dar «Siguiente»
+      if(hp.length && REP.verHuecos){ listo = false; falta = textoPendientes(hp); }
+      else if(ho.length && !hp.length) aviso = `De ${listaY(ho.map(textoHueco))} lo captura otro supervisor.`; }
   } else if(REP.paso === 'paros'){
     const tid = REP.opSel, t = d.tramos[tid] || {};
     const pend = 'Falta guardar: ' + e.sinGuardar.map(k => etiquetaOP(k)).join(', ');
@@ -3007,18 +3027,21 @@ function pintarBarra(e){
     else txt = 'Siguiente: análisis';
   } else {
     txt = correccion ? 'Guardar corrección' : 'Cerrar turno';
-    const f = faltanParaCerrar(e), hb = huecosBorde(d);
-    // v1.22.0: con un rato sin OP al inicio o al final, primero se pregunta si lo captura otro supervisor
-    if(hb.length && e.prodOk && !e.v.n && !e.sinGuardar.length && !huecosPendientes(d).length) aviso = avisoBordes(hb);
-    else if(f.length){ listo = false; falta = (correccion ? 'Para guardar falta: ' : 'Para cerrar falta: ') + f.join(', '); }
-    else if(correccion && !REP.sucio){ listo = false; falta = 'Sin cambios que guardar.'; }
+    const ho = huecosOtro(d), hp = huecosPendientes(d);
+    // v1.23.0: lo que falta lo captura otro supervisor: se le deja el turno (él hace el análisis y lo cierra)
+    if(ho.length && !hp.length){
+      txt = 'Dejar el turno al otro supervisor';
+      if(!e.prodOk || e.v.n || e.sinGuardar.length){ listo = false; falta = 'Para dejarlo falta: ' + faltanParaCerrar(e).slice(0, 2).join(', '); }
+      else aviso = `De ${listaY(ho.map(textoHueco))} lo captura otro supervisor: él hace el análisis y cierra el turno.`;
+    } else { const f = faltanParaCerrar(e);
+    if(f.length){ listo = false; falta = (correccion ? 'Para guardar falta: ' : 'Para cerrar falta: ') + f.join(', '); }
+    else if(correccion && !REP.sucio){ listo = false; falta = 'Sin cambios que guardar.'; } }
   }
   $('b-paso').textContent = txt;
   $('b-paso').classList.toggle('apagado', !listo);
   $('b-anterior').classList.toggle('hide', REP.paso === 'prod');
   $('barra-falta').textContent = falta || aviso;
 }
-const avisoBordes = hb => `Las OP no cubren de ${listaY(hb.map(textoHueco))}. Al cerrar te preguntamos si lo captura otro supervisor (turno de 12 horas).`;
 function faltanParaCerrar(e){
   const f = [];
   if(!e.prodOk) f.push('completar la producción');
@@ -3144,9 +3167,10 @@ function htmlCobertura(){
     <div class="cob-barra">${ops}${hs.map(x => seg(x.ini, x.min, 'sin', `Sin OP · ${textoHueco(x)}`)).join('')}</div>
     <div class="cob-ejes">${ejes.map((m, i) => `<span style="left:${(100 * m / dur).toFixed(3)}%" class="${i === 0 ? 'pri' : i === ejes.length - 1 ? 'ult' : ''}">${hhmm(h.ini + m)}</span>`).join('')}</div></section>`;
 }
+/** v1.23.0: mientras se captura no se pregunta nada; los ratos sin explicar salen al dar «Siguiente». */
+const huecosVisibles = d => huecosReporte(d).filter(x => (REP && REP.verHuecos) || x.causa || x.otro);
 function htmlHuecos(){
-  const d = REP.data, hs = huecosReporte(d); if(!hs.length) return '';
-  const parte = parteDe(d);
+  const d = REP.data, hs = huecosVisibles(d); if(!hs.length) return '';
   return hs.map(x => {
     const c = CAUSAS_SIN_OP[x.causa], det = x.det || {}, k = x.k, D = `data-h="${k}"`;
     const inp = (f, et, extra) => `<div class="row"><div style="flex:1 1 260px;max-width:520px"><label for="hu-${f}-${k}">${et}</label><input id="hu-${f}-${k}" data-c="hdet" ${D} data-d="${f}" value="${esc(det[f] || '')}" ${extra || ''}></div></div>`;
@@ -3158,30 +3182,34 @@ function htmlHuecos(){
     else if(x.causa === 'mantenimiento') extra = inp('ot', 'Folio de OT de Mantenimiento <span class="mini">(opcional)</span>');
     else if(x.causa === 'mp') extra = inp('que_falto', 'Qué material faltó <span class="mini">(opcional)</span>');
     const [pc, pt] = c ? PILL_CUENTA[c.grupo] : [];
-    // v1.22.0: el rato del inicio o del final lo puede capturar otro supervisor (turno de 12 horas)
-    const sigue = esBorde(d, x) && !correccionDe()
-      ? `<div class="nota">Si lo captura otro supervisor (turno de 12 horas), déjalo así: al cerrar te lo preguntamos. Si la máquina estuvo parada, elige por qué.</div>` : '';
+    // v1.22.0 / v1.23.0: el rato del inicio o del final lo puede capturar otro supervisor (turno de 12 horas)
+    const borde = esBorde(d, x) && !correccionDe();
+    const otro = borde ? `<button type="button" class="causa ${x.otro ? 'on' : ''}" data-c="hcausa" ${D} data-causa="_otro" aria-pressed="${x.otro}">Lo captura otro supervisor (turno de 12 horas)</button>` : '';
     return `<section class="hueco ${faltaHueco(x) ? '' : 'listo'}" id="hu-${k}">
-      <div class="hueco-t">La máquina no tiene OP de ${textoHueco(x)} (${n0(x.min)} min). ¿Por qué no trabajó?</div>
-      <div class="mini">Se cuenta en la estadística según lo que elijas. Si sí trabajó, corrige las horas de las OP.</div>${sigue}
-      <div class="causas" style="margin-top:8px">${Object.entries(CAUSAS_SIN_OP).sort(porOrden).map(([id, cc]) =>
+      <div class="hueco-t">La máquina no tiene OP de ${textoHueco(x)} (${n0(x.min)} min). ${borde ? '¿Lo captura otro supervisor o por qué no trabajó?' : '¿Por qué no trabajó?'}</div>
+      <div class="mini">Se cuenta en la estadística según lo que elijas. Si sí trabajó, corrige las horas de las OP.</div>
+      <div class="causas" style="margin-top:8px">${otro}${Object.entries(CAUSAS_SIN_OP).sort(porOrden).map(([id, cc]) =>
         `<button type="button" class="causa ${x.causa === id ? 'on' : ''}" data-c="hcausa" ${D} data-causa="${id}" aria-pressed="${x.causa === id}">${esc(cc.nombre)}</button>`).join('')}</div>
       ${extra}
-      ${c ? `<div class="hueco-cuenta"><span class="pill ${pc}">${pt}</span> ${n0(x.min)} min. ${TEXTO_CUENTA[c.grupo]}</div>` : ''}</section>`;
+      ${c ? `<div class="hueco-cuenta"><span class="pill ${pc}">${pt}</span> ${n0(x.min)} min. ${TEXTO_CUENTA[c.grupo]}</div>` : ''}
+      ${x.otro ? `<div class="hueco-cuenta" id="hu-otro-${k}"><span class="pill p-gris">Lo captura otro supervisor</span> No se cuenta en la estadística. Guarda tus OP y al final da «Dejar el turno al otro supervisor»: queda abierto para que él capture de ${textoHueco(x)} y lo cierre.</div>` : ''}</section>`;
   }).join('');
 }
 /** Repinta la cobertura y los ratos sin OP solo si cambiaron (así no se pierde lo que se está escribiendo). */
 function pintarCobertura(forzar){
   const el = $('cap-cubierto'); if(!el || !REP || REP.paso !== 'prod') return;
-  const d = REP.data, firma = JSON.stringify([huecosReporte(d).map(x => [x.k, x.fin, x.causa, x.det.motivo_ausencia || '']),
+  const d = REP.data, firma = JSON.stringify([!!REP.verHuecos, huecosReporte(d).map(x => [x.k, x.fin, x.causa, x.otro, x.det.motivo_ausencia || '']),
     tramosOrdenados(d).map(([k, t]) => [k, t.inicio, t.fin, t.op])]);
   if(!forzar && el.dataset.firma === firma) return;
-  el.dataset.firma = firma; el.innerHTML = htmlCobertura() + htmlHuecos();
+  // v1.23.0: la barra y las preguntas salen junto con los ratos que hay que explicar
+  const hu = htmlHuecos();
+  el.dataset.firma = firma; el.innerHTML = hu ? htmlCobertura() + hu : '';
 }
 function entradaHueco(k){ const d = REP.data; d.sinOP = d.sinOP || {}; return (d.sinOP[k] = d.sinOP[k] || {}); }
 function elegirHueco(el){
   const e = entradaHueco(el.dataset.h);
-  if(el.dataset.c === 'hcausa'){ if(e.causa !== el.dataset.causa){ e.causa = el.dataset.causa; e.det = {}; } }
+  if(el.dataset.c === 'hcausa' && el.dataset.causa === '_otro'){ delete e.causa; e.det = {}; e.otro = true; }   // v1.23.0
+  else if(el.dataset.c === 'hcausa'){ delete e.otro; if(e.causa !== el.dataset.causa){ e.causa = el.dataset.causa; e.det = {}; } }
   else { e.det = e.det || {}; e.det.motivo_ausencia = el.dataset.v; }
   marcarCambio(); pintarCobertura(true); recalcular();
 }
@@ -3271,6 +3299,8 @@ function htmlPasoParos(){
 /* ── Ventana de un concepto: cantidad y el detalle que exige, en el momento ── */
 let MC = null;
 const RAPIDOS = {paros: [5, 10, 15, 20, 30, 45, 60, 90], m: [20, 50, 100, 200, 300, 500], kg: [0.5, 1, 2, 5, 10, 20]};
+// v1.23.0: la comida es de 15, 30 o 45 minutos (se puede escribir otro tiempo en la caja)
+const RAPIDOS_CONCEPTO = {p_comedor: [15, 30, 45]};
 const detVisible = (c, v) => !(c.minimoDetalle > 0) || (Number(v) || 0) >= c.minimoDetalle;
 function faltaMC(){
   const c = CAT.conceptos[MC.id] || {pide: []}, f = [];
@@ -3298,13 +3328,16 @@ function htmlDetalleMC(c){
   }).join('');
 }
 function modalConcepto(tid, tipo, id){
-  const d = REP.data, t = d.tramos[tid]; if(!t || !tipo || !id) return;
-  const c = CAT.conceptos[id] || {nombre: id, pide: []}, reg = (t[tipo] || {})[id];
+  const d = REP.data, t0 = d.tramos[tid]; if(!t0 || !tipo || !id) return;
+  const c = CAT.conceptos[id] || {nombre: id, pide: []}, reg = (t0[tipo] || {})[id];
   const campo = tipo === 'paros' ? 'min' : 'cant', u = tipo === 'paros' ? 'min' : unidadMerma(d);
   const uTxt = tipo === 'paros' ? 'minutos' : u === 'kg' ? 'kg' : u === 'm' ? 'metros' : u;
   MC = {tid, tipo, id, existe: !!reg, val: reg ? num(reg[campo]) : null, det: Object.assign({}, (reg && reg.det) || {})};
   const varias = tramosOrdenados(d).length > 1, org = tipo === 'merma' && origenEn(id, d.area);
-  const rap = tipo === 'paros' ? RAPIDOS.paros : u === 'kg' ? RAPIDOS.kg : RAPIDOS.m;
+  const rap = RAPIDOS_CONCEPTO[id] || (tipo === 'paros' ? RAPIDOS.paros : u === 'kg' ? RAPIDOS.kg : RAPIDOS.m);
+  // v1.23.0: el guardado automático cambia los datos del reporte por los que se enviaron; la ventana
+  // escribe siempre en los vigentes (antes, si se guardaba con la ventana abierta, lo capturado se perdía)
+  const vigente = () => REP && REP.data && REP.data.tramos ? REP.data.tramos[tid] : null;
   abrirModal(`<div class="modal-t" id="mc-tit">${esc(c.nombre)}${varias ? ' · ' + etiquetaOP(tid) : ''}</div>
     ${org ? `<div class="mini">La generó ${esc(ORIGEN_NOM[org] || org)}: se ve aquí, pero se le carga a ese proceso.</div>` : ''}
     <label for="mc-val">${tipo === 'paros' ? '¿Cuántos minutos?' : `¿Cuánta merma? (${esc(uTxt)})`}</label>
@@ -3345,19 +3378,23 @@ function modalConcepto(tid, tipo, id){
   });
   $('mc-no').onclick = () => cerrarModal();
   if($('mc-quitar')) $('mc-quitar').onclick = () => {
-    delete t[tipo][id]; quitarMarcaGuardada(tid); marcarCambio(); cerrarModal(); pintarPaso();
+    const t = vigente(); if(!t){ cerrarModal(); return pintarPaso(); }
+    if(t[tipo]) delete t[tipo][id]; quitarMarcaGuardada(tid); marcarCambio(); cerrarModal(); pintarPaso();
   };
   $('mc-ok').onclick = () => {
     const f = faltaMC();
     if(f.length){ $('mc-err').innerHTML = f.map(m => `<div>Falta ${esc(m)}.</div>`).join(''); return; }
+    const t = vigente();
+    if(!t){ cerrarModal(); toast('Esa OP ya no está en el reporte.', true); return pintarPaso(); }
     t[tipo] = t[tipo] || {};
-    const n = MC.existe ? t[tipo][id].n : Object.values(t[tipo]).reduce((m, v) => Math.max(m, Number(v.n) || 0), 0) + 1;
+    const n = MC.existe && t[tipo][id] ? t[tipo][id].n : Object.values(t[tipo]).reduce((m, v) => Math.max(m, Number(v.n) || 0), 0) + 1;
     const det = {};
     if(detVisible(c, MC.val)) (c.pide || []).forEach(k => { const x = MC.det[k]; if(x != null && String(x).trim() !== '') det[k] = String(x).trim(); });
     const nuevo = {[campo]: MC.val};
     if(n) nuevo.n = n;
     if(Object.keys(det).length) nuevo.det = det;
     t[tipo][id] = nuevo;
+    if(tipo === 'merma' && num(MC.val) > 0) delete t.mermaCero;        // v1.23.0: ya tiene merma
     quitarMarcaGuardada(tid); marcarCambio(); cerrarModal(); pintarPaso();
   };
   pintarDet(); actualizar();
@@ -3389,6 +3426,15 @@ async function guardarOP(){
     REP.validarParaCerrar = true; mostrarValidacion(validarReporte(REP.data, e.calc, true));
     toast(`A ${etiquetaOP(tid)} le falta: ${errs[0]}`, true); return;
   }
+  // v1.23.0: una OP sin merma puede ser un olvido: se pregunta una vez
+  if(sumaTipo(t, 'merma') <= 0 && !t.mermaCero){
+    const r = await preguntarMermaCero(tid);
+    const t2 = REP && REP.data.tramos[tid]; if(!t2) return;
+    if(r !== 'si'){ if(r === 'capturar'){ REP.opSel = tid; REP.tab = 'merma'; pintarPaso(); } return; }
+    if(sumaTipo(t2, 'merma') > 0) return pintarPaso();
+    t2.mermaCero = true;
+    return guardarOP();
+  }
   t.guardada = true; marcarCambio();
   const resto = e.sinGuardar.filter(k => k !== tid);
   if(resto.length){
@@ -3400,31 +3446,85 @@ async function guardarOP(){
   guardar('borrador', {silencioso: true});
 }
 
+/** v1.23.0: «¿Es correcto que la merma de la OP quede en 0?» → 'si' | 'capturar' | null (cerró la ventana). */
+function preguntarMermaCero(tid){
+  return new Promise(res => {
+    const d = REP.data, t = d.tramos[tid] || {}, eti = etiquetaOP(tid);
+    abrirModal(`<div class="modal-t" id="m0-tit">${esc(eti.replace(/^la /, 'La '))} no tiene merma</div>
+      <div class="mini" style="margin-top:6px">${t.op ? 'OP ' + esc(t.op) + ' · ' : ''}${esc(t.inicio || '')} a ${esc(t.fin || '')}. No capturaste merma en esta OP. ¿Es correcto que la merma quede en 0?</div>
+      <div class="modal-pie"><button class="btn btn-2" id="m0-no">No, capturar merma</button>
+      <button class="btn" id="m0-si">Sí, no hubo merma</button></div>`, {fijo: true});
+    $('m0-no').onclick = () => { cerrarModal(); res('capturar'); };
+    $('m0-si').onclick = () => { cerrarModal(); res('si'); };
+  });
+}
+
 /* ── Paso 3: Análisis y cierre ── */
 const MIN_SUCESO = 35;
 const ABREV_IND = {productividad: 'Prod.', velocidad: 'Vel.', disponibilidad: 'Disp.', merma: 'Merma', cambio: 'Cambio'};
 function tiposSucesoActivos(){ return Object.entries(CAT.tiposSuceso || {}).filter(([, c]) => c.activa).sort(porOrden); }
 const nombreSuceso = id => ((CAT.tiposSuceso || {})[id] || {}).nombre || id || '—';
-/** El borrador del análisis vive en el reporte mientras está en borrador; uno cerrado lo toma de su explicación. */
+/** v1.23.0: «OP 1 · 8» si el turno tuvo varias OP; «OP 8» si tuvo una. */
+function tituloOP(tid){
+  const l = tramosOrdenados(REP.data), i = l.findIndex(([k]) => k === tid), t = i >= 0 ? l[i][1] : {};
+  return l.length > 1 ? `OP ${i + 1}${t.op ? ' · ' + t.op : ''}` : (t.op ? 'OP ' + t.op : 'La OP');
+}
+/** v1.23.0: las OP que se evalúan (sin las corridas de prueba), en orden. */
+const opsQueCuentan = calc => tramosOrdenados(REP.data).map(([k]) => k).filter(k => calc && calc.porOP && calc.porOP[k]);
+/**
+ * v1.23.0: «¿Por qué no se cumplió?» se explica por OP, solo si el turno quedó debajo.
+ * Cada OP con algún indicador debajo (los suyos en este turno) es un apartado. Lo que el
+ * turno tiene debajo y ninguna OP (lo bajó el tiempo sin OP) va en «Turno completo».
+ * Si lo que falta lo captura otro supervisor, el análisis lo hace él al cerrar.
+ */
+function seccionesAnalisis(calc){
+  const fuera = (calc && calc.fuera) || [];
+  if(!fuera.length || huecosOtro(REP.data).length) return [];
+  const secs = [], ya = new Set();
+  opsQueCuentan(calc).forEach(tid => { const o = calc.porOP[tid]; if(!o.fuera.length) return;
+    o.fuera.forEach(f => ya.add(f.id)); secs.push({k: tid, tid, titulo: tituloOP(tid), fuera: o.fuera, r: o.turno}); });
+  const resto = fuera.filter(f => !ya.has(f.id));
+  if(resto.length) secs.push({k: 'turno', titulo: 'Turno completo', fuera: resto, r: calc.turno});
+  return secs;
+}
+/**
+ * El borrador del análisis vive en el reporte mientras está en borrador: {sec: {<OP o 'turno'>: {causa, sucesos}}}.
+ * Uno cerrado lo toma de su explicación. Lo de antes de v1.23.0 (uno solo para el turno) pasa al primer apartado.
+ */
 function analisisDe(d){
-  const vacio = () => ({tipo: '', comentario: '', indicadores: []});
+  const suc = s => ({tipo: s.tipo || '', comentario: s.comentario || '', indicadores: Calculo.comoLista(s.indicadores)});
   if(!d.analisis){
-    const nc = d.noCumplimiento, suc = nc ? Calculo.comoLista(nc.sucesos) : [];
-    d.analisis = {causa: nc ? nc.causaPrincipal || null : null,
-      sucesos: suc.length ? suc.map(s => ({tipo: s.tipo || '', comentario: s.comentario || '', indicadores: Calculo.comoLista(s.indicadores)}))
-        : [Object.assign(vacio(), nc && nc.explicacion ? {comentario: nc.explicacion} : {})]};
+    const nc = d.noCumplimiento, todos = nc ? Calculo.comoLista(nc.sucesos) : [];
+    d.analisis = {sec: {}};
+    if(nc && nc.secciones) Object.entries(nc.secciones).forEach(([k, x]) => {
+      d.analisis.sec[k] = {causa: (x && x.causaPrincipal) || null, sucesos: todos.filter(s => s && s.seccion === k).map(suc)}; });
+    else if(nc) d.analisis.viejo = {causa: nc.causaPrincipal || null,
+      sucesos: todos.length ? todos.map(suc) : nc.explicacion ? [{tipo: '', comentario: nc.explicacion, indicadores: []}] : []};
   }
   const A = d.analisis;
-  A.sucesos = Calculo.comoLista(A.sucesos).map(s => Object.assign(vacio(), s, {indicadores: Calculo.comoLista(s.indicadores)}));
-  if(!A.sucesos.length) A.sucesos.push(vacio());
-  if(!A.causa) A.causa = null;
+  if(!A.sec){
+    const v = {causa: A.causa || null, sucesos: Calculo.comoLista(A.sucesos)};
+    delete A.causa; delete A.sucesos; A.sec = {};
+    if(v.causa || v.sucesos.some(s => s && (s.tipo || s.comentario))) A.viejo = v;
+  }
   return A;
 }
-function revisarAnalisis(calc){
-  const fuera = (calc && calc.fuera) || [], ids = fuera.map(f => f.id), A = analisisDe(REP.data);
-  const cat = sumarHuecosCat(Calculo.porCategoria(Object.values(REP.data.tramos || {}), CAT.conceptos), REP.data);
-  const sugerida = Calculo.causaSugerida(cat, fuera) || null, causa = A.causa || sugerida;
-  const est = A.sucesos.map(s => {
+/** El análisis de un apartado (lo crea vacío). */
+function analisisSec(d, k){
+  const A = analisisDe(d), vacio = () => ({tipo: '', comentario: '', indicadores: []});
+  if(!A.sec[k]){ if(A.viejo){ A.sec[k] = A.viejo; delete A.viejo; } else A.sec[k] = {causa: null, sucesos: []}; }
+  const S = A.sec[k];
+  S.sucesos = Calculo.comoLista(S.sucesos).map(s => Object.assign(vacio(), s, {indicadores: Calculo.comoLista(s.indicadores)}));
+  if(!S.sucesos.length) S.sucesos.push(vacio());
+  if(!S.causa) S.causa = null;
+  return S;
+}
+function revisarSeccion(sec){
+  const d = REP.data, S = analisisSec(d, sec.k), fuera = sec.fuera, ids = fuera.map(f => f.id);
+  const cat = sec.tid ? Calculo.porCategoria([d.tramos[sec.tid]].filter(Boolean), CAT.conceptos)
+    : sumarHuecosCat(Calculo.porCategoria(Object.values(d.tramos || {}), CAT.conceptos), d);
+  const sugerida = Calculo.causaSugerida(cat, fuera) || null, causa = S.causa || sugerida;
+  const est = S.sucesos.map(s => {
     const ind = (s.indicadores || []).filter(x => ids.includes(x)), largo = String(s.comentario || '').trim().length, f = [];
     if(!s.tipo) f.push('elige el tipo de suceso');
     if(largo < MIN_SUCESO) f.push(`escribe al menos ${MIN_SUCESO} caracteres (${largo} de ${MIN_SUCESO})`);
@@ -3432,23 +3532,41 @@ function revisarAnalisis(calc){
     return {ok: !f.length, ind, nota: f.length ? f.join(', ').replace(/^./, x => x.toUpperCase()) : '✓ Listo'};
   });
   const cub = new Set([].concat(...est.map(x => x.ind))), noCub = fuera.filter(f => !cub.has(f.id)), faltan = [];
-  if(fuera.length){
-    const buenos = est.filter(x => x.ok).length, malos = est.map((x, i) => x.ok ? null : i + 1).filter(Boolean);
-    if(!causa) faltan.push('elegir la causa principal');
-    if(!buenos) faltan.push('registrar al menos un suceso');
-    else if(malos.length) faltan.push('completar el suceso ' + listaY(malos.map(String)));
-    if(buenos && noCub.length) faltan.push('explicar ' + listaY(noCub.map(f => f.nombre.toLowerCase())) + ' con algún suceso');
-  }
-  return {sugerida, causa, est, noCub, marcoAlguno: cub.size > 0, faltan, cat};
+  const buenos = est.filter(x => x.ok).length, malos = est.map((x, i) => x.ok ? null : i + 1).filter(Boolean);
+  if(!causa) faltan.push('elegir la causa principal');
+  if(!buenos) faltan.push('registrar al menos un suceso');
+  else if(malos.length) faltan.push('completar el suceso ' + listaY(malos.map(String)));
+  if(buenos && noCub.length) faltan.push('explicar ' + listaY(noCub.map(f => f.nombre.toLowerCase())) + ' con algún suceso');
+  return {sec, S, sugerida, causa, est, noCub, marcoAlguno: cub.size > 0, faltan, cat};
 }
-const textoNoCubiertos = rv => rv.noCub.length && rv.marcoAlguno
-  ? `Ningún suceso explica ${listaY(rv.noCub.map(f => f.nombre.toLowerCase()), 'ni')}. Márcalo en un suceso o agrega otro.` : '';
+/**
+ * Todo el análisis: un apartado por OP debajo. `causaTurno` es la que usa el tablero para el
+ * turno: la del apartado donde se perdió más tiempo (paros de la OP; en «Turno completo», el tiempo sin OP).
+ */
+function revisarAnalisis(calc){
+  const d = REP.data, rs = seccionesAnalisis(calc).map(revisarSeccion), varias = rs.length > 1;
+  const faltan = [].concat(...rs.map(x => x.faltan.map(f => varias ? `${x.sec.titulo}: ${f}` : f)));
+  const perdido = x => x.sec.tid ? (x.sec.r.P || 0) : huecosReporte(d).filter(h => h.causa).reduce((a, h) => a + h.min, 0);
+  const mayor = rs.reduce((m, x) => !m || perdido(x) > perdido(m) ? x : m, null);
+  const catTurno = sumarHuecosCat(Calculo.porCategoria(Object.values(d.tramos || {}), CAT.conceptos), d);
+  return {secciones: rs, faltan, causaTurno: mayor ? mayor.causa : null,
+    sugeridaTurno: rs.length ? Calculo.causaSugerida(catTurno, (calc && calc.fuera) || []) || null : null};
+}
+/** El apartado que se ve: el que eligió el supervisor o el primero que falta. */
+function seccionVista(rv){
+  const ks = rv.secciones.map(x => x.sec.k);
+  const k = ks.includes(REP.anSec) ? REP.anSec : ((rv.secciones.find(x => x.faltan.length) || rv.secciones[0] || {sec: {}}).sec.k);
+  return rv.secciones.find(x => x.sec.k === k) || null;
+}
+const textoNoCubiertos = x => x && x.noCub.length && x.marcoAlguno
+  ? `Ningún suceso explica ${listaY(x.noCub.map(f => f.nombre.toLowerCase()), 'ni')}. Márcalo en un suceso o agrega otro.` : '';
 /** SPEC-006: productividad de 150% a 250% sin confirmar. */
 function prodAltas(calc){
   const lista = tramosOrdenados(REP.data);
   return lista.map(([tid, t]) => ({tid, t, c: calc.porTramo[tid], nom: etiquetaOP(tid)}))
     .filter(x => x.c && x.c.prod != null && x.c.prod >= LIMITE.prodPregunta - 1e-9 && x.c.prod <= LIMITE.prodMax + 1e-9 && !prodConfirmada(x.t, x.c.prod));
 }
+/** Los renglones de la tarjeta de indicadores: del turno o de una OP (v1.23.0: {turno, fuera, ind}). */
 function indicadoresAnalisis(calc){
   const r = calc.turno, ind = calc.ind || {}, u = unidadProd(REP.data), out = [];
   const est = (id, v) => v == null || !r.tramos ? null : calc.fuera.some(f => f.id === id) ? 'mal' : 'bien';
@@ -3459,10 +3577,44 @@ function indicadoresAnalisis(calc){
   if(ind.cambio && r.objCambio && r.cambios.length) out.push({id: 'cambio', nombre: 'Tiempo de cambio', valor: n0(Math.max(...r.cambios)) + ' min', obj: r.objCambio + ' min o menos', est: est('cambio', 1)});
   return out;
 }
-function htmlPerdidas(){
-  const d = REP.data, lista = tramosOrdenados(d), varias = lista.length > 1, cats = {}, mermas = {}, uM = unidadMerma(d);
-  lista.forEach(([, t], j) => {
+/** v1.23.0: qué se ve en la tarjeta de indicadores: 'turno' o una OP (con dos o más OP que cuentan). */
+function vistaIndicadores(calc){
+  const ops = opsQueCuentan(calc);
+  return ops.length > 1 && ops.includes(REP.anVer) ? REP.anVer : 'turno';
+}
+/** La tarjeta de indicadores. v1.23.0: con pestañas por OP, solo para verlas por separado; cuenta el turno completo. */
+function htmlResultado(calc){
+  const d = REP.data, r = calc.turno, u = unidadProd(d), ops = opsQueCuentan(calc), vista = vistaIndicadores(calc), ho = huecosOtro(d);
+  const fila = f => `<div class="ind-fila"><span class="n"><b>${esc(f.nombre)}</b><span>Objetivo ${esc(f.obj)}</span></span>
+      <span class="v">${esc(f.valor)}</span><span class="ind-est ${f.est || ''}">${f.est === 'mal' ? '✗ Debajo' : f.est === 'bien' ? '✓ Cumple' : 'Sin dato'}</span></div>`;
+  const marca = n => r.tramos && !ho.length ? ` <span class="${n ? 'mal' : 'bien'}" aria-label="${n ? 'debajo del objetivo' : 'en objetivo'}">${n ? '✗' : '✓'}</span>` : '';
+  const tabs = ops.length < 2 ? '' : `<div class="an-tabs" id="an-ver" role="tablist" aria-label="Ver los indicadores del turno o de cada OP">${
+    [['turno', 'Turno completo', calc.fuera.length]].concat(ops.map(k => [k, tituloOP(k), calc.porOP[k].fuera.length])).map(([k, nom, n]) =>
+      `<button role="tab" data-c="anVer" data-k="${esc(k)}" class="${k === vista ? 'on' : ''}" aria-selected="${k === vista}">${esc(nom)}${marca(n)}</button>`).join('')}</div>`;
+  if(vista !== 'turno'){
+    const o = calc.porOP[vista], t = d.tramos[vista] || {}, x = o.turno, n = o.fuera.length;
+    const filas = indicadoresAnalisis({turno: x, fuera: o.fuera, ind: calc.ind});
+    return `${tabs}<div class="an-banner ${n ? 'mal' : 'bien'}" id="an-banner">${n ? '⚠ ' + (n === 1 ? '1 indicador' : n + ' indicadores') + ' debajo del objetivo' : '✓ En objetivo'} en ${esc(tituloOP(vista))}</div>
+      <div class="an-nota" id="an-nota-op">${esc(t.inicio || '')} a ${esc(t.fin || '')} · Solo para ver esta OP: el turno se evalúa completo, en «Turno completo».</div>
+      ${filas.map(fila).join('')}
+      <div class="an-tot">Producido ${n0(x.L || 0)} ${esc(u)} · paros ${n0(x.P || 0)} min${x.X > 0 ? ` · no se le cuentan a la máquina: ${n0(x.X)} min` : ''} · solo lo de esta OP en este turno</div>`;
+  }
+  const fuera = calc.fuera, filas = indicadoresAnalisis(calc);
+  const banner = !r.tramos ? '<div class="an-banner" style="background:var(--bg);color:var(--text2)">Solo hubo corrida de prueba: no se evalúa.</div>'
+    : ho.length ? `<div class="an-banner" style="background:var(--bg);color:var(--text2)">Así va el turno: se evalúa cuando lo cierre el otro supervisor.</div>`
+    : fuera.length ? `<div class="an-banner mal">⚠ ${fuera.length === 1 ? '1 indicador debajo del objetivo' : fuera.length + ' indicadores debajo del objetivo'}</div>`
+    : '<div class="an-banner bien">✓ Turno en objetivo</div>';
+  const pr = r.prueba, est = mermaEnKg(d) && r.tramos ? estimadaTurno(d) : null;
+  return `${tabs}${banner}${filas.map(fila).join('')}
+    <div class="an-tot">Producido ${n0((r.L || 0) + (pr ? pr.L : 0))} ${esc(u)} · paros ${n0((r.P || 0) + (pr ? pr.P : 0))} min${r.X > 0 ? ` · no se le cuentan a la máquina: ${n0(r.X)} min` : ''}${pr && r.tramos ? ` · incluye prueba: ${n0(pr.L)} ${esc(u)} y ${n0(pr.P)} min, fuera de los indicadores` : ''}${est ? ` · merma estimada ${est.L > 0 ? '≈ ' + pct(est.est / est.L, 2) : '—'}${est.kgSin ? ' (sin ' + n1(est.kgSin) + ' kg que no se pudieron convertir)' : ''} · sin evaluar` : ''}</div>`;
+}
+/** ¿Dónde se perdió el tiempo? Del turno, o de la OP que se está viendo (v1.23.0). */
+function htmlPerdidas(vista){
+  const d = REP.data, todas = tramosOrdenados(d), deOP = vista && vista !== 'turno';
+  const lista = deOP ? todas.filter(([k]) => k === vista) : todas, varias = !deOP && todas.length > 1, cats = {}, mermas = {}, uM = unidadMerma(d);
+  lista.forEach(([tid, t]) => {
     if(t.prueba) return;
+    const j = todas.findIndex(([k]) => k === tid);
     Object.entries(t.paros || {}).forEach(([k, v]) => {
       const cat = (CAT.conceptos[k] || {}).categoria || 'otra', m = Number(v.min) || 0; if(!m) return;
       const x = cats[cat] = cats[cat] || {min: 0, partes: []}, det = textoDetalle(v);
@@ -3470,34 +3622,35 @@ function htmlPerdidas(){
     });
     Object.entries(t.merma || {}).forEach(([k, v]) => { const q = Number(v.cant) || 0; if(q) mermas[k] = (mermas[k] || 0) + q; });
   });
-  sumarHuecosCat(cats, d, true);         // SPEC-022: el tiempo del turno sin OP
+  if(!deOP) sumarHuecosCat(cats, d, true);         // SPEC-022: el tiempo del turno sin OP
   const ids = Object.keys(cats).sort((a, b) => (a === 'operacion') - (b === 'operacion') || cats[b].min - cats[a].min);
   const max = Math.max(1, ...ids.map(k => cats[k].min));
   const fM = v => uM === 'kg' ? n1(v) : n0(v), mIds = Object.keys(mermas).sort((a, b) => mermas[b] - mermas[a]), mMax = Math.max(1, ...mIds.map(k => mermas[k]));
-  const malMerma = (REP.calc.fuera || []).some(f => f.id === 'merma');
-  return `<section class="card"><div class="card-t">¿Dónde se perdió el tiempo?</div>
+  const fueraV = deOP ? ((REP.calc.porOP || {})[vista] || {fuera: []}).fuera : (REP.calc.fuera || []);
+  const malMerma = fueraV.some(f => f.id === 'merma');
+  return `<section class="card"><div class="card-t">¿Dónde se perdió el tiempo?${deOP ? ' · ' + esc(tituloOP(vista)) : ''}</div>
     ${ids.length ? ids.map(k => `<div class="perd ${k === 'operacion' ? 'gris' : ''}">
       <div class="t"><span>${esc(nombreCausa(k))}</span><span>${n0(cats[k].min)} min</span></div>
       <div class="b"><i style="width:${Math.round(100 * cats[k].min / max)}%"></i></div><small>${esc(cats[k].partes.join(', '))}</small></div>`).join('')
-      : '<p class="mini">No hubo paros en este turno.</p>'}
+      : `<p class="mini">No hubo paros en ${deOP ? 'esta OP' : 'este turno'}.</p>`}
     ${malMerma && mIds.length ? `<div class="card-t" style="margin-top:16px">¿Dónde se fue la merma?</div>${mIds.map(k => `<div class="perd">
       <div class="t"><span>${esc(nombreConcepto(k))}</span><span>${fM(mermas[k])} ${esc(uM)}</span></div>
       <div class="b"><i style="width:${Math.round(100 * mermas[k] / mMax)}%"></i></div></div>`).join('')}` : ''}</section>`;
 }
-function htmlCausas(rv){
-  const cat = rv.cat, conDatos = Object.keys(cat).filter(k => k !== 'operacion' && ((cat[k].min || 0) > 0 || (cat[k].cant || 0) > 0))
+function htmlCausas(x){
+  const cat = x.cat, conDatos = Object.keys(cat).filter(k => k !== 'operacion' && ((cat[k].min || 0) > 0 || (cat[k].cant || 0) > 0))
     .sort((a, b) => (cat[b].min - cat[a].min) || (cat[b].cant - cat[a].cant));
-  const chips = [...new Set([rv.sugerida, ...conDatos, rv.causa].filter(Boolean))];
+  const chips = [...new Set([x.sugerida, ...conDatos, x.causa].filter(Boolean))];
   const resto = causasActivas().filter(([id]) => !chips.includes(id));
-  return chips.map(k => `<button type="button" class="causa ${k === rv.causa ? 'on' : ''}" data-c="causa" data-causa="${esc(k)}" aria-pressed="${k === rv.causa}">${esc(nombreCausa(k))}${k === rv.sugerida ? ' · sugerida' : ''}</button>`).join('')
+  return chips.map(k => `<button type="button" class="causa ${k === x.causa ? 'on' : ''}" data-c="causa" data-causa="${esc(k)}" aria-pressed="${k === x.causa}">${esc(nombreCausa(k))}${k === x.sugerida ? ' · sugerida' : ''}</button>`).join('')
     + (resto.length ? `<select data-a="causaOtra" aria-label="Otra causa"><option value="">Otra causa…</option>${resto.map(([id, c]) => `<option value="${id}">${esc(c.nombre)}</option>`).join('')}</select>` : '');
 }
-function htmlSucesos(calc, rv){
-  const A = analisisDe(REP.data), tipos = tiposSucesoActivos();
-  return A.sucesos.map((s, i) => {
-    const e = rv.est[i];
+function htmlSucesos(x){
+  const tipos = tiposSucesoActivos(), fuera = x.sec.fuera;
+  return x.S.sucesos.map((s, i) => {
+    const e = x.est[i];
     return `<div class="suceso ${e.ok ? 'listo' : ''}" id="suc-${i}">
-      <div class="suceso-t"><span>Suceso ${i + 1}</span>${A.sucesos.length > 1 ? `<button class="btn-quitar" data-c="sucQuitar" data-i="${i}">Quitar</button>` : ''}</div>
+      <div class="suceso-t"><span>Suceso ${i + 1}</span>${x.S.sucesos.length > 1 ? `<button class="btn-quitar" data-c="sucQuitar" data-i="${i}">Quitar</button>` : ''}</div>
       <div class="suc-fila">
         <div class="st"><label for="suc-tipo-${i}">Tipo de suceso</label><select id="suc-tipo-${i}" data-a="tipo" data-i="${i}"><option value="">Elige el tipo…</option>
           ${tipos.map(([id, c]) => `<option value="${id}" ${s.tipo === id ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}
@@ -3506,60 +3659,90 @@ function htmlSucesos(calc, rv){
           placeholder="Ej. El rodillo 3 llegó golpeado; se cambió a las 9:40 y se corrió más lento">${esc(s.comentario || '')}</textarea></div>
       </div>
       <div class="suc-ind-t">¿A qué indicador le pegó? <span style="font-weight:400;color:var(--text2)">(uno o más)</span></div>
-      <div class="suc-ind">${calc.fuera.map(f => { const on = (s.indicadores || []).includes(f.id);
+      <div class="suc-ind">${fuera.map(f => { const on = (s.indicadores || []).includes(f.id);
         return `<label class="${on ? 'on' : ''}" title="${esc(f.nombre)}"><input type="checkbox" data-a="ind" data-i="${i}" data-ind="${f.id}" ${on ? 'checked' : ''}> ${esc(ABREV_IND[f.id] || f.nombre)}</label>`; }).join('')}</div>
       <div class="suc-nota ${e.ok ? 'ok' : ''}" id="suc-nota-${i}">${esc(e.nota)}</div></div>`;
   }).join('');
 }
+const valorFuera = f => f.id === 'velocidad' ? n1(f.valor) + ' ' + unidadProd(REP.data) + '/min' : f.id === 'cambio' ? n0(f.valor) + ' min' : pct(f.valor, f.id === 'merma' ? 2 : 1);
+/** v1.23.0: las pestañas del «¿Por qué no se cumplió?», una por apartado (con dos o más). */
+function htmlTabsSecciones(rv, x){
+  if(rv.secciones.length < 2) return '';
+  return `<div class="an-tabs" role="tablist" aria-label="Qué OP explicas">${rv.secciones.map(y => { const on = x && y.sec.k === x.sec.k;
+    return `<button role="tab" data-c="anSec" data-k="${esc(y.sec.k)}" class="${on ? 'on' : ''}" aria-selected="${on}">${esc(y.sec.titulo)} <span class="${y.faltan.length ? 'mal' : 'bien'}">${y.faltan.length ? '•' : '✓'}</span></button>`; }).join('')}</div>
+    <div class="mini" style="margin:-6px 0 10px">Explica cada OP que quedó debajo del objetivo.</div>`;
+}
+/** Un apartado: la OP (o el turno completo), qué quedó debajo, su causa principal y sus sucesos. */
+function htmlSeccion(x){
+  if(!x) return '';
+  REP.anSecVista = x.sec.k;
+  const t = x.sec.tid ? REP.data.tramos[x.sec.tid] || {} : null;
+  return `<div class="an-sec-t" id="an-sec-t"><b>${esc(x.sec.titulo)}</b>${t ? ` <span class="mini">· ${esc(t.inicio || '')} a ${esc(t.fin || '')}</span>` : ''}
+      <div class="mini">Debajo del objetivo: ${x.sec.fuera.map(f => `<b>${esc(f.nombre)}</b> ${esc(valorFuera(f))}`).join(', ')}${x.sec.tid ? '' : '. Ninguna OP quedó debajo en esto: lo bajó el tiempo del turno sin OP.'}</div></div>
+    <div style="font-size:13px;font-weight:600;color:#3D4B60;margin:12px 0 8px">Causa principal</div>
+    <div class="causas" id="an-causas">${htmlCausas(x)}</div>
+    ${x.sugerida ? `<div class="mini" style="margin-top:8px">La app sugiere <b>${esc(nombreCausa(x.sugerida))}</b> porque es donde se perdió más tiempo${x.sec.tid && opsQueCuentan(REP.calc).length > 1 ? ' en esta OP' : ''}. Cámbiala si no fue así.</div>` : ''}
+    <div style="margin-top:14px"><div style="font-size:14px;font-weight:700">¿Qué pasó?</div>
+      <div class="mini">Registra cada suceso por separado: elige el tipo, escribe qué pasó y marca a qué indicador le pegó.</div></div>
+    <div id="an-sucesos">${htmlSucesos(x)}</div>
+    <div class="sin-cubrir" id="an-nocub">${esc(textoNoCubiertos(x))}</div>
+    <button class="btn btn-2 btn-sm" data-c="sucAdd" style="margin-top:10px">+ Agregar otro suceso</button>`;
+}
 function htmlPasoAnalisis(){
-  const d = REP.data, calc = REP.calc, r = calc.turno, u = unidadProd(d), fuera = calc.fuera;
+  const d = REP.data, calc = REP.calc, r = calc.turno, u = unidadProd(d), ho = huecosOtro(d);
   const altas = prodAltas(calc).map(x => `<div class="aviso aviso-amber" id="pa-${x.tid}"><b>La productividad de ${esc(x.nom)} salió en ${pct(x.c.prod)}. ¿Es real?</b>
       <div style="margin:4px 0 8px">Es muy alta para lo que esta máquina hace normalmente: produjo ${n0(x.t.cantidad)} ${esc(u)} y lo esperado para ese tiempo era ${n0(x.c.objProd)} ${esc(u)}. Revisa la cantidad, las horas y los paros.</div>
       <div class="fila-botones"><button class="btn btn-sm" data-c="prodSi" data-t="${x.tid}">Sí, es real</button><button class="btn btn-sm btn-2" data-c="paso" data-p="prod">Revisar la producción</button></div></div>`).join('');
-  const filas = indicadoresAnalisis(calc);
-  const banner = !r.tramos ? '<div class="an-banner" style="background:var(--bg);color:var(--text2)">Solo hubo corrida de prueba: no se evalúa.</div>'
-    : fuera.length ? `<div class="an-banner mal">⚠ ${fuera.length === 1 ? '1 indicador debajo del objetivo' : fuera.length + ' indicadores debajo del objetivo'}</div>`
-    : '<div class="an-banner bien">✓ Turno en objetivo</div>';
-  const pr = r.prueba, est = mermaEnKg(d) && r.tramos ? estimadaTurno(d) : null;
-  const res = `<section class="card an-res">${banner}${filas.map(f => `<div class="ind-fila"><span class="n"><b>${esc(f.nombre)}</b><span>Objetivo ${esc(f.obj)}</span></span>
-      <span class="v">${esc(f.valor)}</span><span class="ind-est ${f.est || ''}">${f.est === 'mal' ? '✗ Debajo' : f.est === 'bien' ? '✓ Cumple' : 'Sin dato'}</span></div>`).join('')}
-    <div class="an-tot">Producido ${n0((r.L || 0) + (pr ? pr.L : 0))} ${esc(u)} · paros ${n0((r.P || 0) + (pr ? pr.P : 0))} min${r.X > 0 ? ` · no se le cuentan a la máquina: ${n0(r.X)} min` : ''}${pr && r.tramos ? ` · incluye prueba: ${n0(pr.L)} ${esc(u)} y ${n0(pr.P)} min, fuera de los indicadores` : ''}${est ? ` · merma estimada ${est.L > 0 ? '≈ ' + pct(est.est / est.L, 2) : '—'}${est.kgSin ? ' (sin ' + n1(est.kgSin) + ' kg que no se pudieron convertir)' : ''} · sin evaluar` : ''}</div></section>`;
+  const res = `<section class="card an-res" id="an-res">${htmlResultado(calc)}</section>`;
   let der;
-  if(fuera.length){
-    const rv = revisarAnalisis(calc);
+  if(ho.length) der = `<section class="card an-ok" id="an-otro"><h2>Lo cierra el otro supervisor</h2>
+    <p class="mini" style="margin:0">De ${esc(listaY(ho.map(textoHueco)))} lo captura otro supervisor (turno de 12 horas). Él completa el turno, hace el análisis y lo cierra.
+      Revisa que tus datos estén bien y da «Dejar el turno al otro supervisor».</p></section>`;
+  else if(calc.fuera.length){
+    const rv = revisarAnalisis(calc), x = seccionVista(rv);
     der = `<section class="card an-why"><h2>¿Por qué no se cumplió?</h2>
-      <div style="font-size:13px;font-weight:600;color:#3D4B60;margin-bottom:8px">Causa principal</div>
-      <div class="causas" id="an-causas">${htmlCausas(rv)}</div>
-      ${rv.sugerida ? `<div class="mini" style="margin-top:8px">La app sugiere <b>${esc(nombreCausa(rv.sugerida))}</b> porque es donde se perdió más tiempo. Cámbiala si no fue así.</div>` : ''}
-      <div style="margin-top:14px"><div style="font-size:14px;font-weight:700">¿Qué pasó?</div>
-        <div class="mini">Registra cada suceso por separado: elige el tipo, escribe qué pasó y marca a qué indicador le pegó.</div></div>
-      <div id="an-sucesos">${htmlSucesos(calc, rv)}</div>
-      <div class="sin-cubrir" id="an-nocub">${esc(textoNoCubiertos(rv))}</div>
-      <button class="btn btn-2 btn-sm" data-c="sucAdd" style="margin-top:10px">+ Agregar otro suceso</button>
+      <div id="an-secs">${htmlTabsSecciones(rv, x)}</div>
+      <div id="an-sec">${htmlSeccion(x)}</div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:16px;font-size:13px;color:var(--text)"><input type="checkbox" style="width:auto" id="an-acc"> Proponer acciones para que no se repita <span class="mini">(opcional)</span></label>
       <div id="an-acc-campos" class="hide"></div>
       <div class="errores" id="an-err"></div></section>`;
   } else der = `<section class="card an-ok"><h2>${r.tramos ? 'Todo en objetivo' : 'Sin evaluar'}</h2>
     <p class="mini" style="margin:0">${r.tramos ? 'No hace falta explicar nada.' : 'El turno solo tuvo corrida de prueba.'} Revisa que los datos estén bien y cierra el turno.</p></section>`;
-  return `${altas}<div class="an"><div class="an-izq">${res}${htmlPerdidas()}</div><div class="an-der">${der}</div></div>`;
+  return `${altas}<div class="an"><div class="an-izq">${res}<div id="an-perd">${htmlPerdidas(vistaIndicadores(calc))}</div></div><div class="an-der">${der}</div></div>`;
+}
+/** v1.23.0: cambia de OP en las pestañas sin repintar todo el paso (no se pierde lo que se escribe en las acciones). */
+function verEnAnalisis(k, deSeccion){
+  const calc = REP.calc, ops = opsQueCuentan(calc);
+  if(deSeccion){ REP.anSec = k; REP.anVer = ops.length > 1 && (k === 'turno' || ops.includes(k)) ? k : REP.anVer; }
+  else { REP.anVer = k; if(seccionesAnalisis(calc).some(s => s.k === k)) REP.anSec = k; }
+  if($('an-res')) $('an-res').innerHTML = htmlResultado(calc);
+  if($('an-perd')) $('an-perd').innerHTML = htmlPerdidas(vistaIndicadores(calc));
+  if($('an-sec')){ const rv = revisarAnalisis(calc), x = seccionVista(rv);
+    if(x && x.sec.k !== REP.anSecVista || deSeccion){ $('an-secs').innerHTML = htmlTabsSecciones(rv, x); $('an-sec').innerHTML = htmlSeccion(x); } }
 }
 function refrescarAnalisis(causas){
-  const rv = revisarAnalisis(REP.calc);
-  if(causas && $('an-causas')) $('an-causas').innerHTML = htmlCausas(rv);
-  rv.est.forEach((x, i) => {
-    const n = $('suc-nota-' + i); if(n){ n.textContent = x.nota; n.classList.toggle('ok', x.ok); }
-    const b = $('suc-' + i); if(b) b.classList.toggle('listo', x.ok);
-  });
-  const nc = $('an-nocub'); if(nc) nc.textContent = textoNoCubiertos(rv);
+  const rv = revisarAnalisis(REP.calc), x = rv.secciones.find(y => y.sec.k === REP.anSecVista) || seccionVista(rv);
+  if(x){
+    if(causas && $('an-causas')) $('an-causas').innerHTML = htmlCausas(x);
+    x.est.forEach((y, i) => {
+      const n = $('suc-nota-' + i); if(n){ n.textContent = y.nota; n.classList.toggle('ok', y.ok); }
+      const b = $('suc-' + i); if(b) b.classList.toggle('listo', y.ok);
+    });
+    const nc = $('an-nocub'); if(nc) nc.textContent = textoNoCubiertos(x);
+    if($('an-secs')) $('an-secs').innerHTML = htmlTabsSecciones(rv, x);
+  }
   pintarBarra();
 }
 function repintarSucesos(){
   const caja = $('an-sucesos'); if(!caja) return pintarPaso();
-  caja.innerHTML = htmlSucesos(REP.calc, revisarAnalisis(REP.calc));
+  const rv = revisarAnalisis(REP.calc), x = rv.secciones.find(y => y.sec.k === REP.anSecVista); if(!x) return pintarPaso();
+  caja.innerHTML = htmlSucesos(x);
   refrescarAnalisis(false);
 }
+/** El análisis del apartado que se ve. */
+const analisisVisto = () => analisisSec(REP.data, REP.anSecVista || ((seccionVista(revisarAnalisis(REP.calc)) || {sec: {}}).sec.k || 'turno'));
 function cambiarAnalisis(el, e){
-  const A = analisisDe(REP.data), a = el.dataset.a;
+  const A = analisisVisto(), a = el.dataset.a;
   if(a === 'causaOtra'){ if(e.type !== 'change' || !el.value) return; A.causa = el.value; marcarCambio(); refrescarAnalisis(true); return; }
   const s = A.sucesos[+el.dataset.i]; if(!s) return;
   if(a === 'tipo'){ if(e.type !== 'change') return; s.tipo = el.value; }
@@ -3635,9 +3818,11 @@ function alClic(e){
   if(c === 'tab'){ REP.tab = el.dataset.tab === 'merma' ? 'merma' : 'paros'; return pintarPaso(); }
   if(c === 'add' || c === 'editConc') return modalConcepto(tid, el.dataset.tipo, el.dataset.id);
   if(c === 'masConc') return modalMasConceptos(tid, el.dataset.tipo, el.dataset.grupo);
-  if(c === 'causa'){ analisisDe(REP.data).causa = el.dataset.causa; marcarCambio(); return refrescarAnalisis(true); }
-  if(c === 'sucAdd'){ analisisDe(REP.data).sucesos.push({tipo: '', comentario: '', indicadores: []}); marcarCambio(); return repintarSucesos(); }
-  if(c === 'sucQuitar'){ analisisDe(REP.data).sucesos.splice(+el.dataset.i, 1); marcarCambio(); return repintarSucesos(); }
+  if(c === 'causa'){ analisisVisto().causa = el.dataset.causa; marcarCambio(); return refrescarAnalisis(true); }
+  if(c === 'sucAdd'){ analisisVisto().sucesos.push({tipo: '', comentario: '', indicadores: []}); marcarCambio(); return repintarSucesos(); }
+  if(c === 'sucQuitar'){ analisisVisto().sucesos.splice(+el.dataset.i, 1); marcarCambio(); return repintarSucesos(); }
+  if(c === 'anVer') return verEnAnalisis(el.dataset.k, false);          // v1.23.0: pestañas por OP
+  if(c === 'anSec') return verEnAnalisis(el.dataset.k, true);
   if(c === 'prodSi'){
     const x = prodAltas(REP.calc).find(y => y.tid === tid); if(!x) return;
     x.t.prodConfirmada = {valor: redondeaProd(x.c.prod), porNomina: sesion.nomina, porNombre: sesion.nombre, en: Date.now()};
@@ -3741,9 +3926,9 @@ async function buscarOperador(tid){
   const t = REP.data.tramos[tid], el = $('pn-' + tid);
   if(!t.operadorNomina){ t.operadorNombre = ''; el.textContent = ''; return; }
   el.textContent = 'Buscando…'; el.classList.remove('no');
-  const p = await personaDe(t.operadorNomina);
-  if(!REP.data.tramos[tid]) return;
-  t.operadorNombre = p ? p.nombre : '';
+  const nom = t.operadorNomina, p = await personaDe(nom);
+  const t2 = REP && REP.data.tramos[tid]; if(!t2 || t2.operadorNomina !== nom) return;   // v1.23.0: los datos vigentes
+  t2.operadorNombre = p ? p.nombre : '';
   el.textContent = p ? p.nombre + (p.estatus && p.estatus !== 'ACTIVO' ? ' (dado de baja)' : '') : 'Nómina no encontrada en el padrón';
   el.classList.toggle('no', !p);
   marcarCambio();
@@ -3755,14 +3940,15 @@ async function buscarOperador(tid){
  */
 const TIPO_GALERIA = {};          // tid → lo que dice la galería cuando no es E, M ni A
 async function buscarEtiqueta(tid, opciones){
-  const t = REP.data.tramos[tid];
+  const t0 = REP.data.tramos[tid]; if(!t0) return;
+  const etq0 = t0.etiqueta, e = etq0 ? await etiquetaDe(etq0) : null;
+  // v1.23.0: lo que dice la galería se escribe en los datos vigentes (el guardado automático los cambia)
+  const t = REP && REP.data.tramos[tid]; if(!t || t.etiqueta !== etq0) return;
   const antes = JSON.stringify(t);
   ['etiquetaNombre','cliente','etiquetaNoEncontrada','etiquetaSinConsulta','desarrollo','repeticiones','eje','sustratos'].forEach(k => delete t[k]);
   if(t.tipoAuto){ delete t.tipoAuto; delete t.tipoEtiqueta; }          // el que puso la galería cambia con la etiqueta
   delete TIPO_GALERIA[tid];
   if(t.etiqueta){
-    const e = await etiquetaDe(t.etiqueta);
-    if(!REP || !REP.data.tramos[tid]) return;
     if(e && e.error) t.etiquetaSinConsulta = true;
     else if(e){
       t.etiquetaNombre = e.n || ''; t.cliente = e.c || '';
@@ -3947,7 +4133,8 @@ function limpiarParaGuardar(d){
   // SPEC-022: solo los ratos sin OP que siguen existiendo, con sus horas
   const sin = {};
   huecosReporte(x).forEach(h => { if(h.causa) sin[h.k] = {causa: h.causa, ini: h.ini, fin: h.fin, min: h.min,
-    det: Object.keys(h.det || {}).length ? h.det : null}; });
+    det: Object.keys(h.det || {}).length ? h.det : null};
+    else if(h.otro) sin[h.k] = {otro: true, ini: h.ini, fin: h.fin, min: h.min}; });      // v1.23.0: lo captura otro supervisor
   if(Object.keys(sin).length) x.sinOP = sin; else delete x.sinOP;
   return x;
 }
@@ -4070,7 +4257,7 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','continua','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','analisis'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','continua','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','mermaCero','analisis'].includes(k) && !p.includes('.det')) return;
       if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
@@ -4117,7 +4304,8 @@ async function guardar(estado, op){
   // SPEC-022: quiénes capturaron el turno (las reglas piden que quien lo continúa esté aquí)
   if(sesion.rol === 'SUPERVISOR'){ d.supervisores = d.supervisores || {};
     if(!d.supervisores['n' + sesion.nomina]) d.supervisores['n' + sesion.nomina] = {nomina: sesion.nomina, nombre: sesion.nombre, en: Date.now()}; }
-  if(estado === 'cerrado'){ delete d.reabierto; delete d.continua; }   // v1.19.0 / v1.22.0: ya se corrigió o ya se completó
+  if(estado === 'cerrado'){ delete d.reabierto; delete d.continua;      // v1.19.0 / v1.22.0: ya se corrigió o ya se completó
+    if(d.sinOP){ Object.keys(d.sinOP).forEach(k => { if(!d.sinOP[k].causa) delete d.sinOP[k]; }); if(!Object.keys(d.sinOP).length) delete d.sinOP; } }
   const calc = calcularReporte(d, rep.id);
   d.ind = JSON.parse(JSON.stringify(Object.assign({}, calc.turno, {porTramo: undefined})));
   d.obj = calc.obj ? JSON.parse(JSON.stringify(calc.obj)) : null;
@@ -4216,29 +4404,26 @@ async function cerrarTurno(){
     toast('Falta corregir ' + primerError(e.v), true);
     REP.paso = 'paros'; if(REP.data.tramos[tid]) REP.opSel = tid; pintarPaso(); irArriba(); return;
   }
-  // SPEC-022: el tiempo del turno sin OP en medio del turno se explica antes de cerrar
+  // SPEC-022 / v1.23.0: todo el tiempo del turno sin OP se explica (se pide al salir del paso 1)
   const hp = huecosPendientes(REP.data);
-  if(hp.length) return irAHueco(hp, `Falta explicar por qué no trabajó la máquina de ${listaY(hp.map(textoHueco))}.`);
+  if(hp.length) return irAHueco(hp, textoPendientes(hp));
   if(e.sinGuardar.length) return irPaso('analisis', true);
-  // v1.22.0: el del inicio o el final: ¿lo captura otro supervisor (turno de 12 horas)?
-  const hb = huecosBorde(REP.data);
-  if(hb.length){
-    const r = await preguntarOtroSupervisor(hb);
-    if(!r) return;
-    if(r === 'otro') return dejarParaOtroSupervisor(hb);
-    if(r === 'completar') return irAHueco(hb, '');
-    // 'cerrar': la máquina estuvo parada y ya se dijo por qué
-  }
+  // v1.23.0: lo que falta lo captura otro supervisor (lo dijo en el paso 1): se le deja, sin volver a preguntar
+  const ho = huecosOtro(REP.data);
+  if(ho.length) return dejarParaOtroSupervisor(ho);
   if(REP.paso !== 'analisis'){ REP.paso = 'analisis'; pintarPaso(); }
   const calc = e.calc, altas = prodAltas(calc);
   if(altas.length){
     toast(`Confirma si la productividad de ${listaY(altas.map(x => x.nom))} es real.`, true);
     const x = $('pa-' + altas[0].tid); if(x) x.scrollIntoView({behavior: 'smooth', block: 'center'}); return;
   }
-  const rv = revisarAnalisis(calc);
-  if(rv.faltan.length){
-    toast('Para cerrar falta: ' + rv.faltan.join(', ') + '.', true);
-    const i = rv.est.findIndex(x => !x.ok), el = !rv.causa ? $('an-causas') : $('suc-' + (i < 0 ? rv.est.length - 1 : i));
+  const rv0 = revisarAnalisis(calc);
+  if(rv0.faltan.length){
+    toast('Para cerrar falta: ' + rv0.faltan.join(', ') + '.', true);
+    // v1.23.0: se abre el apartado (la OP) al que le falta
+    const x = rv0.secciones.find(y => y.faltan.length);
+    if(x && x.sec.k !== REP.anSecVista) verEnAnalisis(x.sec.k, true);
+    const i = x ? x.est.findIndex(y => !y.ok) : -1, el = x && !x.causa ? $('an-causas') : $('suc-' + (i < 0 ? (x ? x.est.length - 1 : 0) : i));
     if(el) el.scrollIntoView({behavior: 'smooth', block: 'center'}); return;
   }
   const conAcc = calc.fuera.length && $('an-acc') && $('an-acc').checked;
@@ -4250,20 +4435,27 @@ async function cerrarTurno(){
     if(motivo == null) return;
   }
   const rep = REP, d = rep.data, previa = d.noCumplimiento || {};
+  const rv = revisarAnalisis(calc);            // con los datos vigentes (el guardado automático los cambia)
   rep.cerrando = true;
   try{
     if(calc.fuera.length){
-      const ids = calc.fuera.map(f => f.id);
-      const sucesos = analisisDe(d).sucesos.map(s => ({tipo: s.tipo, tipoNombre: nombreSuceso(s.tipo),
-        comentario: String(s.comentario || '').trim(), indicadores: (s.indicadores || []).filter(x => ids.includes(x))}));
-      const nc = {indicadores: calc.fuera.map(f => ({id: f.id, nombre: f.nombre, valor: f.valor, objetivo: f.objetivo})),
-        causaSugerida: rv.sugerida || null, causaPrincipal: rv.causa, sucesos,
-        explicacion: sucesos.map(s => `${s.tipoNombre}: ${s.comentario}`).join(' · '),
+      // v1.23.0: la explicación es por OP (apartados); la causa del turno es la del apartado donde se perdió más tiempo
+      const varias = rv.secciones.length > 1, ind = f => ({id: f.id, nombre: f.nombre, valor: f.valor, objetivo: f.objetivo});
+      const secciones = {}, sucesos = [];
+      rv.secciones.forEach((x, i) => {
+        const ids = x.sec.fuera.map(f => f.id);
+        secciones[x.sec.k] = {titulo: x.sec.titulo, orden: i + 1, op: x.sec.tid ? (d.tramos[x.sec.tid] || {}).op || null : null,
+          indicadores: x.sec.fuera.map(ind), causaPrincipal: x.causa, causaSugerida: x.sugerida || null};
+        x.S.sucesos.forEach(s => sucesos.push({tipo: s.tipo, tipoNombre: nombreSuceso(s.tipo), comentario: String(s.comentario || '').trim(),
+          indicadores: (s.indicadores || []).filter(y => ids.includes(y)), seccion: x.sec.k, de: x.sec.titulo}));
+      });
+      const nc = {indicadores: calc.fuera.map(ind), causaSugerida: rv.sugeridaTurno || null, causaPrincipal: rv.causaTurno, secciones, sucesos,
+        explicacion: rv.secciones.map(x => (varias ? x.sec.titulo + ': ' : '') + sucesos.filter(s => s.seccion === x.sec.k).map(s => `${s.tipoNombre}: ${s.comentario}`).join(' · ')).join(' | '),
         en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, acciones: previa.acciones || null};
       for(const a of acc.acciones){
         const aid = R('acciones').push().key;
         try{
-          await R('acciones/' + aid).set(Object.assign({}, a, {causa: rv.causa, area: d.area, maquina: d.maquina,
+          await R('acciones/' + aid).set(Object.assign({}, a, {causa: rv.causaTurno, area: d.area, maquina: d.maquina,
             estado: 'abierta', creadaPorNomina: sesion.nomina, creadaPorNombre: sesion.nombre, creadaEn: Date.now(),
             reportes: {[rep.id]: rep.mes}}));
           nc.acciones = Object.assign({}, nc.acciones || {}, {[aid]: true});
@@ -4283,38 +4475,14 @@ async function cerrarTurno(){
 /** Lleva al paso 1, al rato sin OP. */
 function irAHueco(hs, msg){
   if(msg) toast(msg, true);
-  if(REP.paso !== 'prod'){ REP.paso = 'prod'; pintarPaso(); }
+  REP.verHuecos = true;                       // v1.23.0: desde aquí se ven la barra y las preguntas
+  if(REP.paso !== 'prod'){ REP.paso = 'prod'; pintarPaso(); } else { pintarCobertura(true); pintarBarra(); }
   const el = $('hu-' + hs[0].k); if(el) el.scrollIntoView({behavior: 'smooth', block: 'center'});
 }
-/**
- * v1.22.0: al cerrar un turno que las OP no cubren al inicio o al final, se
- * pregunta si lo captura otro supervisor (turnos de 12 horas). Sí: se guarda
- * sin cerrar para que el otro lo continúe. No: se regresa a completar el turno
- * (horas de la OP o por qué estuvo parada); si ya se dijo por qué, se cierra.
- */
-function preguntarOtroSupervisor(hb){
-  return new Promise(res => {
-    const d = REP.data, h = horarioTurno(d), min = hb.reduce((a, x) => a + x.min, 0), rat = listaY(hb.map(textoHueco));
-    const listos = hb.every(x => !faltaHueco(x));
-    const porque = hb.map(x => `${textoHueco(x)}: ${(CAUSAS_SIN_OP[x.causa] || {}).nombre || ''}${x.det && x.det.motivo_ausencia ? ' (' + x.det.motivo_ausencia.toLowerCase() + ')' : ''}`).join('; ');
-    abrirModal(`<div class="modal-t">¿Lo que falta del turno lo captura otro supervisor?</div>
-      <div class="mini" style="margin-top:6px">El turno ${esc(d.turno)} es de ${hhmm(h.ini)} a ${hhmm(h.fin)} y las OP no cubren de <b>${esc(rat)}</b> (${n0(min)} min).</div>
-      <div class="os-opc">
-        <button class="os-b" id="os-si"><b>Sí, es turno de 12 horas</b><span>Se guarda sin cerrar. El otro supervisor captura de ${esc(rat)} con su información y cierra el turno.</span></button>
-        <button class="os-b" id="os-no"><b>${listos ? 'No, la máquina estuvo parada' : 'No, completar el turno'}</b><span>${listos
-          ? 'Se cierra con lo que pusiste: ' + esc(porque) + '.'
-          : 'Regresa a la producción: corrige las horas de la OP o di por qué estuvo parada la máquina.'}</span></button>
-      </div>
-      <div class="modal-pie"><button class="btn btn-2" id="os-x">Cancelar</button></div>`, {fijo: true});
-    $('os-si').onclick = () => { cerrarModal(); res('otro'); };
-    $('os-no').onclick = () => { cerrarModal(); res(listos ? 'cerrar' : 'completar'); };
-    $('os-x').onclick = () => { cerrarModal(); res(null); };
-  });
-}
-/** Sí: queda en borrador, marcado para que otro supervisor capture lo que falta. */
+/** Queda en borrador, marcado para que otro supervisor capture lo que falta (v1.22.0; desde v1.23.0
+ *  se elige en el paso 1, en el rato sin OP: «Lo captura otro supervisor»). */
 async function dejarParaOtroSupervisor(hb){
   const rep = REP, d = rep.data;
-  hb.forEach(x => { if(d.sinOP) delete d.sinOP[x.k]; });       // lo que se haya elegido ahí ya no aplica
   d.continua = {porNomina: sesion.nomina, porNombre: sesion.nombre, en: Date.now()};
   marcarCambio();
   const ok = await guardar('borrador', {silencioso: true});
@@ -4331,15 +4499,24 @@ function despuesDeCerrar(){
     <div style="width:64px;height:64px;border-radius:50%;background:#E3F2EB;color:#0F7A55;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;font-size:32px;font-weight:700">✓</div>
     <div class="ok-t">Turno cerrado</div>
     <p style="margin:6px 0 0;font-size:14.5px;color:#3D4B60">${esc(d.maquina)}${m.nombre ? ' · ' + esc(m.nombre) : ''} · ${esc(textoTurno(d))}${nc ? '' : ' · en objetivo'}</p>
-    ${nc ? `<p class="mini" style="margin:4px 0 0">Causa: <b>${esc(nombreCausa(nc.causaPrincipal))}</b></p>` : ''}
+    ${nc ? `<p class="mini" style="margin:4px 0 0">${seccionesNC(nc).length > 1 ? seccionesNC(nc).map(x => `${esc(x.titulo)}: <b>${esc(nombreCausa(x.causaPrincipal))}</b>`).join(' · ') : `Causa: <b>${esc(nombreCausa(nc.causaPrincipal))}</b>`}</p>` : ''}
     ${sig ? `<button class="btn" style="width:100%;margin-top:16px" onclick="abrirDeMisTurnos('${sig.fecha}','${esc(sig.k)}',${sig.turno})">Siguiente: ${esc(sig.k)} · ${esc(sig.m.nombre || '')}</button>`
       : '<p style="margin:14px 0 0;font-weight:600;color:#0B5E41">Listo: ya no te falta ninguna máquina de este turno.</p>'}
     <button class="btn-link" style="margin-top:10px" onclick="volverATurnos()">Ver mis turnos</button></div>`;
   window.scrollTo(0, 0);
   toast('Turno cerrado.');
 }
+/** v1.23.0: los apartados de la explicación (uno por OP debajo), en orden; [] en las de antes. */
+const seccionesNC = nc => Object.entries((nc && nc.secciones) || {}).map(([k, x]) => Object.assign({k}, x)).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+const htmlSucesosL = suc => `<ul class="sucesos-l">${suc.map(s => `<li><b>${esc(s.tipoNombre || nombreSuceso(s.tipo))}</b>${Calculo.comoLista(s.indicadores).length ? ` <span class="mini">(${esc(Calculo.comoLista(s.indicadores).map(x => ABREV_IND[x] || x).join(' '))})</span>` : ''}: ${esc(s.comentario)}</li>`).join('')}</ul>`;
 function htmlExplicacion(nc){
-  const suc = Calculo.comoLista(nc.sucesos);
+  const suc = Calculo.comoLista(nc.sucesos), secs = seccionesNC(nc);
+  if(secs.length) return `<div class="card" id="det-explicacion"><div class="card-t">Por qué no se cumplió</div>
+    <div class="mini">Debajo en el turno: ${esc(Calculo.comoLista(nc.indicadores).map(f => f.nombre).join(', '))}${secs.length > 1 ? ` · causa del turno: <b>${esc(nombreCausa(nc.causaPrincipal))}</b>` : ''}</div>
+    ${secs.map(x => `<div class="det-sec"><div style="margin-top:8px"><b>${esc(x.titulo || '')}</b> <span class="mini">· debajo: ${esc(Calculo.comoLista(x.indicadores).map(f => f.nombre).join(', '))}</span></div>
+      <div>Causa principal: <b>${esc(nombreCausa(x.causaPrincipal))}</b>${x.causaSugerida && x.causaSugerida !== x.causaPrincipal ? ` <span class="mini">(los paros sugerían ${esc(nombreCausa(x.causaSugerida))})</span>` : ''}</div>
+      ${htmlSucesosL(suc.filter(s => s && s.seccion === x.k))}</div>`).join('')}
+    <div class="nota">${esc(nc.porNombre || '')}</div></div>`;
   return `<div class="card"><div class="card-t">Por qué no se cumplió</div>
     <div class="mini">Debajo: ${esc(Calculo.comoLista(nc.indicadores).map(f => f.nombre).join(', '))}</div>
     <div style="margin-top:6px">Causa principal: <b>${esc(nombreCausa(nc.causaPrincipal))}</b>${Calculo.comoLista(nc.secundarias).length ? ' · además: ' + esc(Calculo.comoLista(nc.secundarias).map(nombreCausa).join(', ')) : ''}</div>
@@ -7321,20 +7498,25 @@ function construirLibro(reps, nts, acc){
     XLSX.utils.book_append_sheet(wb, ws, h.slice(0, 31));
   });
   if(!Object.keys(hojas).length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Sin reportes en el periodo']]), 'REPORTES');
-  const nc = reps.filter(([, d]) => d.noCumplimiento).map(([id, d]) => [d.fecha, d.turno, d.maquina, d.supervisorNombre,
-    (d.noCumplimiento.indicadores || []).map(f => f.nombre).join(', '), nombreCausa(d.noCumplimiento.causaPrincipal),
-    (d.noCumplimiento.secundarias || []).map(nombreCausa).join(', '), d.noCumplimiento.causaSugerida ? nombreCausa(d.noCumplimiento.causaSugerida) : '', d.noCumplimiento.explicacion]);
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Debajo del objetivo','Causa principal','Otras causas','Causa que sugerían los paros','Explicación']].concat(nc)), 'NO CUMPLIMIENTO');
+  // v1.23.0: un renglón por OP explicada (la columna OP va al final); las de antes, uno por turno
+  const nc = [];
+  reps.filter(([, d]) => d.noCumplimiento).forEach(([id, d]) => { const x = d.noCumplimiento, secs = seccionesNC(x), sucs = Calculo.comoLista(x.sucesos);
+    if(!secs.length) return nc.push([d.fecha, d.turno, d.maquina, d.supervisorNombre, Calculo.comoLista(x.indicadores).map(f => f.nombre).join(', '), nombreCausa(x.causaPrincipal),
+      Calculo.comoLista(x.secundarias).map(nombreCausa).join(', '), x.causaSugerida ? nombreCausa(x.causaSugerida) : '', x.explicacion, '']);
+    secs.forEach(s => nc.push([d.fecha, d.turno, d.maquina, d.supervisorNombre, Calculo.comoLista(s.indicadores).map(f => f.nombre).join(', '), nombreCausa(s.causaPrincipal),
+      '', s.causaSugerida ? nombreCausa(s.causaSugerida) : '', sucs.filter(y => y && y.seccion === s.k).map(y => `${y.tipoNombre || nombreSuceso(y.tipo)}: ${y.comentario || ''}`).join(' · '), s.titulo || '']));
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Debajo del objetivo','Causa principal','Otras causas','Causa que sugerían los paros','Explicación','OP']].concat(nc)), 'NO CUMPLIMIENTO');
   // SPEC-021: un renglón por suceso, para agrupar los parecidos
   const suc = [];
   reps.filter(([, d]) => d.noCumplimiento).forEach(([, d]) => Calculo.comoLista(d.noCumplimiento.sucesos).forEach(x => suc.push([d.fecha, d.turno, d.maquina,
-    d.supervisorNombre || '', nombreCausa(d.noCumplimiento.causaPrincipal), x.tipoNombre || nombreSuceso(x.tipo),
+    d.supervisorNombre || '', nombreCausa(((d.noCumplimiento.secciones || {})[x.seccion] || {}).causaPrincipal || d.noCumplimiento.causaPrincipal), x.tipoNombre || nombreSuceso(x.tipo),
     Calculo.comoLista(x.indicadores).map(i => ({productividad: 'Productividad', velocidad: 'Velocidad', disponibilidad: 'Disponibilidad', merma: 'Merma', cambio: 'Tiempo de cambio'})[i] || i).join(', '),
-    x.comentario || ''])));
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Causa principal','Tipo de suceso','Indicadores a los que pegó','Comentario']].concat(suc)), 'SUCESOS');
+    x.comentario || '', x.de || ''])));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Fecha','Turno','Máquina','Supervisor','Causa principal','Tipo de suceso','Indicadores a los que pegó','Comentario','OP']].concat(suc)), 'SUCESOS');
   // SPEC-022: un renglón por rato del turno sin OP, con su causa
   const sinOP = [];
-  reps.forEach(([, d]) => Object.values(d.sinOP || {}).sort((a, b) => String(a.ini).localeCompare(String(b.ini))).forEach(x => {
+  reps.forEach(([, d]) => Object.values(d.sinOP || {}).filter(x => x && x.causa).sort((a, b) => String(a.ini).localeCompare(String(b.ini))).forEach(x => {
     const c = CAUSAS_SIN_OP[x.causa] || {};
     sinOP.push([d.fecha, d.turno, d.maquina, d.supervisorNombre || '', x.ini || '', x.fin || '', Number(x.min) || 0, c.nombre || x.causa || '',
       c.grupo === 'personal' ? 'Falta de personal' : c.grupo === 'programa' ? 'No cuenta en contra' : 'Tiempo muerto por fallas',

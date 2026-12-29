@@ -7,6 +7,64 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.23.0] — 2026-12-29
+
+Cambios en Captura pedidos al probar la versión de prueba (29 de diciembre de
+2026).
+
+### Corregido
+
+- **A veces «Agregar» no agregaba el paro o la merma.** La app guarda sola unos
+  4 segundos después de cada cambio y, al terminar, cambia los datos del
+  reporte por los que envió. Si eso pasaba con la ventana de «¿Cuántos
+  minutos?» abierta, lo capturado se anotaba en la copia vieja y se perdía.
+  Ahora la ventana escribe en los datos vigentes, también al quitar un
+  concepto. Lo mismo al poner el nombre del operador y lo que dice la galería
+  de etiquetas.
+
+### Cambiado
+
+- **Tiempo sin OP (paso 1).** La barra «Cómo se cubrió el turno» y las
+  preguntas de por qué no trabajó ya no salen mientras se escriben las horas.
+  Salen al dar «Siguiente: paros y merma», y la app no avanza hasta que cada
+  rato tenga su causa. Lo mismo con los pasos de arriba.
+- **Turno de 12 horas.** En el rato sin OP del inicio o del final del turno
+  hay una opción más: «Lo captura otro supervisor (turno de 12 horas)». Deja
+  avanzar, no se cuenta, y en el análisis el botón dice «Dejar el turno al otro
+  supervisor»: lo deja abierto sin volver a preguntar. Ya no sale la ventana
+  de la v1.22.0 al cerrar.
+- **Comedor**: los botones rápidos son 15, 30 y 45 minutos. Se puede escribir
+  otro tiempo en la caja.
+- **Merma en 0.** Al guardar una OP sin merma, pregunta si es correcto. «Sí, no
+  hubo merma» la guarda y no vuelve a preguntar por esa OP; «No, capturar
+  merma» abre la pestaña Merma.
+
+### Agregado
+
+- **Indicadores por OP.** En Análisis y cierre, la tarjeta de indicadores tiene
+  pestañas: «Turno completo» y una por OP, con ✓ o ✗. Son solo para ver cada
+  OP por separado; el turno se evalúa completo. «¿Dónde se perdió el tiempo?»
+  sigue a la pestaña.
+- **«¿Por qué no se cumplió?» por OP.** Si el turno quedó debajo, se explica
+  cada OP que quedó debajo, con su causa principal, sus sucesos y sus
+  indicadores, en pestañas. Si el turno cumple, no se pide nada. Lo que bajó
+  el tiempo sin OP va en «Turno completo». La causa del turno (la del tablero)
+  es la de la OP donde se perdió más tiempo.
+- La explicación guarda `secciones` y cada suceso su OP. El detalle del
+  reporte, la pantalla de turno cerrado y el Excel (NO CUMPLIMIENTO y SUCESOS,
+  con la columna OP al final) lo muestran por OP.
+
+### Reglas
+
+- Sin cambios (las de la v1.20.0).
+
+### Pruebas
+
+- Nueva `analisis-op` (51 casos). `app` (208), `captura` (74) y `jornada12`
+  (69) se ajustan a los cambios. Todas pasan.
+
+---
+
 ## [1.22.0] — 2026-12-21
 
 ### Cambiado (SPEC-022: blindar la captura de los turnos de 12 horas)

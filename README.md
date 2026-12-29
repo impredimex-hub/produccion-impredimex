@@ -8,7 +8,7 @@ Sexta aplicación de la suite Impredimex. Comparte inicio de sesión y padrón c
 Recursos Humanos, EPP, Ingeniería de Procesos, Control de Procesos y
 Mantenimiento.
 
-**Versión vigente:** 1.22.0
+**Versión vigente:** 1.23.0
 **Aplicación:** https://impredimex-hub.github.io/produccion-impredimex/
 **Portal de la suite:** https://impredimex-hub.github.io/
 
@@ -21,19 +21,23 @@ Mantenimiento.
   Para otro turno u otro día se toca el turno o la fecha (v1.17.0). Con
   **Mi jornada** de 12 horas, el supervisor ve su turno completo y su parte
   del otro; el de noche continúa el turno que dejó abierto el de día (v1.20.0).
-  Si las OP no cubren el inicio o el final del turno, al cerrar pregunta si
-  lo que falta lo captura otro supervisor (v1.22.0).
   Luego, por máquina:
   1. **Producción**: los datos de cada OP. El horario del turno ya viene, y
      se puede seguir con la OP del turno anterior. Si las OP no cubren el
-     turno, pregunta por qué no trabajó la máquina en ese rato (v1.20.0).
+     turno, al dar «Siguiente» pregunta por qué no trabajó la máquina en ese
+     rato y no deja avanzar sin la respuesta (v1.23.0). Al inicio o al final
+     del turno se puede contestar «Lo captura otro supervisor (turno de 12
+     horas)»: el turno queda abierto para él (v1.22.0).
   2. **Paros y merma**, por OP: botones con los conceptos más usados y una
      ventana que pide la cantidad y el detalle que exige cada uno (qué falló,
-     qué material…). Cada OP se guarda antes de pasar al análisis.
-  3. **Análisis y cierre**: los indicadores, dónde se perdió el tiempo, la
-     causa principal (la app la sugiere) y los sucesos. Cada suceso lleva su
-     tipo, un comentario de al menos 35 caracteres y a qué indicador le pegó.
-     Todo indicador debajo del objetivo debe quedar explicado.
+     qué material…). Comedor: 15, 30 o 45 minutos. Cada OP se guarda antes de
+     pasar al análisis; si no tiene merma, pregunta si es correcto (v1.23.0).
+  3. **Análisis y cierre**: los indicadores del turno y de cada OP (pestañas),
+     dónde se perdió el tiempo, la causa principal (la app la sugiere) y los
+     sucesos. Si el turno quedó debajo, se explica cada OP que quedó debajo
+     (v1.23.0). Cada suceso lleva su tipo, un comentario de al menos 35
+     caracteres y a qué indicador le pegó. Todo indicador debajo del objetivo
+     debe quedar explicado.
 - **Pendientes**: qué turnos faltan por registrar, y marcar los no trabajados
   con su causa.
 - **Reportes**: consulta por mes, detalle, correcciones con historial y

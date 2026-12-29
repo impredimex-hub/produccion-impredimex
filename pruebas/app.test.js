@@ -140,26 +140,31 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(!(await p.$('#pa-' + t1)), 'confirmada, el aviso se quita');
     const fuera = await p.evaluate(() => REP.calc.fuera.map(f => f.id));
     ok(fuera.length >= 2 && !!(await p.$('.an-why')), 'debajo del objetivo: pide el análisis (' + fuera.join(', ') + ')');
+    // v1.23.0: se explica por OP. La OP 1 cumple todo; la OP 2 quedó debajo en productividad, velocidad y merma
+    const secs = await p.evaluate(() => seccionesAnalisis(REP.calc).map(s => ({k: s.k, titulo: s.titulo, fuera: s.fuera.map(f => f.id)})));
+    ok(secs.length === 1 && secs[0].k === t2 && secs[0].titulo === 'OP 2 · 52002' && secs[0].fuera.join() === 'productividad,velocidad,merma' && !(await p.$('[data-c="anSec"]')),
+      'un solo apartado: la OP 2 con sus tres indicadores debajo, sin pestañas: ' + JSON.stringify(secs));
+    ok(/OP 2 · 52002/.test(await txt(p, '#an-sec-t')) && /Debajo del objetivo: Productividad .*Velocidad .*Merma/.test(await txt(p, '#an-sec-t')), 'dice qué OP y qué quedó debajo');
+    const fs = secs[0].fuera;
     const chips = await p.$$eval('#an-causas .causa', x => x.map(e => e.dataset.causa + (e.classList.contains('on') ? '*' : '')));
-    ok(chips[0] === 'mantenimiento*' && chips[1] === 'cambios', 'sugiere la categoría con más tiempo (falla mecánica 45 > cambio de trabajo 40; comedor no cuenta) y luego las que tienen tiempo: ' + chips.join(','));
+    ok(chips[0] === 'mantenimiento*' && !chips.includes('cambios'), 'sugiere la categoría con más tiempo de la OP 2 (falla mecánica 45; el cambio de trabajo es de la OP 1): ' + chips.join(','));
     const perd = await txt(p, '.an-izq');
     ok(/Falla mecánica \(Bomba de tinta\) 45 min en OP 2/.test(perd) && /Comedor/.test(perd), 'dónde se perdió el tiempo, con el detalle y la OP');
     await p.click('#b-paso'); await espera(p, 300);
-    ok(/Para cerrar falta: registrar al menos un suceso/.test(await txt(p, '#toast')), 'sin sucesos no cierra');
+    ok(/Para cerrar falta: registrar al menos un suceso/.test(await txt(p, '#toast')), 'sin sucesos no cierra: ' + await txt(p, '#toast'));
     // Sucesos: tipo, comentario de 35 o más y a qué indicador le pegó
     const tipos = await p.$$eval('#suc-tipo-0 option', x => x.map(e => e.textContent).filter((t, i) => i));
     ok(tipos.length === 9 && tipos[0] === 'Falla de materia prima' && tipos[8] === 'Falla de condiciones de tintas', 'los nueve tipos de suceso: ' + tipos.join(' | '));
-    await suceso(p, 0, 'falla_mp', 'Bomba de tinta falló', [fuera[0]]);
+    await suceso(p, 0, 'falla_mp', 'Bomba de tinta falló', [fs[0]]);
     ok(/al menos 35 caracteres \(20 de 35\)/.test(await txt(p, '#suc-nota-0')), 'el comentario pide 35 caracteres y dice cuántos lleva');
     await suceso(p, 0, 'herramental', 'La bomba de tinta falló a media OP y se corrió más lento', []);
     ok(await txt(p, '#suc-nota-0') === '✓ Listo', 'suceso completo');
-    const nombre1 = await p.evaluate(i => REP.calc.fuera[i].nombre.toLowerCase(), 1);
-    ok(new RegExp('Ningún suceso explica ' + nombre1).test(await txt(p, '#an-nocub')), 'dice qué indicador no explica ningún suceso: ' + await txt(p, '#an-nocub'));
+    ok(/Ningún suceso explica velocidad ni merma/.test(await txt(p, '#an-nocub')), 'dice qué indicador no explica ningún suceso: ' + await txt(p, '#an-nocub'));
     await p.click('#b-paso'); await espera(p, 300);
     ok(/explicar .*con algún suceso/.test(await txt(p, '#toast')) && repDe(await arbol(p), '2026-12-08_FL1_1').estado === 'borrador', 'con un indicador sin explicar no cierra');
-    await suceso(p, 1, 'velocidad_ideal', 'El cambio de la OP 52001 tardó más de lo normal por ajustes', fuera.slice(1));
+    await suceso(p, 1, 'velocidad_ideal', 'El cambio de la OP 52001 tardó más de lo normal por ajustes', fs.slice(1));
     ok(await txt(p, '#an-nocub') === '', 'todos los indicadores quedan explicados');
-    await p.click('[data-c="causa"][data-causa="cambios"]'); await espera(p, 100);
+    await p.click('[data-c="causa"][data-causa="proceso"]'); await espera(p, 100);
     // Acciones: responsable por nómina, con su nombre del padrón; varias a la vez (SPEC-011)
     await p.check('#an-acc'); await espera(p, 100);
     await p.fill('#an-acc-campos .accion-fila:nth-child(1) .ac-que', 'Revisar la bomba de tinta de FL1');
@@ -178,16 +183,20 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.click('#b-paso'); await espera(p, 900);
     a = await arbol(p);
     const r = repDe(a, '2026-12-08_FL1_1'), nc = r.noCumplimiento || {}, suc = Object.values(nc.sucesos || {});
-    ok(r.estado === 'cerrado' && nc.causaPrincipal === 'cambios' && nc.causaSugerida === 'mantenimiento' && !nc.secundarias, 'se guardan la causa elegida y la sugerida');
-    ok(suc.length === 2 && suc[0].tipo === 'herramental' && suc[0].tipoNombre === 'Falta o fallo de herramental' && Object.values(suc[0].indicadores).join() === fuera[0]
-      && suc[1].tipo === 'velocidad_ideal' && Object.values(suc[1].indicadores).join() === fuera.slice(1).join(), 'se guardan los sucesos con su tipo y sus indicadores');
+    ok(r.estado === 'cerrado' && nc.causaPrincipal === 'proceso' && nc.causaSugerida === 'mantenimiento' && !nc.secundarias, 'se guardan la causa elegida y la sugerida');
+    const sc = (nc.secciones || {})[t2] || {};
+    ok(Object.keys(nc.secciones || {}).join() === t2 && sc.titulo === 'OP 2 · 52002' && sc.op === '52002' && sc.causaPrincipal === 'proceso' && sc.causaSugerida === 'mantenimiento'
+      && Object.values(sc.indicadores).map(f => f.id).join() === fs.join(), 'v1.23.0: la explicación guarda el apartado de la OP 2: ' + JSON.stringify(sc).slice(0, 200));
+    ok(suc.length === 2 && suc[0].tipo === 'herramental' && suc[0].tipoNombre === 'Falta o fallo de herramental' && Object.values(suc[0].indicadores).join() === fs[0]
+      && suc[1].tipo === 'velocidad_ideal' && Object.values(suc[1].indicadores).join() === fs.slice(1).join() && suc.every(x => x.seccion === t2 && x.de === 'OP 2 · 52002'),
+      'se guardan los sucesos con su tipo, sus indicadores y su OP');
     ok(nc.explicacion === 'Falta o fallo de herramental: La bomba de tinta falló a media OP y se corrió más lento · Fallo no permite correr a velocidad ideal: El cambio de la OP 52001 tardó más de lo normal por ajustes',
       'la explicación de texto se arma con los sucesos: ' + nc.explicacion);
     ok(!('analisis' in r) && Object.values(r.tramos).every(t => t.guardada === true), 'el borrador del análisis no queda en el reporte cerrado; las OP quedan guardadas');
     const acc = Object.values(a.prod.acciones || {}).sort((x, y) => x.que.localeCompare(y.que));
-    ok(acc.length === 2 && acc.every(x => x.reportes['2026-12-08_FL1_1'] === '2026-12' && x.causa === 'cambios') && Object.keys(nc.acciones).length === 2, 'las dos acciones quedan ligadas al reporte');
+    ok(acc.length === 2 && acc.every(x => x.reportes['2026-12-08_FL1_1'] === '2026-12' && x.causa === 'proceso') && Object.keys(nc.acciones).length === 2, 'las dos acciones quedan ligadas al reporte');
     ok(acc[1].responsableNomina === '1502' && acc[1].responsable === 'ERICK ROMAN SANTIAGO TICANTE' && acc[0].responsableNomina === '489', 'cada acción guarda nómina y nombre del responsable');
-    ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].causa === 'cambios', 'el resumen lleva la causa');
+    ok(a.prod.resumen['2026-12']['2026-12-08_FL1_1'].causa === 'proceso', 'el resumen lleva la causa');
     const opr = (a.prod.resumen['2026-12']['2026-12-08_FL1_1'].operadores || {})['489'] || {};
     ok(opr.tramos === 2 && opr.L === 24000 && opr.M === 480 && opr.P === 165 && opr.X === 100 && JSON.stringify(Object.values(opr.ops || {})) === '["52001","52002"]' && /ADRIAN/.test(opr.nombre || ''),
       'el resumen lleva lo de cada operador (para el tablero y su reporte): ' + JSON.stringify(opr).slice(0, 160));
@@ -196,7 +205,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     ok(!(await p.evaluate(() => localStorage.getItem('prod:rep:2026-12-08_FL1_1'))), 'sin copia local después de enviar');
     // Turno cerrado: dice cuál sigue
     const fin = await txt(p, '#cap-cerrado');
-    ok(/Turno cerrado/.test(fin) && /Causa: Cambios y ajustes/.test(fin) && /Siguiente: FL2 · Flexográfica 2/.test(fin), 'al cerrar dice la causa y la siguiente máquina: ' + fin.replace(/\s+/g, ' '));
+    ok(/Turno cerrado/.test(fin) && /Causa: Proceso/.test(fin) && /Siguiente: FL2 · Flexográfica 2/.test(fin), 'al cerrar dice la causa y la siguiente máquina: ' + fin.replace(/\s+/g, ' '));
     await p.click('#cap-cerrado .btn-link'); await espera(p, 400);
     ok(/Cerrado · debajo del objetivo, explicado/.test(await p.$eval(`.mt-maq[onclick*="'2026-12-08','FL1',1"]`, e => e.textContent)), 'en Mis turnos queda cerrado y explicado');
 
@@ -284,7 +293,8 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const [t] = await tramos(p);
     await llenarTramo(p, t, {operadorNomina: 489, inicio: '06:00', fin: '14:00', op: 53000, etiqueta: 29745, cantidad: 40000,
       conceptos: [['paros','p_comedor',30]]});
-    await p.click('#b-paso'); await espera(p, 700);
+    await p.click('#b-paso'); await espera(p, 400);
+    if(await p.$('#m0-si')){ await p.click('#m0-si'); await espera(p, 700); }        // v1.23.0: «Sí, no hubo merma»
     const a = await arbol(p);
     ok(!(a.prod.noTrabajados && a.prod.noTrabajados['2026-12'] && a.prod.noTrabajados['2026-12']['2026-12-07_FL2_1']) && repDe(a, '2026-12-07_FL2_1'),
       'al guardar el reporte se quita la marca de no trabajado');
@@ -376,7 +386,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
       const XLSX = require(require.resolve('xlsx-js-style', {paths: [process.env.NODE_PATH || '', '/home/claude/herr/node_modules']}));
       const wb = XLSX.readFile('/tmp/export-prueba.xlsx');
       const suc = XLSX.utils.sheet_to_json(wb.Sheets.SUCESOS || {}, {header: 1});
-      ok(wb.SheetNames.includes('SUCESOS') && suc[0].join() === 'Fecha,Turno,Máquina,Supervisor,Causa principal,Tipo de suceso,Indicadores a los que pegó,Comentario', 'el Excel trae la hoja de sucesos: ' + wb.SheetNames.join(','));
+      ok(wb.SheetNames.includes('SUCESOS') && suc[0].join() === 'Fecha,Turno,Máquina,Supervisor,Causa principal,Tipo de suceso,Indicadores a los que pegó,Comentario,OP', 'el Excel trae la hoja de sucesos: ' + wb.SheetNames.join(','));
       const sin = XLSX.utils.sheet_to_json(wb.Sheets['TIEMPO SIN OP'] || {}, {header: 1});
       ok(sin.length && sin[0].join() === 'Fecha,Turno,Máquina,Supervisor,Desde,Hasta,Minutos,Causa,Cuenta como,Motivo,Nómina de quien debía trabajar,Detalle', 'y la del tiempo sin OP (SPEC-022)');
     }catch(e){ ok(false, 'no se pudo leer el Excel exportado: ' + e.message); }
@@ -448,8 +458,16 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.click('#b-paso'); await espera(p, 300);
     ok(await txt(p, '#b-paso') === 'Guardar la OP y pasar al análisis', 'con una sola OP el botón la guarda y pasa al análisis');
     ok(/Todavía no hay paros\. Si la máquina no paró, guarda la OP/.test(await txt(p, '.p2')), 'sin paros lo dice');
-    await p.click('#b-paso'); await espera(p, 700);
+    // v1.23.0: sin merma pregunta si es correcto que quede en 0
+    await p.click('#b-paso'); await espera(p, 400);
+    ok(/La OP no tiene merma/.test(await txt(p, '#m0-tit') || '') && /¿Es correcto que la merma quede en 0\?/.test(await txt(p, '#modal-box'))
+      && await txt(p, '#m0-si') === 'Sí, no hubo merma' && await txt(p, '#m0-no') === 'No, capturar merma', 'sin merma pregunta si es correcto que quede en 0');
+    await p.click('#m0-no'); await espera(p, 300);
+    ok(await pasoActual(p) === 'paros' && await p.evaluate(() => REP.tab) === 'merma' && await p.evaluate(t => !REP.data.tramos[t].guardada, t1), '«No, capturar merma»: no guarda y abre la pestaña Merma');
+    await p.click('#b-paso'); await espera(p, 400);
+    await p.click('#m0-si'); await espera(p, 700);
     ok(await pasoActual(p) === 'analisis' && /OP guardada/.test(await txt(p, '#toast')), 'guardada, pasa al análisis');
+    ok(await p.evaluate(t => REP.data.tramos[t].mermaCero === true, t1), '«Sí, no hubo merma» queda anotado en la OP (no vuelve a preguntar)');
     ok(repDe(await arbol(p), '2026-12-08_FL3_1').tramos[t1].guardada === true, 'la OP guardada se envía en el borrador');
     // El turno siguiente ofrece seguir con la misma OP
     await p.click('[data-c="volver"]'); await espera(p, 600);
@@ -561,9 +579,9 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     await p.click(`#tr-${t} details.extra summary`); await espera(p, 100);
     ok(/Corrida de prueba/.test(await p.$eval(`[data-t="${t}"][data-f="prueba"]`, e => e.closest('label').textContent)), 'la casilla dice «Corrida de prueba»');
     await p.check(`[data-t="${t}"][data-f="prueba"]`); await espera(p, 200);
-    ok(await aAnalisis(p), 'llega al análisis');
+    ok(await aAnalisis(p, {huecos: 'programa'}), 'llega al análisis (el resto del turno: sin programa)');
     const res = await txt(p, '.an-res');
-    ok(/Solo hubo corrida de prueba: no se evalúa/.test(res) && /Producido 12,000 m · paros 30 min/.test(res) && !(await p.$('.an-why')), 'turno solo de prueba: muestra metros y paros, sin pedir explicación: ' + res);
+    ok(/Solo hubo corrida de prueba: no se evalúa/.test(res) && /Producido 12,000 m · paros 179 min/.test(res) && !(await p.$('.an-why')), 'turno solo de prueba: muestra metros y paros (30 de la prueba y 149 sin programa), sin pedir explicación: ' + res);
     await espera(p, 4600);
     const r = (await arbol(p)).prod.resumen['2026-12']['2026-12-08_RT6_2'];
     ok(r && r.L === 0 && r.prueba && r.prueba.L === 12000 && r.prueba.P === 30, 'el resumen guarda la prueba aparte');

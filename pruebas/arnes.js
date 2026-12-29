@@ -174,12 +174,26 @@ async function concepto(p, tid, tipo, id, v, det){
   await espera(p, 50);
   await p.click('#mc-ok'); await espera(p, 120);
 }
-// Guarda las OP que falten hasta llegar al análisis
-async function aAnalisis(p){
-  for(let i = 0; i < 12 && await pasoActual(p) !== 'analisis'; i++){ await p.click('#b-paso'); await espera(p, 350); }
+// Guarda las OP que falten hasta llegar al análisis.
+// v1.23.0: contesta «Sí, no hubo merma» y, si hay tiempo sin OP, lo explica con op.huecos (una causa)
+// o, en el inicio o el final del turno, con «Lo captura otro supervisor» (op.otro). Sin eso, se queda en el paso 1.
+async function aAnalisis(p, op){
+  op = op || {};
+  for(let i = 0; i < 14 && await pasoActual(p) !== 'analisis'; i++){
+    await p.click('#b-paso'); await espera(p, 350);
+    if(await p.$('#m0-si')){ await p.click('#m0-si'); await espera(p, 350); }
+    if(await pasoActual(p) === 'prod'){
+      const hs = await p.evaluate(() => huecosPendientes(REP.data).map(x => ({k: x.k, borde: esBorde(REP.data, x)})));
+      if(hs.length && !op.otro && !op.huecos) return false;
+      for(const h of hs){
+        const c = h.borde && op.otro ? '_otro' : (op.huecos || 'programa');
+        await p.click(`[data-c="hcausa"][data-h="${h.k}"][data-causa="${c}"]`); await espera(p, 150);
+      }
+    }
+  }
   return await pasoActual(p) === 'analisis';
 }
-// Un suceso del análisis: tipo, comentario e indicadores
+// Un suceso del análisis (del apartado que se ve): tipo, comentario e indicadores
 async function suceso(p, i, tipo, comentario, indicadores){
   while(!(await p.$('#suc-tipo-' + i))){ await p.click('[data-c="sucAdd"]'); await espera(p, 100); }
   if(tipo) await p.selectOption('#suc-tipo-' + i, tipo);
@@ -187,19 +201,19 @@ async function suceso(p, i, tipo, comentario, indicadores){
   for(const id of indicadores || []) await p.check(`[data-a="ind"][data-i="${i}"][data-ind="${id}"]`);
   await espera(p, 80);
 }
-// Llega al análisis y explica con un suceso que cubre todos los indicadores; luego cierra
+// Llega al análisis y explica cada apartado (v1.23.0: uno por OP debajo) con un suceso que cubre
+// sus indicadores; luego cierra. Con op.otro y lo que falta para otro supervisor, se le deja el turno.
 async function cerrarTurnoCon(p, op){
   op = op || {};
-  if(!(await aAnalisis(p))) return false;
+  if(!(await aAnalisis(p, op))) return false;
   for(const id of await p.$$eval('[data-c="prodSi"]', x => x.map(e => e.dataset.t))){ await p.click(`[data-c="prodSi"][data-t="${id}"]`); await espera(p, 150); }
-  const fuera = await p.evaluate(() => REP.calc.fuera.map(f => f.id));
-  if(fuera.length){
-    if(op.causa) await p.click(`[data-c="causa"][data-causa="${op.causa}"]`);
-    await suceso(p, 0, op.tipo || 'falla_mp', op.comentario || 'Se registró lo que pasó en el turno con detalle suficiente', fuera);
+  const secs = await p.evaluate(() => seccionesAnalisis(REP.calc).map(s => ({k: s.k, fuera: s.fuera.map(f => f.id)})));
+  for(const s of secs){
+    if(await p.$(`[data-c="anSec"][data-k="${s.k}"]`)){ await p.click(`[data-c="anSec"][data-k="${s.k}"]`); await espera(p, 150); }
+    if(op.causa && await p.$(`[data-c="causa"][data-causa="${op.causa}"]`)) await p.click(`[data-c="causa"][data-causa="${op.causa}"]`);
+    await suceso(p, 0, op.tipo || 'falla_mp', op.comentario || 'Se registró lo que pasó en el turno con detalle suficiente', s.fuera);
   }
-  await p.click('#b-paso'); await espera(p, 700);
-  // v1.22.0: si las OP no cubren el inicio o el final del turno, pregunta si lo captura otro supervisor
-  if(await p.$('#os-si')){ await p.click(op.otro ? '#os-si' : '#os-no'); await espera(p, 800); }
+  await p.click('#b-paso'); await espera(p, 800);
   return true;
 }
 const espera = (p, ms) => p.waitForTimeout(ms);

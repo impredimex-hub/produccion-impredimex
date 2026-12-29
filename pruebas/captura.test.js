@@ -178,7 +178,7 @@ function base(extra){
     await espera(p, 4600);
     let a = await arbol(p);
     const borr = repDe(a, '2026-12-16_FL3_2');
-    ok(borr.estado === 'borrador' && borr.analisis && Object.values(borr.analisis.sucesos)[0].tipo === 'grabados', 'el análisis a medias se guarda en el borrador');
+    ok(borr.estado === 'borrador' && borr.analisis && borr.analisis.sec && Object.values(Object.values(borr.analisis.sec)[0].sucesos)[0].tipo === 'grabados', 'el análisis a medias se guarda en el borrador (por OP)');
     await p.close();
     // Al volver a abrir, sigue el análisis
     const p2 = await abrir(b, '1237', {fecha: HOY, db: a});
@@ -186,8 +186,8 @@ function base(extra){
     ok(await pasoActual(p2) === 'analisis' && await p2.inputValue('#suc-tipo-0') === 'grabados' && (await p2.$$eval('#suc-0 .suc-ind input:checked', x => x.length)) === fuera.length,
       'al volver a abrir sigue en el análisis con lo que llevaba');
     // Mientras se envía se sigue capturando: lo nuevo no se pierde
-    const sigue = await p2.evaluate(async () => { const s = REP.data.analisis.sucesos[0]; REP.sucio = true; const pr = guardar('borrador', {silencioso: true});
-      s.comentario += ' y se reportó a Mantenimiento'; await pr; return {com: REP.data.analisis.sucesos[0].comentario, sucio: REP.sucio}; });
+    const sigue = await p2.evaluate(async () => { const k = Object.keys(REP.data.analisis.sec)[0], s = REP.data.analisis.sec[k].sucesos[0]; REP.sucio = true; const pr = guardar('borrador', {silencioso: true});
+      s.comentario += ' y se reportó a Mantenimiento'; await pr; return {com: REP.data.analisis.sec[k].sucesos[0].comentario, sucio: REP.sucio}; });
     ok(/y se reportó a Mantenimiento$/.test(sigue.com) && sigue.sucio, 'lo que se escribe mientras se envía el borrador no se pierde y se vuelve a enviar');
     await p2.click('#b-paso'); await espera(p2, 900);
     a = await arbol(p2);
