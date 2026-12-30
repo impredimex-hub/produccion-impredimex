@@ -1200,6 +1200,10 @@ sin doble captura.
   su etiqueta en la galería al exportar, una vez por etiqueta (con el mismo
   respaldo de los primeros cinco caracteres). Si la etiqueta no está, queda
   vacío; si la galería no contesta, también, y la app avisa cuántas.
+- **Nombre etiqueta** (y «Clave», que repite el nombre): el que trae la OP. Si
+  viene vacío (lo importado de un Excel que no lo tenía), el de la galería de
+  Calidad, con la misma búsqueda (v1.24.6). El tipo de etiqueta no se toca:
+  con él se calcularon los indicadores.
 - Los calculados (velocidad, disponibilidad, productividad, merma,
   cumplimiento, tiempo de cambio, metros buenos, piezas…) se escriben como
   valores con las fórmulas del Anexo B. La merma de cada OP usa los tramos de

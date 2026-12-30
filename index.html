@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.5';
+  const VERSION = '1.24.6';
 </script>
 
 <style>
@@ -7316,7 +7316,7 @@ function abrirExportar(){
   const meses = mesesDisponibles();
   abrirModal(`<div class="modal-t">Exportar a Excel</div>
     <div class="mini">Formato «Base de datos»: una hoja por área con las mismas columnas y el mismo orden que el Excel 2026, un renglón por OP.
-      Al final van las columnas nuevas (detalle de paros y merma, causa y explicación del turno, cliente de la galería de Calidad) y hojas con turnos no trabajados, explicaciones y acciones.</div>
+      Al final van las columnas nuevas (detalle de paros y merma, causa y explicación del turno, cliente de la galería de Calidad; también su nombre si la OP no lo trae) y hojas con turnos no trabajados, explicaciones y acciones.</div>
     <div class="row"><div><label>Desde</label><select id="ex-desde">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
       <div><label>Hasta</label><select id="ex-hasta">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div></div>
     ${sesion.rol === 'ADMIN' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ex-anul"> Incluir anulados</label>' : ''}
@@ -7340,19 +7340,21 @@ async function exportar(desde, hasta, conAnulados, avance){
     const n = await R('noTrabajados/' + m).once('value'); Object.values(n.val() || {}).forEach(x => { if(veTurno(x)) nts.push(x); });
   }
   const acc = Object.fromEntries(Object.entries((await R('acciones').once('value')).val() || {}).filter(([, a]) => veAccion(a)));   // SPEC-002
-  const cli = await clientesDeEtiquetas(reps, avance);
+  const cli = await datosDeEtiquetas(reps, avance);
   const libro = construirLibro(reps, nts, acc, cli.mapa);
   avance('Armando el archivo…');
   XLSX.writeFile(libro, `Base_datos_produccion_${desde}${hasta !== desde ? '_a_' + hasta : ''}.xlsx`);
-  if(cli.sinConsulta) toast(`No se pudo consultar la galería de Calidad para ${cuantos(cli.sinConsulta, 'etiqueta', 'etiquetas')}: su cliente quedó vacío.`, true);
+  if(cli.sinConsulta) toast(`No se pudo consultar la galería de Calidad para ${cuantos(cli.sinConsulta, 'etiqueta', 'etiquetas')}: su cliente o su nombre quedaron vacíos.`, true);
 }
 /**
- * v1.24.5: el cliente de cada etiqueta, de la galería de Calidad (la misma que usa la captura). Solo
- * se busca la etiqueta de las OP que no lo traen (las importadas del Excel); una vez por etiqueta.
+ * v1.24.5 / v1.24.6: el cliente y el nombre de cada etiqueta, de la galería de Calidad (la misma que usa
+ * la captura). Solo se busca la etiqueta de las OP a las que les falta alguno de los dos (sobre todo las
+ * importadas del Excel); una vez por etiqueta. Devuelve {mapa: {<etiqueta>: {c, n}}, sinConsulta}.
  */
-async function clientesDeEtiquetas(reps, avance){
+async function datosDeEtiquetas(reps, avance){
   const pend = new Set();
-  reps.forEach(([, d]) => Object.values(d.tramos || {}).forEach(t => { const e = String(t.etiqueta == null ? '' : t.etiqueta).trim(); if(!t.cliente && e && claveEtiq(e)) pend.add(e); }));
+  reps.forEach(([, d]) => Object.values(d.tramos || {}).forEach(t => { const e = String(t.etiqueta == null ? '' : t.etiqueta).trim();
+    if((!t.cliente || !String(t.etiquetaNombre || '').trim()) && e && claveEtiq(e)) pend.add(e); }));
   const mapa = {}, lista = [...pend], total = lista.length; let hechos = 0, sinConsulta = 0;
   if(!total) return {mapa, sinConsulta};
   const msg = () => avance(`Buscando el cliente de cada etiqueta en la galería de Calidad… ${n0(hechos)} de ${n0(total)}`);
@@ -7360,7 +7362,7 @@ async function clientesDeEtiquetas(reps, avance){
   const trabajar = async () => {
     while(lista.length){
       const e = lista.pop(), x = await etiquetaDe(e);
-      if(x && x.error) sinConsulta++; else if(x && x.c) mapa[e] = String(x.c).trim();
+      if(x && x.error) sinConsulta++; else if(x && (x.c || x.n)) mapa[e] = {c: String(x.c || '').trim(), n: String(x.n || '').trim()};
       hechos++; if(hechos % 50 === 0) msg();
       if(sinConsulta >= 30 && sinConsulta === hechos){ sinConsulta += lista.length; lista.length = 0; }   // la galería no contesta: no insistir
     }
@@ -7410,7 +7412,9 @@ function construirLibro(reps, nts, acc, clientes){
     pon('Operador', t.operadorNombre); pon('# de empleado', num(t.operadorNomina) ?? t.operadorNomina);
     pon('Hora de inicio', horaSerial(t.inicio)); pon('Hora de fin', horaSerial(t.fin));
     pon('Fecha', serialDe(d.fecha)); pon('Supervisor', d.supervisorNombre); pon('Máquina', aliasExcel[d.maquina] || d.maquina); pon('Turno', d.turno);
-    pon('Orden de producción', num(t.op) ?? t.op); pon('Etiqueta', num(t.etiqueta) ?? t.etiqueta); pon('Nombre etiqueta', t.etiquetaNombre);
+    // v1.24.6: si la OP no trae el nombre (lo importado del Excel que venía vacío), el de la galería de Calidad
+    const gal = (clientes || {})[String(t.etiqueta == null ? '' : t.etiqueta).trim()] || {}, nomEtq = String(t.etiquetaNombre || '').trim() || gal.n || '';
+    pon('Orden de producción', num(t.op) ?? t.op); pon('Etiqueta', num(t.etiqueta) ?? t.etiqueta); pon('Nombre etiqueta', nomEtq || null);
     pon(area.hoja === 'REPORTE DEPURADORA' ? 'Metros depurados' : area.hoja === 'REPORTE LAMINADORA' ? 'Metros laminados' : area.hoja === 'REPORTE IMPRESIÓN' ? 'Metros impresos' : H.colCant || 'Cantidad', t.cantidad);
     if(t.extra && t.extra.recibidos != null) pon('Metros impresos', t.extra.recibidos);
     pon('Minutos del turno', M);
@@ -7426,7 +7430,7 @@ function construirLibro(reps, nts, acc, clientes){
     pon('Resultado\nVelocidad', c.vel); pon('Objetivo\nVelocidad', c.objVel); pon('Resultado\nDisponibilidad', c.disp); pon('Objetivo\nDisponibilidad', c.objDisp);
     pon('Resultado\nProductividad', c.L); pon('Objetivo\nProductividad', c.objProd); pon('Productividad', c.prod);
     pon('Resultado\nmerma', c.mermaPct); pon('Objetivo\nmerma', c.objMerma);
-    pon('Clave', t.etiquetaNombre); pon('Tipo de etiqueta', t.tipoEtiqueta);
+    pon('Clave', nomEtq || null); pon('Tipo de etiqueta', t.tipoEtiqueta);
     pon('Mes', MESES_MAY[fd.getMonth()]); pon('Año', fd.getFullYear()); pon('Mes numero', fd.getMonth() + 1);
     const tt = {1:480, 2:450, 3:510}[d.turno];
     pon('Tiempo total de turno', tt); pon('Total de tiempo muerto', c.P); pon('% utilizado del turno', M && tt ? M / tt : null);
@@ -7449,7 +7453,7 @@ function construirLibro(reps, nts, acc, clientes){
     pon('Supervisor (nómina)', d.supervisorNomina); pon('Origen', d.origen === 'excel' ? 'Excel ' + (d.archivo || '') : 'app');
     pon('Anulado', d.anulado ? 'sí: ' + (d.anulado.motivo || '') : null);
     // v1.24.5: de la galería de Calidad (el de la OP si lo trae)
-    pon('Cliente', t.cliente || (clientes || {})[String(t.etiqueta == null ? '' : t.etiqueta).trim()] || null);
+    pon('Cliente', t.cliente || gal.c || null);
     H.filas.push(fila);
   });
   const wb = XLSX.utils.book_new();

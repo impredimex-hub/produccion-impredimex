@@ -7,6 +7,22 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.6] — 2026-12-30
+
+### Corregido
+
+- **Excel: «Nombre etiqueta» vacío.** Lo importado de un Excel que no traía el
+  nombre de la etiqueta salía vacío aunque la galería de Calidad sí lo tiene.
+  Ahora, si la OP no trae el nombre, el Excel pone el de la galería (también en
+  «Clave»), con la misma búsqueda del cliente. El nombre que sí trae la OP no
+  cambia.
+
+### Pruebas
+
+- `importar-horas` llega a 14 casos. Todas pasan.
+
+---
+
 ## [1.24.5] — 2026-12-30
 
 ### Agregado

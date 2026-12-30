@@ -10,7 +10,7 @@ const solo = s => String(s || '').replace(/\s+/g, ' ').trim();
 const serial = (a, m, d) => (Date.UTC(a, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000;
 const hora = h => { const [a, b] = h.split(':').map(Number); return (a * 60 + b) / 1440; };
 const HDR = ['Operador', 'Hora de inicio', 'Hora de fin', '# de empleado', 'Fecha', 'Supervisor', 'Máquina', 'Turno', 'Orden de producción', 'Etiqueta',
-  'Metros impresos', 'Minutos del turno', 'Comentarios (PRUEBA=X)'];
+  'Nombre etiqueta', 'Metros impresos', 'Minutos del turno', 'Comentarios (PRUEBA=X)'];
 // [máquina, turno, OP, inicio, fin, minutos, metros]  (la fecha: 2 de enero de 2024)
 const FILAS = [
   ['FL1', 1, 45816, null, null, 310, 4108],          // turno sin ninguna hora: 06:00–11:10
@@ -27,7 +27,7 @@ const FILAS = [
 const ETQ = i => i === 2 ? 99999 : 30120;
 function libro(){
   const aoa = [HDR].concat(FILAS.map(([maq, turno, op, ini, fin, min, metros], i) =>
-    ['OPERADOR ' + i, ini ? hora(ini) : null, fin ? hora(fin) : null, 2153, serial(2024, 1, 2), 'JARED', maq, turno, op, ETQ(i), metros, min, '']));
+    ['OPERADOR ' + i, ini ? hora(ini) : null, fin ? hora(fin) : null, 2153, serial(2024, 1, 2), 'JARED', maq, turno, op, ETQ(i), i === 4 ? 'NOMBRE DEL EXCEL' : null, metros, min, '']));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'REPORTE IMPRESIÓN');
   return XLSX.write(wb, {type: 'buffer', bookType: 'xlsx'});
@@ -78,11 +78,13 @@ async function importar(p, buffer){
     try{ await exportar('2024-01', '2024-01', false, () => {}); } finally { XLSX.writeFile = w; }
     return XLSX.utils.sheet_to_json(libro.Sheets['REPORTE IMPRESIÓN'], {header: 1});
   });
-  const ci = hojaEx[0].indexOf('Cliente'), oi = hojaEx[0].indexOf('Orden de producción');
-  const cli = Object.fromEntries(hojaEx.slice(1).map(f => [f[oi], f[ci]]));
+  const ci = hojaEx[0].indexOf('Cliente'), oi = hojaEx[0].indexOf('Orden de producción'), ni = hojaEx[0].indexOf('Nombre etiqueta');
+  const cli = Object.fromEntries(hojaEx.slice(1).map(f => [f[oi], f[ci]])), nom = Object.fromEntries(hojaEx.slice(1).map(f => [f[oi], f[ni] || '']));
   ok(ci === hojaEx[0].length - 1 && hojaEx[0][ci - 1] === 'Anulado', 'la columna Cliente va al final, después de las que ya había');
   ok(cli['45816'] === 'ALEN DEL NORTE' && cli['45780'] === 'ALEN DEL NORTE' && (cli['45900'] == null || cli['45900'] === ''),
     'lo importado sin cliente lo toma de la galería por su etiqueta; la que no está queda vacía: ' + JSON.stringify(cli));
+  ok(nom['45816'] === 'ETQ PEPINO 1 L' && nom['45911'] === 'NOMBRE DEL EXCEL' && nom['45900'] === '',
+    'v1.24.6: el nombre que venía vacío sale de la galería; el que traía el Excel se queda: ' + JSON.stringify(nom));
   // Reimportar el mismo archivo no duplica
   await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
   await p.click('text=Importar histórico'); await espera(p, 200);
