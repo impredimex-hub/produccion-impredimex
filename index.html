@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.6';
+  const VERSION = '1.24.7';
 </script>
 
 <style>
@@ -2203,7 +2203,7 @@ async function cargarCatalogos(releerManto = true){
   if(await activarReglasIniciales(v)){ v = (await R('catalogos').once('value')).val() || {}; REGLAS_RECIEN = true; }
   CAT = { areas: v.areas || {}, conceptos: v.conceptos || {}, causas: v.causas || {}, noTrabajado: v.noTrabajado || {},
           familias: v.familias || {}, alias: v.alias || {}, propias: v.maquinas || {}, maquinas: {}, reglas: v.reglas || null,
-          materiales: v.materiales || {}, acondicionado: v.acondicionado || null,
+          materiales: v.materiales || {}, acondicionado: v.acondicionado || null, aliasSupervisor: v.aliasSupervisor || {},
           tiposSuceso: v.tiposSuceso || JSON.parse(JSON.stringify(SEMILLA.tiposSuceso)) };
   // SPEC-021: la primera vez que entra un administrador, los tipos de suceso quedan en la base
   if(sesion.rol === 'ADMIN' && v.conceptos && !v.tiposSuceso)
@@ -4114,6 +4114,7 @@ function resumenDe(d, calc){
   return {
     area: d.area, maquina: d.maquina, fecha: d.fecha, turno: d.turno, estado: d.estado, origen: d.origen || 'app',
     supervisorNomina: d.supervisorNomina || null, supervisorNombre: d.supervisorNombre || null,
+    supervisorExcel: d.supervisorExcel || null,     // v1.24.7: como venía en el Excel, si se corrigió
     limite: d.limite || null, reabierto: d.estado === 'borrador' && d.reabierto ? d.reabierto : null,    // v1.19.0
     anulado: d.anulado ? true : null, tramos: r.tramos, L: r.L, M: r.M, P: r.P, merma: r.merma,
     prueba: r.prueba || null,                       // corridas de prueba: se muestran, no cuentan
@@ -6779,8 +6780,120 @@ function catImportar(){
       Un renglón que ya está en la base (misma fecha, máquina, turno, OP, hora de inicio y empleado) se salta. Un turno que ya se capturó en la app no se toca.</p>
     <input type="file" id="im-archivo" accept=".xlsx,.xlsm,.xls">
     <button class="btn" id="im-analizar" onclick="analizarImportacion()">Revisar el archivo</button>
-    <div id="im-res"></div></div><div id="im-cargas"></div>`;
+    <div id="im-res"></div></div><div id="im-cargas"></div>${htmlSupervisoresCard()}`;
   pintarCargas();
+}
+
+/* ═══ v1.24.7: Nombres de supervisor de lo importado ═══
+   El Excel traía al supervisor escrito a mano («Oscar», «Jared») y sin nómina. Aquí se dice a quién
+   corresponde cada nombre: se corrige en lo importado (reporte y resumen) y se guarda en
+   catalogos/aliasSupervisor/<NOMBRE> = {nomina, nombre}, que usan las siguientes importaciones. */
+const claveSup = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[.#$\/\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+let SV = null;
+function htmlSupervisoresCard(){
+  return `<div class="card" id="sv-card"><div class="card-t">Nombres de supervisor</div>
+    <p class="mini">Lo importado trae al supervisor como estaba escrito en el Excel («Oscar», «Jared»…) y sin nómina. Escribe la nómina de quien corresponde
+      a cada nombre: al aplicar, se corrigen el nombre y la nómina del supervisor en todo lo importado (Reportes, Tablero y Excel) y se recuerda para
+      las siguientes importaciones. Lo capturado en la app no se toca. Si borras una nómina ya aplicada, ese nombre regresa a como venía.</p>
+    <button class="btn btn-2" id="sv-revisar" onclick="revisarSupervisores()">Revisar los nombres</button>
+    <div id="sv-res"></div></div>`;
+}
+async function revisarSupervisores(){
+  const res = $('sv-res'), meses = mesesDisponibles().slice().sort(), grupos = {}, sug = {};
+  let sinSup = 0, i = 0;
+  $('sv-revisar').disabled = true;
+  try{
+    for(const mes of meses){
+      res.innerHTML = `<div class="vacio">Leyendo ${esc(nombreMes(mes))}… (${++i} de ${meses.length})</div>`;
+      const v = (await R('resumen/' + mes).once('value')).val() || {};
+      Object.entries(v).forEach(([id, r]) => {
+        if(!r || r.anulado) return;
+        if(r.origen !== 'excel'){ if(r.supervisorNomina && r.supervisorNombre) sug[r.supervisorNomina] = r.supervisorNombre; return; }
+        const texto = String(r.supervisorExcel || r.supervisorNombre || '').trim(), k = claveSup(texto);
+        if(!k){ sinSup++; return; }
+        const g = grupos[k] = grupos[k] || {clave: k, textos: {}, turnos: 0, ids: {}, actual: {}};
+        g.textos[texto] = (g.textos[texto] || 0) + 1; g.turnos++;
+        (g.ids[mes] = g.ids[mes] || []).push([id, texto]);
+        const a = r.supervisorNomina ? String(r.supervisorNomina) : ''; g.actual[a] = (g.actual[a] || 0) + 1;
+      });
+    }
+  }catch(e){ res.innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; $('sv-revisar').disabled = false; return; }
+  Object.values(CAT.aliasSupervisor || {}).forEach(a => { if(a && a.nomina && a.nombre) sug[a.nomina] = a.nombre; });
+  const lista = Object.values(grupos).sort((a, b) => b.turnos - a.turnos);
+  lista.forEach(g => {
+    const act = Object.keys(g.actual); g.aplicado = act.length === 1 && act[0] ? act[0] : null;
+    const al = (CAT.aliasSupervisor || {})[g.clave];
+    const exacto = Object.entries(sug).find(([, n]) => claveSup(n) === g.clave);
+    const palabras = g.clave.split(' '), parecidos = Object.entries(sug).filter(([, n]) => { const w = claveSup(n).split(' '); return palabras.every(x => w.includes(x)); });
+    g.nomina = g.aplicado || (al && al.nomina ? String(al.nomina) : '') || (exacto ? exacto[0] : '') || (parecidos.length === 1 ? parecidos[0][0] : '');
+    g.sugerido = !g.aplicado && !al && !exacto && parecidos.length === 1;
+    g.nombre = null;
+  });
+  SV = {grupos: lista, sug, sinSup};
+  $('sv-revisar').disabled = false;
+  pintarSupervisores();
+}
+function pintarSupervisores(){
+  const res = $('sv-res'); if(!SV) return;
+  if(!SV.grupos.length){ res.innerHTML = `<p class="mini">No hay turnos importados con supervisor${SV.sinSup ? ` (${cuantos(SV.sinSup, 'turno importado', 'turnos importados')} sin supervisor)` : ''}.</p>`; return; }
+  res.innerHTML = `<datalist id="sv-lista">${Object.entries(SV.sug).sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([n, x]) => `<option value="${esc(n)}">${esc(x)}</option>`).join('')}</datalist>
+    <div class="tabla-wrap" style="margin-top:10px"><table class="t" id="sv-tabla"><thead><tr><th>Nombre en el Excel</th><th class="num">Turnos</th><th>Supervisor (nómina)</th><th>Nombre del padrón</th></tr></thead>
+    <tbody>${SV.grupos.map((g, i) => `<tr data-k="${esc(g.clave)}"><td><b>${esc(Object.keys(g.textos).join(' · '))}</b>${g.aplicado ? ' <span class="pill p-green">corregido</span>' : ''}</td>
+      <td class="num">${n0(g.turnos)}</td>
+      <td><input id="sv-in-${i}" data-sv="${i}" inputmode="numeric" list="sv-lista" value="${esc(g.nomina)}" placeholder="Nómina" style="width:120px" oninput="cambiarSupervisor(${i}, this)"></td>
+      <td id="sv-nom-${i}" class="mini"></td></tr>`).join('')}</tbody></table></div>
+    ${SV.sinSup ? `<p class="mini">${cuantos(SV.sinSup, 'turno importado no tiene', 'turnos importados no tienen')} supervisor en el Excel: no se pueden corregir aquí.</p>` : ''}
+    <div class="fila-botones" style="margin-top:10px"><button class="btn" id="sv-aplicar" onclick="aplicarSupervisores()">Aplicar</button></div>
+    <div class="mini" id="sv-estado"></div>`;
+  SV.grupos.forEach((g, i) => verNombreSupervisor(i));
+}
+function cambiarSupervisor(i, el){
+  const v = el.value.replace(/\D/g, '').slice(0, 8); if(v !== el.value) el.value = v;
+  const g = SV.grupos[i]; g.nomina = v; g.sugerido = false; g.nombre = null; verNombreSupervisor(i);
+}
+async function verNombreSupervisor(i){
+  const g = SV.grupos[i], el = $('sv-nom-' + i), n = g.nomina; if(!el) return;
+  if(!n){ el.textContent = g.aplicado ? 'Regresa a como venía en el Excel' : '—'; return; }
+  el.textContent = 'Buscando…';
+  const p = await personaDe(n);
+  if(!SV || SV.grupos[i] !== g || g.nomina !== n) return;
+  g.nombre = p ? p.nombre : null;
+  el.innerHTML = p ? `<b>${esc(p.nombre)}</b>${g.sugerido ? ' <span class="pill p-gris">sugerido: revísalo</span>' : ''}` : '<span style="color:#A50D25">No está en el padrón</span>';
+}
+async function aplicarSupervisores(){
+  if(!SV) return;
+  const malos = SV.grupos.filter(g => g.nomina && !g.nombre);
+  if(malos.length) return toast(`Revisa la nómina de ${listaY(malos.map(g => Object.keys(g.textos)[0]))}: no está en el padrón o se está buscando.`, true);
+  const cambios = SV.grupos.filter(g => g.nomina ? g.nomina !== g.aplicado || Object.keys(g.actual).length > 1 : !!g.aplicado);
+  if(!cambios.length) return toast('No hay cambios que aplicar.');
+  const turnos = cambios.reduce((a, g) => a + g.turnos, 0);
+  if(!(await confirmar('Corregir el supervisor', `Se corrige el supervisor de ${cuantos(turnos, 'turno importado', 'turnos importados')} (${cuantos(cambios.length, 'nombre', 'nombres')}): ${cambios.map(g => `«${Object.keys(g.textos)[0]}» → ${g.nomina ? g.nombre + ' (' + g.nomina + ')' : 'como venía en el Excel'}`).join('; ')}.`, 'Aplicar'))) return;
+  const est = $('sv-estado'), btn = $('sv-aplicar'); btn.disabled = true;
+  try{
+    const meses = [...new Set([].concat(...cambios.map(g => Object.keys(g.ids))))].sort();
+    let hechos = 0;
+    for(const mes of meses){
+      const up = {};
+      cambios.forEach(g => (g.ids[mes] || []).forEach(([id, texto]) => ['reportes', 'resumen'].forEach(r => {
+        const b = `${r}/${mes}/${id}/`;
+        up[b + 'supervisorNombre'] = g.nomina ? g.nombre : texto;
+        up[b + 'supervisorNomina'] = g.nomina || null;
+        up[b + 'supervisorExcel'] = g.nomina ? texto : null;
+      })));
+      const ks = Object.keys(up);
+      for(let j = 0; j < ks.length; j += 3000) await R('').update(Object.fromEntries(ks.slice(j, j + 3000).map(k => [k, up[k]])));
+      hechos += ks.length / 6; est.textContent = `Corrigiendo… ${n0(hechos)} de ${n0(turnos)} turnos`;
+    }
+    for(const g of cambios){
+      const val = g.nomina ? {nomina: g.nomina, nombre: g.nombre, excel: Object.keys(g.textos), en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre} : null;
+      await R('catalogos/aliasSupervisor/' + g.clave).set(val);
+      CAT.aliasSupervisor = CAT.aliasSupervisor || {};
+      if(val) CAT.aliasSupervisor[g.clave] = val; else delete CAT.aliasSupervisor[g.clave];
+      g.aplicado = g.nomina || null; g.actual = {[g.nomina || '']: g.turnos}; g.sugerido = false;
+    }
+    toast(`Listo: se corrigió el supervisor de ${cuantos(turnos, 'turno importado', 'turnos importados')}.`);
+    pintarSupervisores();
+  }catch(e){ btn.disabled = false; est.textContent = ''; toast('No se pudo aplicar: ' + textoError(e), true); }
 }
 function mapaColumnas(hdr, hoja){
   const n = hdr.map(normal);
@@ -6934,8 +7047,10 @@ function analizarLibro(wb, archivo){
       t.fila = i + 1;
       t.archivo = archivo;
       const id = idReporte(fecha, maq, turno);
-      const rep = res.reportes[id] = res.reportes[id] || Object.assign({area: m.area, maquina: maq, fecha, turno, supervisorNomina: null,
-        supervisorNombre: g(M.base.supervisor) ? String(g(M.base.supervisor)).trim() : null, estado:'cerrado', origen:'excel', archivo, tramos: {}},
+      // v1.24.7: el supervisor como venía en el Excel; si ya se dijo quién es (Nombres de supervisor), con su nombre y su nómina
+      const supTxt = g(M.base.supervisor) ? String(g(M.base.supervisor)).trim() : null, supAl = supTxt ? (CAT.aliasSupervisor || {})[claveSup(supTxt)] : null;
+      const rep = res.reportes[id] = res.reportes[id] || Object.assign({area: m.area, maquina: maq, fecha, turno, supervisorNomina: supAl ? String(supAl.nomina) : null,
+        supervisorNombre: supAl ? supAl.nombre : supTxt, estado:'cerrado', origen:'excel', archivo, tramos: {}}, supAl ? {supervisorExcel: supTxt} : {},
         acond ? {mermaUnidad: unidadMermaEn(m.area, fecha)} : {});
       rep.tramos['x' + hashTexto(t.llave)] = t;
       res.meses[mesDe(fecha)] = (res.meses[mesDe(fecha)] || 0) + 1;

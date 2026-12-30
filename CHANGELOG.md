@@ -7,6 +7,25 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.7] — 2026-12-30
+
+### Agregado
+
+- **Nombres de supervisor** (Catálogos → Importar histórico, solo el
+  administrador). Junta lo importado por cómo venía escrito el supervisor
+  («Oscar», «Jared»…), con cuántos turnos tiene. Para cada nombre se escribe la
+  nómina y la app muestra su nombre del padrón (propone las de lo capturado en
+  la app). Al aplicar, corrige el nombre y la nómina del supervisor en todo lo
+  importado (reporte y resumen), guarda cómo venía y recuerda la equivalencia
+  para las siguientes importaciones. Borrar la nómina lo regresa a como venía.
+  Lo capturado en la app no se toca.
+
+### Pruebas
+
+- Nueva `supervisores-excel` (22 casos). Todas pasan.
+
+---
+
 ## [1.24.6] — 2026-12-30
 
 ### Corregido

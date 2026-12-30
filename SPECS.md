@@ -1239,6 +1239,25 @@ sin doble captura.
 - **No se duplica.** La llave de un renglón es fecha + máquina + turno + OP +
   hora de inicio + número de empleado. La hoja de laminadora del archivo 2026
   trae también renglones de 2025: los que ya existen se saltan.
+- **Nombres de supervisor** (v1.24.7, decisión del 30 de diciembre de 2026).
+  El Excel trae al supervisor escrito a mano («Oscar», «Jared»…) y sin nómina.
+  En Catálogos → Importar histórico → «Nombres de supervisor» (solo el
+  administrador):
+  - «Revisar los nombres» lee los resúmenes de todos los meses y junta lo
+    importado por nombre (sin distinguir mayúsculas, acentos ni espacios), con
+    cuántos turnos tiene. Lo capturado en la app no se toca.
+  - Para cada nombre se escribe la **nómina** del supervisor; la app dice su
+    nombre del padrón (si no está, no deja aplicar). Se proponen las nóminas
+    de lo capturado en la app: el nombre completo igual, o el único supervisor
+    que tiene esas palabras («Omar» → HERRERA DIAZ OMAR, «sugerido: revísalo»).
+  - **Aplicar** pide confirmar y corrige, en el reporte y en el resumen de cada
+    turno importado con ese nombre, `supervisorNombre` (el del padrón) y
+    `supervisorNomina`; guarda cómo venía en `supervisorExcel`. La equivalencia
+    queda en `catalogos/aliasSupervisor/<NOMBRE>` = {nomina, nombre, excel}, y
+    las siguientes importaciones la usan.
+  - Si se borra la nómina de un nombre ya corregido, regresa a como venía en el
+    Excel y se borra la equivalencia.
+  - Así el Excel exportado lleva «Supervisor» y «Supervisor (nómina)».
 - **Hora estimada** (v1.24.4, decisión del 30 de diciembre de 2026). A un
   renglón sin hora de inicio o de fin se le estima con sus «Minutos del
   turno», en el orden del Excel:
