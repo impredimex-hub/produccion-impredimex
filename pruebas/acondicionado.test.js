@@ -265,6 +265,26 @@ const analisis = async p => { await aAnalisis(p); return solo(await txt(p, '.an-
     await p.close();
   }
 
+  // ── 9. Excel: la cantidad lleva el nombre del área (v1.24.2) ──
+  {
+    const p = await abrir(b, '2058', opciones(base()));
+    const r = await p.evaluate(async () => {
+      await cargarXLSX();
+      const rep = (area, maq, cant) => [`2026-12-08_${maq}_1`, {area, maquina: maq, fecha: '2026-12-08', turno: 1, estado: 'cerrado', origen: 'app', supervisorNombre: 'X',
+        tramos: {a: {operadorNomina: '3104', operadorNombre: 'OP', inicio: '06:00', fin: '14:00', op: '53100', etiqueta: '30110', cantidad: cant}}}];
+      const libro = construirLibro([rep('REFILADO', 'REF1', 1000), rep('PEGADO', 'PEG1', 2000), rep('REVISADO', 'REV1', 3000), rep('CORTE', 'COR1', 400), rep('FLEXO', 'FL1', 9000)], [], {});
+      const h = n => { const f = XLSX.utils.sheet_to_json(libro.Sheets[n], {header: 1}); return {cols: f[0], fila: f[1]}; };
+      const out = {};
+      [['REPORTE REFILADO', 'Metros refilados'], ['REPORTE PEGADO', 'Metros pegados'], ['REPORTE REVISADO', 'Metros revisados'], ['REPORTE CORTE', 'Piezas cortadas'], ['REPORTE IMPRESIÓN', 'Metros impresos']]
+        .forEach(([n, c]) => { const x = h(n), i = x.cols.indexOf(c); out[n] = {col: c, i, v: i >= 0 ? x.fila[i] : null, cantidad: x.cols.includes('Cantidad'), maquina: x.cols.includes('Máquina')}; });
+      return out;
+    });
+    ok(Object.values(r).every(x => x.i >= 0 && !x.cantidad && x.maquina), 'cada pestaña lleva la cantidad con el nombre de su área (sin «Cantidad»): ' + Object.values(r).map(x => x.col + '=' + x.v).join(', '));
+    ok(r['REPORTE REFILADO'].v === 1000 && r['REPORTE PEGADO'].v === 2000 && r['REPORTE REVISADO'].v === 3000 && r['REPORTE CORTE'].v === 400 && r['REPORTE IMPRESIÓN'].v === 9000, 'con el dato que se capturó');
+    ok(p.errores.length === 0, 'sin errores: ' + p.errores.join(' | '));
+    await p.close();
+  }
+
   await b.close();
   console.log(`\nacondicionado: ${total - fallas} de ${total} bien`);
   process.exit(fallas ? 1 : 0);

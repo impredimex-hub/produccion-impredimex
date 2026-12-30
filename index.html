@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.1';
+  const VERSION = '1.24.2';
 </script>
 
 <style>
@@ -6783,7 +6783,8 @@ function mapaColumnas(hdr, hoja){
     comentarios: pos('comentarios (prueba=x)', 'comentarios', 'cometarios'), tipoEtiqueta: pos('tipo de etiqueta'),
     xVel: pos('resultado velocidad'), xDisp: pos('resultado disponibilidad'), xProd: pos('productividad', 'resultado productividad'),
     xMerma: pos('resultado merma', 'resultado merma refilado'), xCumpl: pos('cumplimiento')};
-  base.cantidad = pos(CANTIDAD_HOJA[hoja] || 'metros impresos');
+  const areaH = (CAT.areas || {})[HOJAS_IMPORTAR[hoja]] || {};
+  base.cantidad = pos(CANTIDAD_HOJA[hoja] || 'metros impresos', ...(HOJAS_ACOND.has(hoja) && areaH.campoProduccion ? [areaH.campoProduccion] : []));
   if(hoja === 'REPORTE DEPURADORA') base.recibidos = pos('metros impresos');
   if(hoja === 'REPORTE CORTE') base.metrosCorte = pos('metros procesados');     // piezas × desarrollo ÷ 100, del Excel
   const extra = {};
@@ -7321,9 +7322,12 @@ function construirLibro(reps, nts, acc){
   const EXTRA = ['Detalle de paros','Detalle de merma','Causa principal del turno','Explicación del turno','Supervisor (nómina)','Origen','Anulado'];
   filas.forEach(([id, d, tid, t]) => {
     const area = CAT.areas[d.area] || {}, hoja = area.hoja || 'REPORTE ' + d.area;
-    const cols = (COLUMNAS_EXCEL[hoja] || ['Operador','Hora de inicio','Hora de fin','# de empleado','Fecha','Supervisor','Máquina','Turno','Orden de producción','Etiqueta','Nombre etiqueta','Cantidad','Minutos del turno','Comentarios (PRUEBA=X)'])
+    // v1.24.2: en las pestañas sin formato del Excel 2026, la cantidad lleva el nombre del área
+    // («Metros refilados», «Piezas cortadas»…), el mismo que ve el supervisor al capturar
+    const campo = String(area.campoProduccion || '').trim() || 'Cantidad';
+    const cols = (COLUMNAS_EXCEL[hoja] || ['Operador','Hora de inicio','Hora de fin','# de empleado','Fecha','Supervisor','Máquina','Turno','Orden de producción','Etiqueta','Nombre etiqueta',campo,'Minutos del turno','Comentarios (PRUEBA=X)'])
       .concat([...(nuevos[hoja] || [])].map(cid => nombreConcepto(cid) + ((CAT.conceptos[cid] || {}).tipo === 'merma' ? ' (merma)' : ''))).concat(EXTRA);
-    const H = hojas[hoja] = hojas[hoja] || {cols, filas: []};
+    const H = hojas[hoja] = hojas[hoja] || {cols, filas: [], colCant: COLUMNAS_EXCEL[hoja] ? null : campo};
     const fila = new Array(cols.length).fill(null);
     const pon = (nombre, v) => { const i = H.cols.indexOf(nombre); if(i >= 0 && v != null && v !== '') fila[i] = v; };
     const k = claveOP(t.op, d.maquina);
@@ -7337,7 +7341,7 @@ function construirLibro(reps, nts, acc){
     pon('Hora de inicio', horaSerial(t.inicio)); pon('Hora de fin', horaSerial(t.fin));
     pon('Fecha', serialDe(d.fecha)); pon('Supervisor', d.supervisorNombre); pon('Máquina', aliasExcel[d.maquina] || d.maquina); pon('Turno', d.turno);
     pon('Orden de producción', num(t.op) ?? t.op); pon('Etiqueta', num(t.etiqueta) ?? t.etiqueta); pon('Nombre etiqueta', t.etiquetaNombre);
-    pon(area.hoja === 'REPORTE DEPURADORA' ? 'Metros depurados' : area.hoja === 'REPORTE LAMINADORA' ? 'Metros laminados' : area.hoja === 'REPORTE IMPRESIÓN' ? 'Metros impresos' : 'Cantidad', t.cantidad);
+    pon(area.hoja === 'REPORTE DEPURADORA' ? 'Metros depurados' : area.hoja === 'REPORTE LAMINADORA' ? 'Metros laminados' : area.hoja === 'REPORTE IMPRESIÓN' ? 'Metros impresos' : H.colCant || 'Cantidad', t.cantidad);
     if(t.extra && t.extra.recibidos != null) pon('Metros impresos', t.extra.recibidos);
     pon('Minutos del turno', M);
     ['paros','merma'].forEach(tipo => Object.entries(t[tipo] || {}).forEach(([cid, v]) => {

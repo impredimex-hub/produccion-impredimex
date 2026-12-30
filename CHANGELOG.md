@@ -7,6 +7,23 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.2] — 2026-12-29
+
+### Cambiado
+
+- **Excel: la cantidad con el nombre del área.** En las pestañas que no
+  tenían formato en el Excel 2026 (refilado, pegado, revisado y corte), la
+  columna «Cantidad» ahora se llama como el área: «Metros refilados»,
+  «Metros pegados», «Metros revisados» y «Piezas cortadas». Impresión,
+  laminadora y depuradora no cambian. La importación de esas pestañas también
+  reconoce esos nombres.
+
+### Pruebas
+
+- `acondicionado` llega a 56 casos. Todas pasan.
+
+---
+
 ## [1.24.1] — 2026-12-29
 
 ### Cambiado

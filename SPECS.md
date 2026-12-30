@@ -1178,6 +1178,15 @@ sin doble captura.
   conceptos se ponen en su columna; los conceptos nuevos (SPEC-013) van en
   columnas agregadas **al final**, después de todas las del Excel, para no
   mover ninguna columna que usen los tableros.
+- **La cantidad** es lo que se capturó como producción de la OP. En
+  impresión, laminadora y depuradora se llama como en el Excel 2026 («Metros
+  impresos», «Metros laminados», «Metros depurados»; en depuradora, «Metros
+  impresos» son los que llegaron a depurar). En las pestañas sin formato del
+  Excel 2026 (refilado, pegado, revisado, corte) lleva el nombre del área, el
+  mismo que ve el supervisor al capturar: «Metros refilados», «Metros
+  pegados», «Metros revisados», «Piezas cortadas» (v1.24.2; antes decía
+  «Cantidad»). Si el administrador cambia ese nombre en Catálogos → Áreas, el
+  Excel lo sigue. La importación de esas pestañas también reconoce ese nombre.
 - Columnas nuevas al final: detalle de paros, detalle de merma, causa
   principal y explicación del turno, nómina del supervisor, origen (app o
   Excel) y anulado (solo si el administrador incluye los anulados).
