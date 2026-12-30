@@ -215,6 +215,7 @@ Sesión de la suite abierta, credencial de la base puesta, papel conocido.
 | Crear y cerrar acciones | | ✓ | ✓ |
 | Modificar su reporte en borrador, dentro del plazo (SPEC-012) | | ✓ | ✓ |
 | Corregir un turno cerrado o fuera de plazo, con motivo | | | ✓ |
+| Quitar una OP de un turno cerrado desde el detalle, con motivo (v1.24.9) | | | ✓ |
 | Anular un reporte, con motivo | | | ✓ |
 | Catálogos, objetivos, horarios y programación de turnos | | | ✓ |
 | Revisar «Otro» y crear conceptos (SPEC-013) | | | ✓ |
@@ -845,8 +846,19 @@ cerró, cuándo y con qué resultado. Puede ligarse a uno o varios reportes.
   - El administrador ve en su lista los reabiertos que esperan corrección.
   - Lo importado del Excel no se reabre: su supervisor no lo puede
     modificar.
+- **Quitar una OP desde el detalle** (v1.24.9, decisión del 30 de diciembre de
+  2026; solo el administrador). En el detalle de un turno cerrado con dos o
+  más OP, cada OP tiene «Quitar esta OP». Pide el motivo y se guarda como una
+  corrección: se recalculan los indicadores del turno y de cada OP, el
+  resumen y los acumulados de OP (los de la OP quitada se borran), y queda en
+  el historial («OP 3: <OP> · <horas> · <cantidad> → quitada», con el
+  motivo). El detalle se actualiza. Con una sola OP no se ofrece (para eso
+  está Anular). En un turno de la app que tiene explicación, o que al
+  quitarla queda debajo del objetivo o con tiempo sin OP sin explicar, la
+  app pide «Corregir», donde se vuelve a explicar. Lo importado del Excel no
+  tiene explicación, así que se quita directo.
 - **Anular** (solo administrador, con motivo): el reporte **desaparece** de
-  Captura, Pendientes, Reportes, indicadores y exportación, y el turno queda
+  Captura, Reportes, indicadores y exportación, y el turno queda
   libre para capturarse otra vez (o marcarse como no trabajado). No se pierde:
   se mueve a `anulados/<mes>/<id>_<cuándo>` con quién, cuándo y por qué, junto
   con sus tramos. Se quitan su resumen y sus acumulados de OP, así la merma de

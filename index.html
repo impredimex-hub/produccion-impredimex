@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.8';
+  const VERSION = '1.24.9';
 </script>
 
 <style>
@@ -4493,7 +4493,8 @@ function htmlExplicacion(nc){
 }
 
 /* ── Detalle de solo lectura (Reportes y reportes ajenos) ── */
-function htmlDetalleReporte(d, calc){
+function htmlDetalleReporte(d, calc, op){
+  op = op || {};
   const area = CAT.areas[d.area] || {}, unidad = area.unidad === 'metros' || esAcond(d.area) ? 'm' : area.unidad;
   const uMerma = mermaEnKg(d) ? 'kg' : unidad;
   const tramos = tramosOrdenados(d);
@@ -4514,7 +4515,7 @@ function htmlDetalleReporte(d, calc){
   ${d.noCumplimiento ? htmlExplicacion(d.noCumplimiento) : ''}
   ${(() => { const hs = huecosReporte(d).filter(x => x.causa); return hs.length ? `<div class="card" id="det-sinop"><div class="card-t">Tiempo del turno sin OP</div>${hs.map(x =>
     `<div class="mini" style="margin-top:4px">${esc(textoHueco(x))} · ${n0(x.min)} min · <b>${esc(CAUSAS_SIN_OP[x.causa].nombre)}</b>${detHueco(x) ? ' · ' + esc(detHueco(x)) : ''}</div>`).join('')}</div>` : ''; })()}
-  ${tramos.map(([tid, t], i) => `<div class="card"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')}${t.porNomina && t.porNomina !== d.supervisorNomina ? ` <span class="mini">· capturó ${esc(t.porNombre || t.porNomina)}</span>` : ''} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}${t.horaEstimada ? ' <span class="pill p-gris" title="El Excel no traía la hora: se estimó con los minutos del turno">hora estimada</span>' : ''}</span></div>
+  ${tramos.map(([tid, t], i) => `<div class="card" id="det-op-${tid}"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')}${t.porNomina && t.porNomina !== d.supervisorNomina ? ` <span class="mini">· capturó ${esc(t.porNombre || t.porNomina)}</span>` : ''} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}${t.horaEstimada ? ' <span class="pill p-gris" title="El Excel no traía la hora: se estimó con los minutos del turno">hora estimada</span>' : ''}${op.quitar && tramos.length > 1 ? ` <button class="btn btn-sm btn-2" data-quitar-op="${tid}" style="margin-left:8px" onclick="quitarOPDetalle('${op.quitar.id}','${op.quitar.mes}','${tid}')">Quitar esta OP</button>` : ''}</span></div>
     <div class="mini">Operador: <b>${esc(t.operadorNombre || t.operadorNomina || '—')}</b> (${esc(t.operadorNomina || '')}) · Etiqueta ${esc(t.etiqueta || '—')} ${esc(t.etiquetaNombre || '')} ${t.tipoEtiqueta ? '· tipo ' + esc(t.tipoEtiqueta) : ''}
       · ${esc(area.campoProduccion || 'Cantidad')}: <b>${n0(t.cantidad)}</b>${t.prueba ? ' · <span class="pill p-gris">corrida de prueba</span>' : ''}</div>
     ${t.comentarios ? `<div class="mini" style="margin-top:4px">Comentarios: ${esc(t.comentarios)}</div>` : ''}
@@ -5075,11 +5076,56 @@ async function verDetalle(id, mes){
     await Promise.all(Object.values(d.tramos || {}).map(t => cargarOP(t.op, d.maquina)));
     const calc = calcularReporte(d, id);
     const editar = puedeEditar(d) && (sesion.rol === 'ADMIN' || sesion.rol === 'SUPERVISOR');
-    $('modal-box').innerHTML = htmlDetalleReporte(d, calc) + `<div class="modal-pie">
+    // v1.24.9: el administrador quita una OP de un turno cerrado desde aquí
+    const quitar = sesion.rol === 'ADMIN' && editar && d.estado === 'cerrado' && !d.anulado ? {id, mes} : null;
+    $('modal-box').innerHTML = htmlDetalleReporte(d, calc, {quitar}) + `<div class="modal-pie">
       ${sesion.rol === 'ADMIN' && !d.anulado ? `<button class="btn btn-red" style="margin-right:auto" onclick="anularReporte('${id}','${mes}')">Anular</button>` : ''}
       <button class="btn btn-2" onclick="cerrarModal()">Cerrar</button>
       ${editar ? `<button class="btn" onclick="cerrarModal(); abrirReporte('${d.fecha}','${d.maquina}',${d.turno})">${d.estado === 'cerrado' ? 'Corregir' : 'Seguir capturando'}</button>` : ''}</div>`;
   }catch(e){ $('modal-box').innerHTML = `<div class="aviso aviso-red">No se pudo leer: ${esc(e.message)}</div>`; }
+}
+/**
+ * v1.24.9: quitar una OP de un turno cerrado desde el detalle (solo el administrador). Se guarda como
+ * una corrección: se recalculan los indicadores, el resumen y los acumulados de la OP, y queda en el
+ * historial con el motivo. Si el turno es de la app y tiene explicación, o al quitarla queda debajo del
+ * objetivo o con tiempo sin OP sin explicar, se pide «Corregir» (ahí se vuelve a explicar).
+ */
+async function quitarOPDetalle(id, mes, tid){
+  if(sesion.rol !== 'ADMIN') return;
+  let d0;
+  try{ d0 = (await R(`reportes/${mes}/${id}`).once('value')).val(); }catch(e){ return toast('No se pudo leer: ' + textoError(e), true); }
+  if(!d0 || !d0.tramos || !d0.tramos[tid]) return toast('Esa OP ya no está en el reporte.', true);
+  const lista = tramosOrdenados(d0), i = lista.findIndex(([k]) => k === tid), t = d0.tramos[tid];
+  if(lista.length < 2) return toast('Es la única OP del reporte: para quitarlo completo usa «Anular».', true);
+  const d = JSON.parse(JSON.stringify(d0)); delete d.tramos[tid];
+  let calc = calcularReporte(d, id);
+  if(d.origen !== 'excel' && (d0.noCumplimiento || calc.fuera.length || huecosReporte(d).some(x => !x.causa)))
+    return toast('Quitar esta OP cambia el análisis del turno: usa «Corregir» para quitarla y volver a explicarlo.', true);
+  const nom = `OP ${i + 1}${t.op ? ' · ' + t.op : ''}`;
+  const motivo = await pedirTexto(`Quitar la ${nom}`, `Se quita del reporte con sus paros y su merma (${esc(t.inicio || '')}${t.fin ? '–' + esc(t.fin) : ''}${t.cantidad ? ' · ' + n0(t.cantidad) : ''}),
+    y se recalculan los indicadores del turno. Queda en el historial del reporte con tu nombre.`, 'Motivo', 5);
+  if(motivo == null) return verDetalle(id, mes);
+  abrirModal('<div class="vacio">Quitando la OP…</div>', {ancho: true});
+  try{
+    d.actualizado = Date.now();
+    calc = calcularReporte(d, id);
+    d.ind = JSON.parse(JSON.stringify(Object.assign({}, calc.turno, {porTramo: undefined})));
+    d.obj = calc.obj ? JSON.parse(JSON.stringify(calc.obj)) : null;
+    Object.entries(d.tramos).forEach(([k, x]) => { const c = calc.porTramo[k]; if(!c) return;
+      x.ind = JSON.parse(JSON.stringify({vel:c.vel, disp:c.disp, prod:c.prod, mermaPct:c.mermaPct, cumplimiento:c.cumplimiento,
+        cambio:c.cambio, arrDesc:c.arrDesc, objVel:c.objVel, objDisp:c.objDisp, objProd:c.objProd, objMerma:c.objMerma, noImp: c.X || null})); });
+    d.historial = d.historial || {};
+    d.historial[nuevoId()] = {en: Date.now(), porNomina: sesion.nomina, porNombre: sesion.nombre, motivo,
+      cambios: [{campo: `OP ${i + 1}`, antes: `${t.op || '—'} · ${t.inicio || ''}–${t.fin || ''} · ${n0(t.cantidad || 0)}`, despues: 'quitada'}]};
+    const up = armarEscritura(id, mes, d, d0, calc);
+    await R('').update(up);
+    if(t.op) delete OPS[claveOP(t.op, d.maquina)];
+    try{ localStorage.removeItem('prod:rep:' + id); }catch(e){}
+    if(REP && REP.id === id){ REP = null; pintarReporte(); }
+    if(RP.lista && RP.lista[id]){ RP.lista[id] = up[`resumen/${mes}/${id}`]; if(!$('pg-reportes').classList.contains('hide')) pintarReportes(); }
+    toast(`${nom} quitada. Se recalcularon los indicadores del turno.`);
+  }catch(e){ toast('No se pudo quitar: ' + textoError(e), true); }
+  verDetalle(id, mes);
 }
 /**
  * SPEC-012: anular saca el reporte de la operación. Se mueve a

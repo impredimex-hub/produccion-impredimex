@@ -7,6 +7,23 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.9] — 2026-12-30
+
+### Agregado
+
+- **Quitar una OP desde el detalle del reporte** (solo el administrador). En
+  un turno cerrado con dos o más OP, cada OP tiene «Quitar esta OP». Pide el
+  motivo, recalcula los indicadores, el resumen y los acumulados de OP, y
+  deja la corrección en el historial. Si el turno es de la app y tiene
+  explicación (o al quitarla quedaría debajo del objetivo o con tiempo sin
+  OP), pide usar «Corregir» para volver a explicarlo.
+
+### Pruebas
+
+- Nueva `quitar-op` (15 casos). Todas pasan.
+
+---
+
 ## [1.24.8] — 2026-12-30
 
 ### Agregado
