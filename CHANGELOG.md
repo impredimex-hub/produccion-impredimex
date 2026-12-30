@@ -7,6 +7,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.8] — 2026-12-30
+
+### Agregado
+
+- **Nombres de supervisor: nombre a mano.** Si no hay nómina, o la nómina ya
+  no está en el padrón (supervisores que ya no trabajan aquí), se escribe el
+  nombre completo a mano y se aplica con la nómina, si la hay, o sin ella.
+  Las siguientes importaciones también lo usan.
+
+### Pruebas
+
+- `supervisores-excel` llega a 32 casos. Todas pasan.
+
+---
+
 ## [1.24.7] — 2026-12-30
 
 ### Agregado

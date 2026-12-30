@@ -1255,8 +1255,13 @@ sin doble captura.
     `supervisorNomina`; guarda cómo venía en `supervisorExcel`. La equivalencia
     queda en `catalogos/aliasSupervisor/<NOMBRE>` = {nomina, nombre, excel}, y
     las siguientes importaciones la usan.
-  - Si se borra la nómina de un nombre ya corregido, regresa a como venía en el
-    Excel y se borra la equivalencia.
+  - **Nombre a mano** (v1.24.8): si no hay nómina, o la nómina ya no está en el
+    padrón (alguien que ya no trabaja aquí), se escribe el nombre completo a
+    mano (se guarda en mayúsculas). Se aplica con la nómina, si la hay, o sin
+    ella; la equivalencia queda con `aMano: true` y no se propone a otros
+    nombres. Una nómina que no está en el padrón sin nombre a mano no se aplica.
+  - Si se deja vacío un nombre ya corregido (sin nómina y sin nombre a mano),
+    regresa a como venía en el Excel y se borra la equivalencia.
   - Así el Excel exportado lleva «Supervisor» y «Supervisor (nómina)».
 - **Hora estimada** (v1.24.4, decisión del 30 de diciembre de 2026). A un
   renglón sin hora de inicio o de fin se le estima con sus «Minutos del

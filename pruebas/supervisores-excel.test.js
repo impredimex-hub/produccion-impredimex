@@ -52,7 +52,8 @@ async function revisar(p){
   await p.fill('#sv-tabla tr[data-k="JARED"] input', '99999'); await p.dispatchEvent('#sv-tabla tr[data-k="JARED"] input', 'input'); await espera(p, 300);
   ok(/No está en el padrón/.test((await filaDe(p, 'JARED')).txt), 'nómina que no está en el padrón');
   await p.click('#sv-aplicar'); await espera(p, 300);
-  ok(/Revisa la nómina de Jared/.test(await txt(p, '#toast')), 'así no aplica: ' + await txt(p, '#toast'));
+  ok(/La nómina de Jared no está en el padrón: escribe su nombre a mano o bórrala/.test(await txt(p, '#toast')) && !!(await p.$('#sv-tabla tr[data-k="JARED"] input[data-mano]')),
+    'así no aplica, y deja escribir el nombre a mano: ' + await txt(p, '#toast'));
   await p.fill('#sv-tabla tr[data-k="JARED"] input', ''); await p.dispatchEvent('#sv-tabla tr[data-k="JARED"] input', 'input');
   await p.fill('#sv-tabla tr[data-k="OSCAR"] input', '2432a'); await p.dispatchEvent('#sv-tabla tr[data-k="OSCAR"] input', 'input'); await espera(p, 300);
   ok((await filaDe(p, 'OSCAR')).nom === '2432' && /LOPEZ RUIZ SAMUEL/.test((await filaDe(p, 'OSCAR')).txt), 'la nómina lleva solo números y dice el nombre del padrón');
@@ -78,7 +79,8 @@ async function revisar(p){
   ok((await filaDe(p, 'OSCAR')).nom === '2432' && /corregido/.test((await filaDe(p, 'OSCAR')).txt) && !/corregido/.test((await filaDe(p, 'JARED')).txt), 'al revisar otra vez, sale lo aplicado');
   // Quitar la nómina: regresa a como venía
   await p.fill('#sv-tabla tr[data-k="OSCAR"] input', ''); await p.dispatchEvent('#sv-tabla tr[data-k="OSCAR"] input', 'input'); await espera(p, 200);
-  ok(/Regresa a como venía en el Excel/.test((await filaDe(p, 'OSCAR')).txt), 'sin nómina dice que regresa a como venía');
+  ok(/regresa a como venía en el Excel/.test((await filaDe(p, 'OSCAR')).txt) && await p.$eval('#sv-tabla tr[data-k="OSCAR"] input[data-mano]', e => e.value === ''),
+    'sin nómina dice que regresa a como venía (la caja del nombre a mano, vacía)');
   await p.click('#sv-aplicar'); await espera(p, 300);
   ok(/«Oscar» → como venía en el Excel/.test(solo(await txt(p, '#modal-box'))), 'confirma que regresa a como venía');
   await p.click('#cf-si');
@@ -108,6 +110,46 @@ async function revisar(p){
   const si = hoja[0].indexOf('Supervisor'), ni = hoja[0].indexOf('Supervisor (nómina)'), fi = hoja[0].indexOf('Orden de producción');
   const fila = hoja.find(f => String(f[fi]) === '47000');
   ok(fila && fila[si] === 'HERRERA DIAZ OMAR' && String(fila[ni]) === '3102', 'el Excel exportado lleva el supervisor y su nómina');
+  // v1.24.8: el nombre a mano (alguien que ya no está en el padrón)
+  await p.click('text=Importar histórico').catch(() => {}); await espera(p, 200);
+  await revisar(p);
+  const mano = async (k, nom, nombre) => {
+    await p.fill(`#sv-tabla tr[data-k="${k}"] input[data-sv]`, nom); await p.dispatchEvent(`#sv-tabla tr[data-k="${k}"] input[data-sv]`, 'input'); await espera(p, 300);
+    await p.fill(`#sv-tabla tr[data-k="${k}"] input[data-mano]`, nombre); await p.dispatchEvent(`#sv-tabla tr[data-k="${k}"] input[data-mano]`, 'input'); await espera(p, 100);
+  };
+  await mano('JARED', '', 'jared  lopez perez');
+  ok(/Sin nómina, escrito a mano/.test((await filaDe(p, 'JARED')).txt), 'sin nómina: el nombre a mano');
+  await mano('OMAR', '77777', 'Omar Antiguo Ruiz');
+  ok(/No está en el padrón/.test((await filaDe(p, 'OMAR')).txt) && /Con la nómina 77777, escrito a mano/.test((await filaDe(p, 'OMAR')).txt), 'nómina que ya no está en el padrón + nombre a mano');
+  await p.click('#sv-aplicar'); await espera(p, 300);
+  const conf = solo(await txt(p, '#modal-box'));
+  ok(/«Jared» → JARED LOPEZ PEREZ \(sin nómina\), a mano/.test(conf) && /«Omar» → OMAR ANTIGUO RUIZ \(77777\), a mano/.test(conf), 'lo confirma: ' + conf.slice(0, 260));
+  await p.click('#cf-si');
+  await p.waitForFunction(() => SV && (SV.grupos.find(g => g.clave === 'JARED') || {}).aplicado && (SV.grupos.find(g => g.clave === 'OMAR') || {}).aplicado.nomina === '77777', null, {timeout: 60000});
+  a = await arbol(p);
+  const j1 = r('2024-02', '2024-02-01_FL3_1'), o1 = r('2024-03', '2024-03-02_FL4_2');
+  ok(j1.supervisorNombre === 'JARED LOPEZ PEREZ' && !j1.supervisorNomina && j1.supervisorExcel === 'Jared' && s('2024-02', '2024-02-01_FL3_1').supervisorNombre === 'JARED LOPEZ PEREZ',
+    'se corrige con el nombre a mano (en mayúsculas), sin nómina');
+  ok(o1.supervisorNombre === 'OMAR ANTIGUO RUIZ' && o1.supervisorNomina === '77777', 'y con la nómina que ya no está en el padrón');
+  const al2 = a.prod.catalogos.aliasSupervisor || {};
+  ok(al2.JARED && al2.JARED.aMano === true && !al2.JARED.nomina && al2.OMAR.nomina === '77777', 'la equivalencia queda marcada «a mano»');
+  await revisar(p);
+  ok(await p.$eval('#sv-tabla tr[data-k="JARED"] input[data-mano]', e => e.value) === 'JARED LOPEZ PEREZ' && /corregido/.test((await filaDe(p, 'JARED')).txt)
+    && await p.$eval('#sv-tabla tr[data-k="OMAR"] input[data-mano]', e => e.value) === 'OMAR ANTIGUO RUIZ', 'al revisar otra vez sale el nombre a mano');
+  ok(!(await p.$('#sv-lista option[value="77777"]')), 'lo escrito a mano no se propone a otros nombres');
+  await p.click('#sv-aplicar'); await espera(p, 300);
+  ok(/No hay cambios que aplicar/.test(await txt(p, '#toast')), 'sin cambios no aplica nada');
+  // Una importación con un nombre a mano sin nómina
+  const wb2 = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb2, XLSX.utils.aoa_to_sheet([['Operador', 'Hora de inicio', 'Hora de fin', '# de empleado', 'Fecha', 'Supervisor', 'Máquina', 'Turno', 'Orden de producción', 'Etiqueta', 'Metros impresos', 'Minutos del turno'],
+    ['X', 0.25, 14 / 24, 489, (Date.UTC(2024, 4, 7) - Date.UTC(1899, 11, 30)) / 86400000, 'JARED', 'FL1', 1, 47001, 30120, 5000, 480]]), 'REPORTE IMPRESIÓN');
+  await p.setInputFiles('#im-archivo', {name: 'nuevo2.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: XLSX.write(wb2, {type: 'buffer', bookType: 'xlsx'})});
+  await p.click('#im-analizar'); await p.waitForSelector('#im-ok', {timeout: 60000});
+  await p.click('#im-ok'); await espera(p, 150); await p.click('#cf-si');
+  await p.waitForFunction(() => /Listo\./.test((document.getElementById('im-estado') || {}).textContent || ''), null, {timeout: 60000});
+  a = await arbol(p);
+  const n2 = a.prod.reportes['2024-05']['2024-05-07_FL1_1'];
+  ok(n2.supervisorNombre === 'JARED LOPEZ PEREZ' && !n2.supervisorNomina && n2.supervisorExcel === 'JARED', 'al importar, el nombre a mano también se usa');
   ok(p.errores.length === 0, 'sin errores: ' + p.errores.join(' | '));
   await b.close();
   console.log(`\nsupervisores-excel: ${total - fallas} de ${total} bien`);
