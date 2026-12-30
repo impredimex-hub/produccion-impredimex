@@ -877,8 +877,8 @@ Decisión del 13 de diciembre de 2026.
   la v1.7.0 no traen el desglose: se arma una sola vez con sus reportes del
   mes, y si lo abre el administrador se guarda en el resumen, como en el
   tablero.
-- **Filtros de lista en el encabezado** de Fecha, Supervisor, Operador y Causa
-  principal, como el autofiltro de Excel:
+- **Filtros de lista en el encabezado** de Fecha, Máquina (v1.24.3),
+  Supervisor, Operador y Causa principal, como el autofiltro de Excel:
   - Cada lista trae los valores de los reportes que pasan los demás filtros
     (Área, Máquina, Mostrar y las otras columnas).
   - «(vacías)» junta los turnos sin ese dato. En Causa principal, «Sin
@@ -888,9 +888,13 @@ Decisión del 13 de diciembre de 2026.
     «Quitar filtros» los limpia.
   - Al cambiar de mes se limpia el de Fecha; los demás se quedan. «Ver
     reportes» del tablero los limpia todos.
-- **Ordenar** Producido, Paros, Velocidad, Disp., Product. y Merma:
-  - El primer clic en el encabezado pone el dato mayor arriba.
-  - El segundo clic regresa al orden original (lo más reciente arriba).
+- **Ordenar** T (v1.24.3), Producido, Paros, Velocidad, Disp., Product. y
+  Merma:
+  - El primer clic en el encabezado pone el dato mayor arriba (▼).
+  - El segundo pone el menor arriba (▲) (v1.24.3, decisión del 29 de
+    diciembre de 2026; antes regresaba al orden original).
+  - El tercero regresa al orden original (lo más reciente arriba).
+  - Con el mismo dato, lo más reciente va primero.
   - Un clic en otra columna ordena por esa.
   - Los turnos sin ese dato van al final.
 - Los filtros de columna y el orden no aplican a «Mostrar: Anulados» ni a la

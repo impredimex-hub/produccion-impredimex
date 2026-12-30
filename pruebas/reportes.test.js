@@ -92,7 +92,14 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
       'Operador: cada uno una vez, por nombre: ' + (await opciones(p, 'op')).join(' | '));
     ok(JSON.stringify(await opciones(p, 'causa')) === JSON.stringify(['Todas', 'Mantenimiento', 'Sin explicar', '(vacías)']),
       'Causa principal: las causas, «Sin explicar» y «(vacías)» (el del Excel no se cuenta como sin explicar)');
-    ok(await p.$$eval('#rp-lista th button[data-orden]', bs => bs.map(b => b.dataset.orden).join()) === 'L,P,vel,disp,prod,merma', 'se ordenan Producido, Paros, Velocidad, Disp., Product. y Merma');
+    ok(await p.$$eval('#rp-lista th button[data-orden]', bs => bs.map(b => b.dataset.orden).join()) === 'T,L,P,vel,disp,prod,merma', 'se ordenan T (v1.24.3), Producido, Paros, Velocidad, Disp., Product. y Merma');
+    // v1.24.3: Máquina con filtro de lista, como Fecha
+    ok(JSON.stringify(await opciones(p, 'maq')) === JSON.stringify(['Todas', 'FL1', 'FL2', 'RT7']), 'Máquina: las del mes, cada una una vez');
+    await filtrar(p, 'maq', 'FL1');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-09_FL1_1', '2026-12-07_FL1_2', '2026-12-07_FL1_1']) && /^3 de 6 reportes en/.test(await txt(p, '#rp-cuenta'))
+      && await p.$eval('#rp-lista select[data-filtro="maq"]', s => s.classList.contains('activo')), 'filtrar por máquina');
+    ok(JSON.stringify(await opciones(p, 'sup')) === JSON.stringify(['Todos', 'CABRERA MARTINEZ RICARDO', 'LOPEZ RUIZ SAMUEL']), 'las demás listas se acotan con la máquina (sin el de FL2 del Excel, sin supervisor)');
+    await filtrar(p, 'maq', null);
 
     // ── Filtrar ──
     await filtrar(p, 'op', 'ADRIAN GUADALUPE SOSA BAUTISTA');
@@ -134,8 +141,21 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
       'la columna ordenada se marca');
     ok(!(await p.$('#modal-box .modal-pie')) || await p.$eval('#modal', e => e.classList.contains('hide')), 'el clic en el encabezado no abre un reporte');
     await ordenar(p, 'L');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-08_FL2_1', '2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-07_FL1_1', '2026-12-08_RT7_1', '2026-12-07_FL1_2'])
+      && await p.$eval('#rp-lista button[data-orden="L"]', b => b.closest('th').getAttribute('aria-sort') === 'ascending' && /▲/.test(b.textContent)),
+      'v1.24.3: otro clic, el menor arriba');
+    await ordenar(p, 'L');
     ok(JSON.stringify(await ids(p)) === JSON.stringify(ORIGINAL) && !(await p.$eval('#rp-lista button[data-orden="L"]', b => b.classList.contains('activo'))),
-      'otro clic: regresa al orden original');
+      'el tercer clic regresa al orden original');
+    // v1.24.3: T, de mayor a menor y de menor a mayor
+    await ordenar(p, 'T');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-09_RT7_2', '2026-12-07_FL1_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2026-12-08_FL2_1', '2026-12-07_FL1_1']),
+      'un clic en T: el turno mayor arriba (y lo más reciente primero)');
+    await ordenar(p, 'T');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-09_FL1_1', '2026-12-08_RT7_1', '2026-12-08_FL2_1', '2026-12-07_FL1_1', '2026-12-09_RT7_2', '2026-12-07_FL1_2']),
+      'otro clic en T: el turno menor arriba');
+    await ordenar(p, 'T');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(ORIGINAL), 'el tercero regresa al orden original');
     await ordenar(p, 'P');
     ok((await ids(p))[0] === '2026-12-08_FL2_1', 'Paros cuenta la prueba, como se muestra (200 + 250)');
     await ordenar(p, 'vel');
@@ -150,8 +170,8 @@ const ORIGINAL = ['2026-12-09_RT7_2', '2026-12-09_FL1_1', '2026-12-08_RT7_1', '2
     ok(mm[0] === '2026-12-08_RT7_1' && mm[mm.length - 1] === '2026-12-09_RT7_2', 'Merma: la mayor arriba; sin merma al final');
     await filtrar(p, 'sup', 'CABRERA MARTINEZ RICARDO');
     ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-07_FL1_1', '2026-12-07_FL1_2']), 'el orden se queda al filtrar');
-    await ordenar(p, 'merma');
-    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-07_FL1_2', '2026-12-07_FL1_1']), 'y el filtro al regresar al orden original');
+    await ordenar(p, 'merma'); await ordenar(p, 'merma');
+    ok(JSON.stringify(await ids(p)) === JSON.stringify(['2026-12-07_FL1_2', '2026-12-07_FL1_1']) && !(await p.$('#rp-lista button.th-orden.activo')), 'y el filtro al regresar al orden original');
 
     // ── El renglón sigue abriendo su reporte ──
     await filtrar(p, 'sup', null);

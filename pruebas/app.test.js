@@ -575,7 +575,7 @@ const repDe = (a, id) => a.prod.reportes && a.prod.reportes[id.slice(0, 7)] && a
     const r = (await arbol(p)).prod.resumen['2026-12']['2026-12-08_RT6_2'];
     ok(r && r.L === 0 && r.prueba && r.prueba.L === 12000 && r.prueba.P === 30, 'el resumen guarda la prueba aparte');
     await p.click('#nav button:has-text("Reportes")'); await espera(p, 400);
-    ok(/12,000\s*incl\. prueba/.test(await p.$eval('#rp-lista tr:has-text("RT6")', e => e.textContent)), 'Reportes muestra los metros de la prueba');
+    ok(/12,000\s*incl\. prueba/.test(await p.$eval('#rp-lista tr.clic:has-text("RT6")', e => e.textContent)), 'Reportes muestra los metros de la prueba');
     ok(p.errores.length === 0, 'corrida de prueba sin errores ' + p.errores);
     await p.close();
   }

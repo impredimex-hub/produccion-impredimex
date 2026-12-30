@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.2';
+  const VERSION = '1.24.3';
 </script>
 
 <style>
@@ -4939,15 +4939,17 @@ async function verAnulado(k){
   $('modal-box').innerHTML = htmlDetalleReporte(d, calc) + `<div class="modal-pie"><button class="btn btn-2" onclick="cerrarModal()">Cerrar</button></div>`;
 }
 /*
- * SPEC-012 (v1.12.0): filtros de lista en el encabezado (Fecha, Supervisor,
- * Operador, Causa principal), como el autofiltro de Excel, y orden de mayor a
- * menor en las columnas de números (otro clic regresa al orden original).
+ * SPEC-012 (v1.12.0): filtros de lista en el encabezado (Fecha, Máquina,
+ * Supervisor, Operador, Causa principal), como el autofiltro de Excel, y orden
+ * en las columnas de números y en T (v1.24.3): un clic pone el mayor arriba,
+ * otro el menor arriba y el tercero regresa al orden original.
  */
 const RP_VACIO = '~vacio', RP_SINEXP = '~sinexp';
 const opsDeResumen = r => Object.keys(r.operadores || {}).filter(k => k !== 'sin-operador');
 const nombreOpRP = (k, o) => (TB.padron || {})[k] || (o && o.nombre) || (o && o.nomina ? 'Nómina ' + o.nomina : 'Sin nombre');
 const RP_COL = {
   fecha: {nombre: 'Fecha', todos: 'Todas', vals: r => [r.fecha || RP_VACIO], etq: (v) => fechaCorta(v)},
+  maq:   {nombre: 'Máquina', todos: 'Todas', vals: r => [String(r.maquina || '').trim() || RP_VACIO], etq: v => v},   // v1.24.3
   sup:   {nombre: 'Supervisor', todos: 'Todos', vals: r => [String(r.supervisorNomina || r.supervisorNombre || '').trim() || RP_VACIO],
           etq: (v, r) => r.supervisorNombre || v},
   op:    {nombre: 'Operador', todos: 'Todos', vals: r => { const k = opsDeResumen(r); return k.length ? k : [RP_VACIO]; },
@@ -4958,6 +4960,7 @@ const RP_COL = {
 };
 // Producido y paros incluyen la prueba, como se muestran
 const RP_ORD = {
+  T: r => r.turno,                                            // v1.24.3
   L: r => (r.L || 0) + (r.prueba ? r.prueba.L || 0 : 0), P: r => (r.P || 0) + (r.prueba ? r.prueba.P || 0 : 0),
   vel: r => (r.ind || {}).vel, disp: r => (r.ind || {}).disp, prod: r => (r.ind || {}).prod, merma: r => (r.ind || {}).mermaPct
 };
@@ -4972,7 +4975,7 @@ function rpOpciones(base, c){
   const sel = RP.f[c]; if(sel && !m.has(sel)) m.set(sel, sel === RP_VACIO ? '(vacías)' : etq[sel] || sel);
   const fin = v => v === RP_VACIO ? 2 : v === RP_SINEXP ? 1 : 0;
   return [...m.entries()].sort((x, y) => fin(x[0]) - fin(y[0]) ||
-    (c === 'fecha' ? (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0) : x[1].localeCompare(y[1], 'es')));
+    (c === 'fecha' ? (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0) : x[1].localeCompare(y[1], 'es', {numeric: c === 'maq'})));
 }
 function rpSelect(base, c){
   const v = RP.f[c] || '', col = RP_COL[c];
@@ -4980,7 +4983,13 @@ function rpSelect(base, c){
     <option value="">${col.todos}</option>${rpOpciones(base, c).map(([k, t]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
 }
 function rpFiltrar(c, v){ if(v) RP.f[c] = v; else delete RP.f[c]; pintarReportes(); }
-function rpOrdenar(k){ RP.orden = RP.orden === k ? null : k; pintarReportes(); }
+// v1.24.3: mayor arriba → menor arriba → orden original
+function rpOrdenar(k){
+  if(RP.orden !== k){ RP.orden = k; RP.dir = 'desc'; }
+  else if(RP.dir !== 'asc') RP.dir = 'asc';
+  else { RP.orden = null; RP.dir = null; }
+  pintarReportes();
+}
 function rpQuitarFiltros(){ RP.f = {}; pintarReportes(); }
 /**
  * Los turnos guardados antes de la v1.7.0 no traen el desglose por operador:
@@ -5019,11 +5028,11 @@ function pintarReportes(){
     (!a || r.area === a) && (!m || r.maquina === m) &&
     (est === '' ? !r.anulado : est === 'debajo' ? Calculo.fueraVigente(r).length && !r.anulado : est === 'borrador' ? r.estado === 'borrador'
       : est === 'excel' ? r.origen === 'excel' : true));
-  const num = v => v == null || !isFinite(v) ? null : +v, f = RP_ORD[RP.orden];
+  const num = v => v == null || v === '' || !isFinite(v) ? null : +v, f = RP_ORD[RP.orden], sube = RP.dir === 'asc';
   const filas = base.filter(([, r]) => rpPasa(r)).sort((x, y) => {
     if(f){ const p = num(f(x[1])), q = num(f(y[1]));
-      if(p == null && q != null) return 1; if(q == null && p != null) return -1;
-      if(p != null && q != null && p !== q) return q - p; }
+      if(p == null && q != null) return 1; if(q == null && p != null) return -1;   // sin dato, siempre al final
+      if(p != null && q != null && p !== q) return sube ? p - q : q - p; }
     return x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : 0;                // original: lo más reciente arriba
   });
   const hayF = Object.values(RP.f).some(Boolean), s = n => n === 1 ? '' : 's';
@@ -5034,14 +5043,14 @@ function pintarReportes(){
   nombresDelPadron([...new Set(base.flatMap(([, r]) => opsDeResumen(r)))]);
   const indCel = (v, ok) => `<td class="num" style="color:${ok == null ? 'inherit' : ok ? 'var(--green)' : 'var(--red)'}">${v}</td>`;
   const thF = c => `<th>${RP_COL[c].nombre}${rpSelect(base, c)}</th>`;
-  const thO = (k, txt) => { const on = RP.orden === k;
-    return `<th class="num" aria-sort="${on ? 'descending' : 'none'}"><button type="button" class="th-orden${on ? ' activo' : ''}" data-orden="${k}"
-      onclick="rpOrdenar('${k}')" title="${on ? 'Regresar al orden original' : 'Poner el dato mayor arriba'}">${txt}<span class="fl">${on ? '▼' : '⇅'}</span></button></th>`; };
+  const thO = (k, txt, izq) => { const on = RP.orden === k, sube = on && RP.dir === 'asc';
+    return `<th${izq ? '' : ' class="num"'} aria-sort="${on ? (sube ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-orden${on ? ' activo' : ''}" data-orden="${k}"
+      onclick="rpOrdenar('${k}')" title="${!on ? 'Poner el dato mayor arriba' : sube ? 'Regresar al orden original' : 'Poner el dato menor arriba'}">${txt}<span class="fl">${!on ? '⇅' : sube ? '▲' : '▼'}</span></button></th>`; };
   const opsCel = r => { const ks = opsDeResumen(r);
     if(!ks.length) return !r.operadores && r.tramos && !r._sinReporte ? '<span class="mini">…</span>' : '';
     return ks.map(k => `<div class="op-lin">${esc(nombreOpRP(k, r.operadores[k]))}</div>`).join(''); };
   $('rp-lista').innerHTML = `<div class="tabla-wrap"><table class="t rp-t">
-    <tr>${thF('fecha')}<th>T</th><th>Máquina</th>${thF('sup')}${thF('op')}${thO('L', 'Producido')}${thO('P', 'Paros')}
+    <tr>${thF('fecha')}${thO('T', 'T', true)}${thF('maq')}${thF('sup')}${thF('op')}${thO('L', 'Producido')}${thO('P', 'Paros')}
       ${thO('vel', 'Velocidad')}${thO('disp', 'Disp.')}${thO('prod', 'Product.')}${thO('merma', 'Merma')}${thF('causa')}<th>Estado</th></tr>
     ${filas.length ? '' : '<tr><td colspan="13" style="text-align:center;color:var(--text2);padding:18px">No hay reportes con esos filtros.</td></tr>'}
     ${filas.map(([id, r]) => { const i = r.ind || {};

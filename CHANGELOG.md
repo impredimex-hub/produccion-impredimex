@@ -7,6 +7,22 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.3] — 2026-12-29
+
+### Cambiado
+
+- **Reportes: filtro de lista en Máquina**, como el de Fecha (cada máquina del
+  mes una vez; se acota con los demás filtros).
+- **Reportes: ordenar por T.** Y en todas las columnas que se ordenan: el
+  primer clic pone el mayor arriba, el segundo el menor arriba y el tercero
+  regresa al orden original.
+
+### Pruebas
+
+- `reportes` llega a 58 casos. Todas pasan.
+
+---
+
 ## [1.24.2] — 2026-12-29
 
 ### Cambiado
