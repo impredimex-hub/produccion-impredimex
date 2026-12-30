@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.3';
+  const VERSION = '1.24.4';
 </script>
 
 <style>
@@ -3063,7 +3063,7 @@ function htmlTramo(tid, t, i, area, n){
       <div class="ancho c-hor"><label for="in-ini-${tid}">Horario</label><div class="horas">
         <input id="in-ini-${tid}" type="time" aria-label="Hora de inicio" data-c="tramo" ${T} data-f="inicio" value="${esc(t.inicio || '')}"><span>a</span>
         <input type="time" aria-label="Hora de fin" data-c="tramo" ${T} data-f="fin" value="${esc(t.fin || '')}">
-        <span class="min" id="min-${tid}">${minTxt(t)}</span></div></div>
+        <span class="min" id="min-${tid}">${minTxt(t)}</span></div>${t.horaEstimada ? `<div class="mini" id="he-${tid}">Hora estimada al importar (el Excel no la traía). Corrígela si la sabes.</div>` : ''}</div>
     </div>
     <div id="etq-${tid}">${htmlEtiqueta(t, tid)}</div>
     <div class="row c4 ${usaMerma && t.etiqueta && !t.tipoAuto ? '' : 'hide'}" id="tipo-${tid}"><div style="max-width:320px"><label>Tipo de etiqueta</label>
@@ -3737,7 +3737,7 @@ function alCambiar(e){
     else if(f === 'cantidad') t.cantidad = num(el.value);
     else if(f === 'desarrolloManual'){ const v = num(el.value); if(v > 0) t.desarrolloManual = v; else delete t.desarrolloManual; }
     else t[f] = el.value.trim() === '' ? '' : (f === 'inicio' || f === 'fin' || f === 'comentarios' ? el.value : el.value.trim());
-    if(f === 'inicio' || f === 'fin'){ const m = $('min-' + tid); if(m) m.textContent = minTxt(t); }
+    if(f === 'inicio' || f === 'fin'){ delete t.horaEstimada; const m = $('min-' + tid); if(m) m.textContent = minTxt(t); }   // v1.24.4: ya la puso alguien
     if(f === 'inicio' && e.type === 'change') ajustarOPAnterior(tid);
     if(f === 'operadorNomina' && e.type === 'change') buscarOperador(tid);
     if(f === 'etiqueta' && e.type === 'change') buscarEtiqueta(tid);
@@ -4222,7 +4222,7 @@ function armarEscritura(id, mes, d, previo, calc){
 function diferencias(a, b){
   const plano = (o, p, out) => {
     if(o && typeof o === 'object') Object.keys(o).forEach(k => {
-      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','continua','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','mermaCero','analisis'].includes(k) && !p.includes('.det')) return;
+      if(['ind','actualizado','historial','estado','cerradoEn','cerradoPor','supervisores','continua','porNomina','porNombre','noCumplimiento','operadorNombre','etiquetaNombre','cliente','tipoAuto','prodConfirmada','guardada','mermaCero','horaEstimada','analisis'].includes(k) && !p.includes('.det')) return;
       if(k === 'n' && /\.(paros|merma)\.[^.]+$/.test(p)) return;          // orden en pantalla, no es un dato
       plano(o[k], p ? p + '.' + k : k, out);
     });
@@ -4513,7 +4513,7 @@ function htmlDetalleReporte(d, calc){
   ${d.noCumplimiento ? htmlExplicacion(d.noCumplimiento) : ''}
   ${(() => { const hs = huecosReporte(d).filter(x => x.causa); return hs.length ? `<div class="card" id="det-sinop"><div class="card-t">Tiempo del turno sin OP</div>${hs.map(x =>
     `<div class="mini" style="margin-top:4px">${esc(textoHueco(x))} · ${n0(x.min)} min · <b>${esc(CAUSAS_SIN_OP[x.causa].nombre)}</b>${detHueco(x) ? ' · ' + esc(detHueco(x)) : ''}</div>`).join('')}</div>` : ''; })()}
-  ${tramos.map(([tid, t], i) => `<div class="card"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')}${t.porNomina && t.porNomina !== d.supervisorNomina ? ` <span class="mini">· capturó ${esc(t.porNombre || t.porNomina)}</span>` : ''} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}</span></div>
+  ${tramos.map(([tid, t], i) => `<div class="card"><div class="card-t">OP ${i + 1} · ${esc(t.op || '—')}${t.porNomina && t.porNomina !== d.supervisorNomina ? ` <span class="mini">· capturó ${esc(t.porNombre || t.porNomina)}</span>` : ''} <span class="der">${esc(t.inicio || '')}–${esc(t.fin || '')}${t.horaEstimada ? ' <span class="pill p-gris" title="El Excel no traía la hora: se estimó con los minutos del turno">hora estimada</span>' : ''}</span></div>
     <div class="mini">Operador: <b>${esc(t.operadorNombre || t.operadorNomina || '—')}</b> (${esc(t.operadorNomina || '')}) · Etiqueta ${esc(t.etiqueta || '—')} ${esc(t.etiquetaNombre || '')} ${t.tipoEtiqueta ? '· tipo ' + esc(t.tipoEtiqueta) : ''}
       · ${esc(area.campoProduccion || 'Cantidad')}: <b>${n0(t.cantidad)}</b>${t.prueba ? ' · <span class="pill p-gris">corrida de prueba</span>' : ''}</div>
     ${t.comentarios ? `<div class="mini" style="margin-top:4px">Comentarios: ${esc(t.comentarios)}</div>` : ''}
@@ -6945,7 +6945,43 @@ function analizarLibro(wb, archivo){
     res.hojas[hoja] = n;
   });
   Object.values(res.reportes).forEach(r => { if(esAcond(r.area)) r.jornada = jornadaDe(r); });
+  // v1.24.4: la hora que falta se estima con los minutos del turno (después de la llave: reimportar no duplica)
+  res.horasEstimadas = 0; res.sinEstimar = 0;
+  Object.values(res.reportes).forEach(r => { const x = estimarHoras(r); res.horasEstimadas += x.estimadas; res.sinEstimar += x.sinMinutos; });
   return res;
+}
+/**
+ * v1.24.4: a los renglones del Excel sin hora de inicio o de fin se les estima con sus «Minutos del
+ * turno», en el orden del Excel: si solo falta una, sale de la otra; si faltan las dos, la OP empieza
+ * donde terminó la anterior (o termina donde empieza la siguiente); si a ninguna OP del turno le pusieron
+ * hora, la primera empieza a la hora en que inicia el turno. Quedan marcadas `horaEstimada: true`.
+ * Sin minutos no se puede estimar. Los indicadores no cambian: salen de los minutos.
+ */
+function estimarHoras(rep){
+  const ts = Object.values(rep.tramos || {}).sort((a, b) => (a.fila || 0) - (b.fila || 0));
+  const out = {estimadas: 0, sinMinutos: 0};
+  if(!ts.some(t => !t.inicio || !t.fin)) return out;
+  const h = Calculo.horarioDe(+rep.turno, +rep.jornada === 12 ? 12 : 8);
+  const abs = v => { let x = Calculo.hm(v); if(x == null) return null; if(x < h.ini - 180) x += 1440; return x; };   // el turno 3 cruza la medianoche
+  const txt = x => { x = ((Math.round(x) % 1440) + 1440) % 1440; return dos(Math.floor(x / 60)) + ':' + dos(x % 60); };
+  const mins = t => typeof t.minutos === 'number' && t.minutos > 0 ? t.minutos : null;
+  const poner = (t, a, b) => { t.inicio = txt(a); t.fin = txt(b); t.horaEstimada = true; out.estimadas++; };
+  // 1) Si solo falta una de las dos
+  ts.forEach(t => { const m = mins(t);
+    if(t.inicio && !t.fin && m && abs(t.inicio) != null){ poner(t, abs(t.inicio), abs(t.inicio) + m); }
+    else if(!t.inicio && t.fin && m && abs(t.fin) != null){ const b = abs(t.fin); poner(t, b - m, b); } });
+  // 2) Las que no tienen ninguna: después de la anterior; las de antes de la primera con hora, hacia atrás
+  const j = ts.findIndex(t => t.inicio && t.fin);
+  let cursor = j < 0 ? h.ini : null;
+  ts.forEach((t, i) => {
+    if(t.inicio && t.fin){ let b = abs(t.fin), a = abs(t.inicio); if(b != null && a != null && b < a) b += 1440; cursor = b; return; }
+    if(i < j) return;                                            // va hacia atrás, abajo
+    const m = mins(t); if(!m){ out.sinMinutos++; return; }
+    poner(t, cursor, cursor + m); cursor += m;
+  });
+  if(j > 0){ let fin = abs(ts[j].inicio);
+    for(let i = j - 1; i >= 0; i--){ const t = ts[i], m = mins(t); if(!m){ out.sinMinutos++; continue; } poner(t, fin - m, fin); fin -= m; } }
+  return out;
 }
 function hashTexto(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function pintarAnalisis(){
@@ -6953,6 +6989,7 @@ function pintarAnalisis(){
   $('im-res').innerHTML = `<div class="aviso" style="margin-top:12px">
     <b>${esc(I.archivo)}</b>: ${Object.entries(I.hojas).map(([h, n]) => `${esc(h)} ${n0(n)}`).join(' · ')} renglones,
     ${n0(Object.keys(I.reportes).length)} turnos, de ${meses.length ? nombreMes(meses[0]) + ' a ' + nombreMes(meses[meses.length - 1]) : '—'}.</div>
+    ${I.horasEstimadas || I.sinEstimar ? `<div class="aviso" id="im-horas">${I.horasEstimadas ? `En <b>${cuantos(I.horasEstimadas, 'renglón', 'renglones')}</b> sin hora de inicio o de fin se estimó la hora con sus «Minutos del turno», en el orden del Excel; quedan marcadas como «hora estimada». Los indicadores no cambian.` : ''}${I.sinEstimar ? ` ${I.sinEstimar === 1 ? '1 renglón sin hora tampoco tiene minutos: se queda sin hora.' : n0(I.sinEstimar) + ' renglones sin hora tampoco tienen minutos: se quedan sin hora.'}` : ''}</div>` : ''}
     ${I.sinConcepto.length ? `<div class="aviso aviso-amber">Columnas sin concepto en el catálogo (se importan como «Otro» con el nombre de la columna): ${I.sinConcepto.map(esc).join(', ')}</div>` : ''}
     ${(I.avisos || []).length ? `<div class="aviso aviso-amber"><b>${n0(I.avisos.length)} avisos</b> (se importan, revísalos en el Excel):<div style="max-height:180px;overflow:auto;margin-top:6px">${I.avisos.slice(0, 300).map(e => `<div>${e}</div>`).join('')}</div></div>` : ''}
     ${I.errores.length ? `<div class="aviso aviso-red"><b>${I.errores.length} renglones no se importan</b> hasta corregirlos en el Excel:<div style="max-height:180px;overflow:auto;margin-top:6px">${I.errores.slice(0, 300).map(e => `<div>${e}</div>`).join('')}</div></div>` : ''}

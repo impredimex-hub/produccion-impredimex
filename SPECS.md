@@ -1229,6 +1229,23 @@ sin doble captura.
 - **No se duplica.** La llave de un renglón es fecha + máquina + turno + OP +
   hora de inicio + número de empleado. La hoja de laminadora del archivo 2026
   trae también renglones de 2025: los que ya existen se saltan.
+- **Hora estimada** (v1.24.4, decisión del 30 de diciembre de 2026). A un
+  renglón sin hora de inicio o de fin se le estima con sus «Minutos del
+  turno», en el orden del Excel:
+  - Si solo falta una, sale de la otra.
+  - Si faltan las dos, la OP empieza donde terminó la anterior del turno; las
+    que van antes de la primera con hora terminan donde empieza la siguiente.
+  - Si ninguna OP del turno tiene hora, la primera empieza a la hora en que
+    inicia el turno (06:00, 14:00 o 21:30; en acondicionado de 12 horas, el de
+    su jornada).
+  - Sin minutos no se estima.
+  - Queda marcada `horaEstimada: true`. El detalle dice «hora estimada» y la
+    captura avisa «Hora estimada al importar»; si alguien la corrige, la marca
+    se quita. La revisión dice cuántas se estimaron.
+  - Los indicadores no cambian: salen de los minutos. Al abrir o corregir el
+    reporte, la app ya calcula los minutos con esas horas; sin ellas daba 0.
+  - La llave para no duplicar usa la hora como venía en el Excel (vacía), así
+    que reimportar el mismo archivo no duplica.
 - Se importan los **datos capturados**, no los calculados: la app recalcula
   los indicadores (R6) y guarda aparte los del Excel para comparar. Si
   difieren, se listan.

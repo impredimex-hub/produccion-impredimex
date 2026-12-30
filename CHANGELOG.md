@@ -7,6 +7,25 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.4] — 2026-12-30
+
+### Agregado
+
+- **Importar histórico: hora estimada.** A los renglones del Excel sin hora de
+  inicio o de fin se les estima con sus «Minutos del turno», en el orden del
+  Excel: la primera OP del turno empieza a la hora en que inicia el turno y
+  cada una donde terminó la anterior; si solo falta una hora, sale de la otra.
+  Quedan marcadas como «hora estimada» (en el detalle y en la captura); si
+  alguien la corrige, la marca se quita. Los indicadores no cambian, y al abrir
+  o corregir esos reportes la app ya calcula bien los minutos (sin hora daba
+  0). Reimportar el mismo archivo no duplica.
+
+### Pruebas
+
+- Nueva `importar-horas` (11 casos). Todas pasan.
+
+---
+
 ## [1.24.3] — 2026-12-29
 
 ### Cambiado
