@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.4';
+  const VERSION = '1.24.5';
 </script>
 
 <style>
@@ -7316,7 +7316,7 @@ function abrirExportar(){
   const meses = mesesDisponibles();
   abrirModal(`<div class="modal-t">Exportar a Excel</div>
     <div class="mini">Formato «Base de datos»: una hoja por área con las mismas columnas y el mismo orden que el Excel 2026, un renglón por OP.
-      Al final van las columnas nuevas (detalle de paros y merma, causa y explicación del turno) y hojas con turnos no trabajados, explicaciones y acciones.</div>
+      Al final van las columnas nuevas (detalle de paros y merma, causa y explicación del turno, cliente de la galería de Calidad) y hojas con turnos no trabajados, explicaciones y acciones.</div>
     <div class="row"><div><label>Desde</label><select id="ex-desde">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div>
       <div><label>Hasta</label><select id="ex-hasta">${meses.map(m => `<option value="${m}" ${m === RP.mes ? 'selected' : ''}>${nombreMes(m)}</option>`).join('')}</select></div></div>
     ${sesion.rol === 'ADMIN' ? '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text)"><input type="checkbox" style="width:auto" id="ex-anul"> Incluir anulados</label>' : ''}
@@ -7340,12 +7340,36 @@ async function exportar(desde, hasta, conAnulados, avance){
     const n = await R('noTrabajados/' + m).once('value'); Object.values(n.val() || {}).forEach(x => { if(veTurno(x)) nts.push(x); });
   }
   const acc = Object.fromEntries(Object.entries((await R('acciones').once('value')).val() || {}).filter(([, a]) => veAccion(a)));   // SPEC-002
-  const libro = construirLibro(reps, nts, acc);
+  const cli = await clientesDeEtiquetas(reps, avance);
+  const libro = construirLibro(reps, nts, acc, cli.mapa);
   avance('Armando el archivo…');
   XLSX.writeFile(libro, `Base_datos_produccion_${desde}${hasta !== desde ? '_a_' + hasta : ''}.xlsx`);
+  if(cli.sinConsulta) toast(`No se pudo consultar la galería de Calidad para ${cuantos(cli.sinConsulta, 'etiqueta', 'etiquetas')}: su cliente quedó vacío.`, true);
+}
+/**
+ * v1.24.5: el cliente de cada etiqueta, de la galería de Calidad (la misma que usa la captura). Solo
+ * se busca la etiqueta de las OP que no lo traen (las importadas del Excel); una vez por etiqueta.
+ */
+async function clientesDeEtiquetas(reps, avance){
+  const pend = new Set();
+  reps.forEach(([, d]) => Object.values(d.tramos || {}).forEach(t => { const e = String(t.etiqueta == null ? '' : t.etiqueta).trim(); if(!t.cliente && e && claveEtiq(e)) pend.add(e); }));
+  const mapa = {}, lista = [...pend], total = lista.length; let hechos = 0, sinConsulta = 0;
+  if(!total) return {mapa, sinConsulta};
+  const msg = () => avance(`Buscando el cliente de cada etiqueta en la galería de Calidad… ${n0(hechos)} de ${n0(total)}`);
+  msg();
+  const trabajar = async () => {
+    while(lista.length){
+      const e = lista.pop(), x = await etiquetaDe(e);
+      if(x && x.error) sinConsulta++; else if(x && x.c) mapa[e] = String(x.c).trim();
+      hechos++; if(hechos % 50 === 0) msg();
+      if(sinConsulta >= 30 && sinConsulta === hechos){ sinConsulta += lista.length; lista.length = 0; }   // la galería no contesta: no insistir
+    }
+  };
+  await Promise.all(Array.from({length: Math.min(20, total)}, trabajar));
+  return {mapa, sinConsulta};
 }
 /** Arma el libro. Puro respecto a la base: recibe los reportes ya leídos. */
-function construirLibro(reps, nts, acc){
+function construirLibro(reps, nts, acc, clientes){
   const hojas = {};
   // Totales de la OP en el periodo exportado, como el SUMIFS del Excel
   const opTot = {}, arrPrev = {}, filas = [];
@@ -7365,7 +7389,7 @@ function construirLibro(reps, nts, acc){
   });
   // SPEC-016: la máquina se exporta como la escribe el Excel (LAM1 → LAM)
   const aliasExcel = {}; Object.entries(CAT.alias || {}).forEach(([x, y]) => { if(!aliasExcel[y]) aliasExcel[y] = x; });
-  const EXTRA = ['Detalle de paros','Detalle de merma','Causa principal del turno','Explicación del turno','Supervisor (nómina)','Origen','Anulado'];
+  const EXTRA = ['Detalle de paros','Detalle de merma','Causa principal del turno','Explicación del turno','Supervisor (nómina)','Origen','Anulado','Cliente'];
   filas.forEach(([id, d, tid, t]) => {
     const area = CAT.areas[d.area] || {}, hoja = area.hoja || 'REPORTE ' + d.area;
     // v1.24.2: en las pestañas sin formato del Excel 2026, la cantidad lleva el nombre del área
@@ -7424,6 +7448,8 @@ function construirLibro(reps, nts, acc){
     if(d.noCumplimiento){ pon('Causa principal del turno', nombreCausa(d.noCumplimiento.causaPrincipal)); pon('Explicación del turno', d.noCumplimiento.explicacion); }
     pon('Supervisor (nómina)', d.supervisorNomina); pon('Origen', d.origen === 'excel' ? 'Excel ' + (d.archivo || '') : 'app');
     pon('Anulado', d.anulado ? 'sí: ' + (d.anulado.motivo || '') : null);
+    // v1.24.5: de la galería de Calidad (el de la OP si lo trae)
+    pon('Cliente', t.cliente || (clientes || {})[String(t.etiqueta == null ? '' : t.etiqueta).trim()] || null);
     H.filas.push(fila);
   });
   const wb = XLSX.utils.book_new();

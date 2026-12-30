@@ -23,9 +23,11 @@ const FILAS = [
   ['FL2', 1, 45921, null, '14:00', 60, 3000],        // solo fin: inicio 13:00
   ['FL4', 1, 45930, null, null, null, 0]             // sin hora y sin minutos: no se estima
 ];
+// v1.24.5: la etiqueta de cada renglón (la 30120 está en la galería de Calidad: ALEN DEL NORTE; la 99999 no)
+const ETQ = i => i === 2 ? 99999 : 30120;
 function libro(){
   const aoa = [HDR].concat(FILAS.map(([maq, turno, op, ini, fin, min, metros], i) =>
-    ['OPERADOR ' + i, ini ? hora(ini) : null, fin ? hora(fin) : null, 2153, serial(2024, 1, 2), 'JARED', maq, turno, op, 21425, metros, min, '']));
+    ['OPERADOR ' + i, ini ? hora(ini) : null, fin ? hora(fin) : null, 2153, serial(2024, 1, 2), 'JARED', maq, turno, op, ETQ(i), metros, min, '']));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'REPORTE IMPRESIÓN');
   return XLSX.write(wb, {type: 'buffer', bookType: 'xlsx'});
@@ -70,6 +72,17 @@ async function importar(p, buffer){
   await p.evaluate(() => verDetalle('2024-01-02_FL1_1', '2024-01')); await espera(p, 600);
   ok(/06:00–11:10 hora estimada/.test(solo(await txt(p, '#modal-box'))), 'el detalle la marca como «hora estimada»');
   await p.click('#modal-box button:has-text("Cerrar")'); await espera(p, 150);
+  // v1.24.5: el Excel trae el cliente de la galería de Calidad
+  const hojaEx = await p.evaluate(async () => {
+    let libro = null; const w = XLSX.writeFile; XLSX.writeFile = l => { libro = l; };
+    try{ await exportar('2024-01', '2024-01', false, () => {}); } finally { XLSX.writeFile = w; }
+    return XLSX.utils.sheet_to_json(libro.Sheets['REPORTE IMPRESIÓN'], {header: 1});
+  });
+  const ci = hojaEx[0].indexOf('Cliente'), oi = hojaEx[0].indexOf('Orden de producción');
+  const cli = Object.fromEntries(hojaEx.slice(1).map(f => [f[oi], f[ci]]));
+  ok(ci === hojaEx[0].length - 1 && hojaEx[0][ci - 1] === 'Anulado', 'la columna Cliente va al final, después de las que ya había');
+  ok(cli['45816'] === 'ALEN DEL NORTE' && cli['45780'] === 'ALEN DEL NORTE' && (cli['45900'] == null || cli['45900'] === ''),
+    'lo importado sin cliente lo toma de la galería por su etiqueta; la que no está queda vacía: ' + JSON.stringify(cli));
   // Reimportar el mismo archivo no duplica
   await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
   await p.click('text=Importar histórico'); await espera(p, 200);

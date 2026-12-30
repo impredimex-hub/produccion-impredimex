@@ -7,6 +7,22 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.5] — 2026-12-30
+
+### Agregado
+
+- **Excel: columna Cliente**, al final de cada pestaña de área. Sale de la
+  galería de etiquetas de Calidad: la OP capturada en la app ya lo trae; para
+  lo importado del Excel se busca su etiqueta al exportar (una vez por
+  etiqueta). Si la etiqueta no está en la galería, queda vacío; si la galería
+  no contesta, la app avisa cuántas etiquetas quedaron sin cliente.
+
+### Pruebas
+
+- `importar-horas` (13) y `analisis-op` (52) revisan la columna. Todas pasan.
+
+---
+
 ## [1.24.4] — 2026-12-30
 
 ### Agregado

@@ -1193,7 +1193,13 @@ sin doble captura.
   Excel lo sigue. La importación de esas pestañas también reconoce ese nombre.
 - Columnas nuevas al final: detalle de paros, detalle de merma, causa
   principal y explicación del turno, nómina del supervisor, origen (app o
-  Excel) y anulado (solo si el administrador incluye los anulados).
+  Excel), anulado (solo si el administrador incluye los anulados) y **Cliente**
+  (v1.24.5, decisión del 30 de diciembre de 2026).
+- **Cliente**: de la galería de etiquetas de Calidad, la misma de la captura.
+  Una OP capturada en la app ya lo trae; para las importadas del Excel se busca
+  su etiqueta en la galería al exportar, una vez por etiqueta (con el mismo
+  respaldo de los primeros cinco caracteres). Si la etiqueta no está, queda
+  vacío; si la galería no contesta, también, y la app avisa cuántas.
 - Los calculados (velocidad, disponibilidad, productividad, merma,
   cumplimiento, tiempo de cambio, metros buenos, piezas…) se escriben como
   valores con las fórmulas del Anexo B. La merma de cada OP usa los tramos de

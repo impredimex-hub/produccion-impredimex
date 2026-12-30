@@ -94,11 +94,14 @@ async function dosOP(p, maq, a, b){
     const hojas = await p.evaluate(async () => {
       await cargarXLSX(); let libro = null; const w = XLSX.writeFile; XLSX.writeFile = l => { libro = l; };
       try{ await exportar('2026-12', '2026-12', false, () => {}); } finally { XLSX.writeFile = w; }
-      return {nc: XLSX.utils.sheet_to_json(libro.Sheets['NO CUMPLIMIENTO'], {header: 1}), suc: XLSX.utils.sheet_to_json(libro.Sheets.SUCESOS, {header: 1})};
+      const imp = XLSX.utils.sheet_to_json(libro.Sheets['REPORTE IMPRESIÓN'], {header: 1}), ci = imp[0].indexOf('Cliente');
+      return {nc: XLSX.utils.sheet_to_json(libro.Sheets['NO CUMPLIMIENTO'], {header: 1}), suc: XLSX.utils.sheet_to_json(libro.Sheets.SUCESOS, {header: 1}),
+        cli: ci < 0 ? null : imp.slice(1).map(f => f[ci])};
     });
     ok(hojas.nc.length === 3 && hojas.nc[0][9] === 'OP' && hojas.nc[1][9] === 'OP 1 · 55001' && hojas.nc[2][9] === 'OP 2 · 55002' && hojas.nc[2][5] === 'Mantenimiento',
       'NO CUMPLIMIENTO: un renglón por OP, con la OP al final: ' + JSON.stringify(hojas.nc[1]));
     ok(hojas.suc.length === 3 && hojas.suc[0][8] === 'OP' && hojas.suc[1][8] === 'OP 1 · 55001', 'SUCESOS también dice la OP');
+    ok(hojas.cli && hojas.cli.length >= 2 && hojas.cli.every(c => c === 'ALEN DEL NORTE'), 'v1.24.5: la columna Cliente lleva el de la galería que quedó en cada OP: ' + JSON.stringify(hojas.cli));
     ok(p.errores.length === 0, 'sin errores: ' + p.errores.join(' | '));
     await p.close();
   }
