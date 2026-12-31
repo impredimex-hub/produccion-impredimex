@@ -85,6 +85,15 @@ async function importar(p, buffer){
     'lo importado sin cliente lo toma de la galería por su etiqueta; la que no está queda vacía: ' + JSON.stringify(cli));
   ok(nom['45816'] === 'ETQ PEPINO 1 L' && nom['45911'] === 'NOMBRE DEL EXCEL' && nom['45900'] === '',
     'v1.24.6: el nombre que venía vacío sale de la galería; el que traía el Excel se queda: ' + JSON.stringify(nom));
+  // v1.24.10: tipo, piezas y metros² de la galería (30120: tipo M, desarrollo 21.9, eje 10.5, 4 repeticiones)
+  const col = n => hojaEx[0].indexOf(n), fila = op => hojaEx.slice(1).find(f => String(f[oi]) === op) || [];
+  const f0 = fila('45816'), f2 = fila('45900');
+  ok(f0[col('Tipo de etiqueta')] === 'M' && !f2[col('Tipo de etiqueta')], 'el tipo de etiqueta sale de la galería; la que no está queda vacía: ' + f0[col('Tipo de etiqueta')]);
+  ok(Math.abs(f0[col('Pzas producidas')] - f0[col('Metros buenos')] * 4 / 0.219) < 1e-6 && f0[col('Metros buenos')] === 4108,
+    'Pzas producidas = metros buenos × repeticiones ÷ (desarrollo ÷ 100): ' + f0[col('Pzas producidas')]);
+  ok(Math.abs(f0[col('Metros 2')] - 4108 * 0.105 * 4) < 1e-6 && !f2[col('Pzas producidas')] && !f2[col('Metros 2')],
+    'Metros 2 = metros impresos × (eje ÷ 100) × repeticiones; sin etiqueta en la galería quedan vacíos: ' + f0[col('Metros 2')]);
+  ok(fila('45780')[col('Metros 2')] === 0 && fila('45780')[col('Pzas producidas')] === 0, 'una OP de 0 metros: 0 piezas y 0 metros², como el Excel');
   // Reimportar el mismo archivo no duplica
   await p.click('#nav button:has-text("Catálogos")'); await espera(p, 200);
   await p.click('text=Importar histórico'); await espera(p, 200);

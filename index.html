@@ -100,7 +100,7 @@ html.con-sesion::after{
 
   const APP_ID  = 'produccion';
   const DOMINIO = '@impredimex.local';
-  const VERSION = '1.24.9';
+  const VERSION = '1.24.10';
 </script>
 
 <style>
@@ -7537,25 +7537,30 @@ async function exportar(desde, hasta, conAnulados, avance){
   const libro = construirLibro(reps, nts, acc, cli.mapa);
   avance('Armando el archivo…');
   XLSX.writeFile(libro, `Base_datos_produccion_${desde}${hasta !== desde ? '_a_' + hasta : ''}.xlsx`);
-  if(cli.sinConsulta) toast(`No se pudo consultar la galería de Calidad para ${cuantos(cli.sinConsulta, 'etiqueta', 'etiquetas')}: su cliente o su nombre quedaron vacíos.`, true);
+  if(cli.sinConsulta) toast(`No se pudo consultar la galería de Calidad para ${cuantos(cli.sinConsulta, 'etiqueta', 'etiquetas')}: su cliente, nombre, tipo, piezas y metros cuadrados quedaron vacíos.`, true);
 }
 /**
- * v1.24.5 / v1.24.6: el cliente y el nombre de cada etiqueta, de la galería de Calidad (la misma que usa
- * la captura). Solo se busca la etiqueta de las OP a las que les falta alguno de los dos (sobre todo las
- * importadas del Excel); una vez por etiqueta. Devuelve {mapa: {<etiqueta>: {c, n}}, sinConsulta}.
+ * v1.24.5 / v1.24.6 / v1.24.10: los datos de cada etiqueta en la galería de Calidad (la misma que usa la
+ * captura): cliente, nombre, tipo, desarrollo, eje y repeticiones. Solo se busca la etiqueta de las OP a
+ * las que les falta alguno (sobre todo las importadas del Excel); una vez por etiqueta.
+ * Devuelve {mapa: {<etiqueta>: {c, n, t, d, e, r}}, sinConsulta}.
  */
 async function datosDeEtiquetas(reps, avance){
   const pend = new Set();
   reps.forEach(([, d]) => Object.values(d.tramos || {}).forEach(t => { const e = String(t.etiqueta == null ? '' : t.etiqueta).trim();
-    if((!t.cliente || !String(t.etiquetaNombre || '').trim()) && e && claveEtiq(e)) pend.add(e); }));
+    const falta = !t.cliente || !String(t.etiquetaNombre || '').trim() || !t.tipoEtiqueta || !(Number(t.desarrollo) > 0) || !(Number(t.repeticiones) > 0) || !(Number(t.eje) > 0);
+    if(falta && e && claveEtiq(e)) pend.add(e); }));
   const mapa = {}, lista = [...pend], total = lista.length; let hechos = 0, sinConsulta = 0;
   if(!total) return {mapa, sinConsulta};
-  const msg = () => avance(`Buscando el cliente de cada etiqueta en la galería de Calidad… ${n0(hechos)} de ${n0(total)}`);
+  const msg = () => avance(`Buscando los datos de cada etiqueta en la galería de Calidad… ${n0(hechos)} de ${n0(total)}`);
   msg();
   const trabajar = async () => {
     while(lista.length){
       const e = lista.pop(), x = await etiquetaDe(e);
-      if(x && x.error) sinConsulta++; else if(x && (x.c || x.n)) mapa[e] = {c: String(x.c || '').trim(), n: String(x.n || '').trim()};
+      if(x && x.error) sinConsulta++;
+      else if(x){ const tt = String(x.tTexto || '').trim();
+        // el tipo como lo usan los objetivos (E, M o A); si la galería trae otro, tal cual
+        mapa[e] = {c: String(x.c || '').trim(), n: String(x.n || '').trim(), t: x.t || (tt && tt !== '0' ? tt : ''), d: x.d, e: x.e, r: x.r}; }
       hechos++; if(hechos % 50 === 0) msg();
       if(sinConsulta >= 30 && sinConsulta === hechos){ sinConsulta += lista.length; lista.length = 0; }   // la galería no contesta: no insistir
     }
@@ -7623,7 +7628,7 @@ function construirLibro(reps, nts, acc, clientes){
     pon('Resultado\nVelocidad', c.vel); pon('Objetivo\nVelocidad', c.objVel); pon('Resultado\nDisponibilidad', c.disp); pon('Objetivo\nDisponibilidad', c.objDisp);
     pon('Resultado\nProductividad', c.L); pon('Objetivo\nProductividad', c.objProd); pon('Productividad', c.prod);
     pon('Resultado\nmerma', c.mermaPct); pon('Objetivo\nmerma', c.objMerma);
-    pon('Clave', nomEtq || null); pon('Tipo de etiqueta', t.tipoEtiqueta);
+    pon('Clave', nomEtq || null); pon('Tipo de etiqueta', t.tipoEtiqueta || gal.t || null);
     pon('Mes', MESES_MAY[fd.getMonth()]); pon('Año', fd.getFullYear()); pon('Mes numero', fd.getMonth() + 1);
     const tt = {1:480, 2:450, 3:510}[d.turno];
     pon('Tiempo total de turno', tt); pon('Total de tiempo muerto', c.P); pon('% utilizado del turno', M && tt ? M / tt : null);
@@ -7638,7 +7643,13 @@ function construirLibro(reps, nts, acc, clientes){
       pon('Cambio general', cg);
     }
     pon('Area', d.area === 'ROTO' ? 'ROTO' : d.area === 'FLEXO' ? 'FLEXO' : d.area);
-    if(t.desarrollo && t.repeticiones && c.buenos >= 0) pon('Pzas producidas', c.buenos * t.repeticiones / (t.desarrollo / 100));
+    // v1.24.10: como el Excel, con el desarrollo y las repeticiones de la etiqueta (los de la OP o, si no los trae, los de la galería):
+    // piezas = metros buenos × repeticiones ÷ (desarrollo en cm ÷ 100); metros² = metros × (eje en cm ÷ 100) × repeticiones
+    const des = Number(t.desarrollo) > 0 ? Number(t.desarrollo) : Number(gal.d) > 0 ? Number(gal.d) : null;
+    const rep = Number(t.repeticiones) > 0 ? Number(t.repeticiones) : Number(gal.r) > 0 ? Number(gal.r) : null;
+    const eje = Number(t.eje) > 0 ? Number(t.eje) : Number(gal.e) > 0 ? Number(gal.e) : null;
+    if(des && rep && c.buenos >= 0) pon('Pzas producidas', c.buenos * rep / (des / 100));
+    if(eje && rep && Number(t.cantidad) >= 0 && t.cantidad !== '' && t.cantidad != null) pon('Metros 2', Number(t.cantidad) * eje / 100 * rep);
     const det = obj2 => Object.entries(obj2 || {}).filter(([, v]) => v.det).map(([cid, v]) => nombreConcepto(cid) + ': ' +
       Object.entries(v.det).map(([f, x]) => ((DETALLES[f] || {}).et || f) + ' ' + (x === 'si' ? 'sí' : x)).join(', ')).join(' | ');
     pon('Detalle de paros', det(t.paros)); pon('Detalle de merma', det(t.merma));

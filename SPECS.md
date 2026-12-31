@@ -1214,8 +1214,22 @@ sin doble captura.
   vacío; si la galería no contesta, también, y la app avisa cuántas.
 - **Nombre etiqueta** (y «Clave», que repite el nombre): el que trae la OP. Si
   viene vacío (lo importado de un Excel que no lo tenía), el de la galería de
-  Calidad, con la misma búsqueda (v1.24.6). El tipo de etiqueta no se toca:
-  con él se calcularon los indicadores.
+  Calidad, con la misma búsqueda (v1.24.6).
+- **Tipo de etiqueta, Pzas producidas y Metros 2** (v1.24.10, decisión del 30
+  de diciembre de 2026). Salen de la etiqueta como en el Excel 2026: los datos
+  que trae la OP (los capturados en la app) y, si le faltan (lo importado del
+  Excel), los de la galería de Calidad, con la misma búsqueda.
+  - Tipo: la letra E, M o A («Manga Flexo» → M). Si la galería trae otro tipo,
+    tal cual. Solo se llena en el Excel: el reporte y sus indicadores no
+    cambian.
+  - Pzas producidas = metros buenos × repeticiones ÷ (desarrollo en cm ÷ 100);
+    vacío si los metros buenos son negativos.
+  - Metros 2 = metros de la máquina (los impresos en impresión) × (eje en cm ÷
+    100) × repeticiones. Va en las pestañas que tienen la columna (impresión y
+    depuradora).
+  - Sin la etiqueta en la galería, o sin esos datos, quedan vacíos.
+  - Revisado contra los valores del Excel 2026: las piezas coinciden en 4,188
+    de 4,189 renglones y los metros² en los 11 que el Excel tenía.
 - Los calculados (velocidad, disponibilidad, productividad, merma,
   cumplimiento, tiempo de cambio, metros buenos, piezas…) se escriben como
   valores con las fórmulas del Anexo B. La merma de cada OP usa los tramos de

@@ -7,6 +7,26 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [1.24.10] — 2026-12-30
+
+### Corregido
+
+- **Excel: Tipo de etiqueta, Pzas producidas y Metros 2.** Venían vacíos en
+  lo importado del Excel (el tipo) y en casi todo (piezas y metros², que
+  nunca se calculaban). Ahora salen de la etiqueta como en el Excel 2026: los
+  datos de la OP o, si le faltan, los de la galería de Calidad (tipo E, M o
+  A; desarrollo, eje y repeticiones).
+  - Pzas producidas = metros buenos × repeticiones ÷ (desarrollo ÷ 100).
+  - Metros 2 = metros × (eje ÷ 100) × repeticiones.
+  - Coinciden con los valores del Excel 2026.
+
+### Pruebas
+
+- `importar-horas` con tipo, piezas y metros² (18 casos). `importar` con los
+  Excel reales: 15 de 15 (con copias sin acentos en el nombre). Todas pasan.
+
+---
+
 ## [1.24.9] — 2026-12-30
 
 ### Agregado
